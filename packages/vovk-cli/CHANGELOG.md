@@ -4,6 +4,12 @@ All notable changes to `vovk-cli` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.8 - 2026-12-07
+
+### Security
+
+- Dependencies renewed: `glob` 15 clears the `glob` and `minimatch` advisories (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) that `npm audit` reported on a fresh install ([#162](https://github.com/finom/vovk/pull/162))
+
 ## 0.3.7 - 2026-12-07
 
 ### Fixed
