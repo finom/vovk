@@ -4,6 +4,12 @@ All notable changes to `vovk-cli` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.7 - 2026-12-07
+
+### Fixed
+
+- `vovk dev` requests a segment's schema again after 1 s and 3 s when a module change brings back the old schema, since `next dev` can answer before it compiles the change ([#138](https://github.com/finom/vovk/pull/138))
+
 ## 0.3.6 - 2026-10-22
 
 ### Fixed
