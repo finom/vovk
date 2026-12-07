@@ -20,7 +20,7 @@
     "check-uncommitted": "git diff --quiet && git diff --cached --quiet || (echo '❌ Uncommitted changes!' && exit 1)",
     "postversion": "vovk generate && vovk bundle && npm run publish:node && npm run publish:rust && npm run publish:python && npm run git-tag",
     "patch": "npm run check-uncommitted && npm version patch --no-git-tag-version --no-workspaces-update",
-    "ncu": "npm-check-updates -u"
+    "ncu": "npm-check-updates -u --cooldown 7"
   },
   "license": "MIT",
   "repository": {
@@ -40,28 +40,28 @@
     "api"
   ],
   "dependencies": {
-    "@scalar/api-reference-react": "^0.9.77",
+    "@scalar/api-reference-react": "^0.9.98",
     "@standard-schema/spec": "^1.1.0",
-    "@tanstack/react-query": "^5.104.1",
+    "@tanstack/react-query": "^5.108.4",
     "ajv": "^8.20.0",
     "ajv-errors": "^3.0.0",
-    "next": "^16.3.8",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vovk": "^4.1.4",
     "vovk-ajv": "^0.2.1",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
-    "@tailwindcss/postcss": "^4.3.3",
+    "@biomejs/biome": "^2.6.9",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "postcss": "^8",
-    "prettier": "^3.9.9",
-    "tailwindcss": "^4.3.3",
-    "tsdown": "^0.23.0",
+    "prettier": "^3.10.1",
+    "tailwindcss": "^4.3.5",
+    "tsdown": "^0.23.7",
     "tsx": "^4.23.15",
     "typescript": "^7",
     "vovk-cli": "^0.3.6",
