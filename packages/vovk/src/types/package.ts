@@ -12,6 +12,9 @@ type JsonPrimitive = string | number | boolean | null;
 
 type JsonValue = JsonPrimitive | JsonObject | JsonArray;
 
+// A value of the `libc` field. npm accepts a single one or an array of them.
+type Libc = LiteralUnion<'glibc' | 'musl' | '!glibc' | '!musl', string>;
+
 export namespace PackageJson {
   /**
 	A person who has been involved in creating or maintaining the package.
@@ -217,6 +220,7 @@ export namespace PackageJson {
   /**
 	Dependencies of the package. The version range is a string which has one or more space-separated descriptors. Dependencies can also be identified with a tarball or Git URL.
 	*/
+  // `Partial` makes reading an unknown key give `string | undefined` without `noUncheckedIndexedAccess`, which is off by default. Revisit if TypeScript enables it by default.
   type Dependency = Partial<Record<string, string>>;
 
   /**
@@ -243,9 +247,33 @@ export namespace PackageJson {
   };
 
   /**
-	Entry points of a module, optionally with conditions and subpath exports.
+	An entry of the `funding` field, describing one way to support a package.
+
+	@example
+	```
+	import type {PackageJson} from 'type-fest';
+
+	const funding = {type: 'github', url: 'https://github.com/sponsors/sindresorhus'} satisfies PackageJson.Funding;
+	```
 	*/
-  type Exports = null | string | Array<string | ExportConditions> | ExportConditions;
+  type Funding = {
+    /**
+		The type of funding.
+		*/
+    type?: LiteralUnion<'github' | 'opencollective' | 'patreon' | 'individual' | 'foundation' | 'corporation', string>;
+
+    /**
+		The URL to the funding page.
+		*/
+    url: string;
+  };
+
+  /**
+	Entry points of a module, optionally with conditions and subpath exports.
+
+	A fallback array may contain nested fallback arrays, conditional mappings, and `null` entries. Null entries are skipped while checking the remaining entries. If no entry resolves, `null` prevents the module from being imported.
+	*/
+  type Exports = null | string | Exports[] | ExportConditions;
 
   /**
 	Import map entries of a module, optionally with conditions and subpath imports.
@@ -254,6 +282,7 @@ export namespace PackageJson {
     [key: `#${string}`]: Exports;
   };
 
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   export interface NonStandardEntryPoints {
     /**
 		An ECMAScript module ID that is the primary entry point to the program.
@@ -354,7 +383,7 @@ export namespace PackageJson {
   /**
 	Type for [npm's `package.json` file](https://docs.npmjs.com/creating-a-package-json-file). Containing standard npm properties.
 	*/
-
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   export interface PackageJsonStandard {
     /**
 		The name of the package.
@@ -505,9 +534,16 @@ export namespace PackageJson {
     peerDependencies?: Dependency;
 
     /**
-		Indicate peer dependencies that are optional.
+		Additional metadata for peer dependencies. Setting `optional` to `true` marks the peer as optional; `false` or an absent flag keeps it required.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {peerDependencies: {react: '*'}, peerDependenciesMeta: {react: {optional: false}}} satisfies PackageJson;
+		```
 		*/
-    peerDependenciesMeta?: Partial<Record<string, { optional: true }>>;
+    peerDependenciesMeta?: Partial<Record<string, { optional?: boolean }>>;
 
     /**
 		Package names that are bundled when the package is published.
@@ -528,7 +564,7 @@ export namespace PackageJson {
 		Engines that this package runs on.
 		*/
     engines?: {
-      [EngineName in 'npm' | 'node' | string]?: string;
+      [EngineName in LiteralUnion<'npm' | 'node', string>]?: string;
     };
 
     /**
@@ -558,6 +594,21 @@ export namespace PackageJson {
         string
       >
     >;
+
+    /**
+		C standard library the module runs on. Only applies when `os` is `linux`. It can be a single value or an array of values.
+
+		[Read more.](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#libc)
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {os: ['linux'], libc: 'glibc'} satisfies PackageJson;
+		const manifestWithArray = {os: ['linux'], libc: ['glibc', 'musl']} satisfies PackageJson;
+		```
+		*/
+    libc?: Libc | Libc[];
 
     /**
 		CPU architectures the module runs on.
@@ -622,23 +673,27 @@ export namespace PackageJson {
 		Describes and notifies consumers of a package's monetary support information.
 
 		[Read more.](https://github.com/npm/rfcs/blob/main/implemented/0017-add-funding-support.md)
-		*/
-    funding?:
-      | string
-      | {
-          /**
-			The type of funding.
-			*/
-          type?: LiteralUnion<
-            'github' | 'opencollective' | 'patreon' | 'individual' | 'foundation' | 'corporation',
-            string
-          >;
 
-          /**
-			The URL to the funding page.
-			*/
-          url: string;
-        };
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {funding: ['https://example.com/donate', {type: 'github', url: 'https://github.com/sponsors/sindresorhus'}]} satisfies PackageJson;
+		```
+		*/
+    funding?: string | Funding | Array<string | Funding>;
+
+    /**
+		Whether the package has a `binding.gyp` file. npm detects the file itself and writes `true`. Set it to `false` to stop npm from running `node-gyp rebuild` on install.
+
+		@example
+		```
+		import type {PackageJson} from 'type-fest';
+
+		const manifest = {gypfile: false} satisfies PackageJson;
+		```
+		*/
+    gypfile?: boolean;
 
     /**
 		Used to configure [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces) / [Yarn workspaces](https://classic.yarnpkg.com/docs/workspaces/).
@@ -698,6 +753,21 @@ export namespace PackageJson {
 
 /**
 Type for [npm's `package.json` file](https://docs.npmjs.com/creating-a-package-json-file). Also includes types for fields used by other popular projects, like TypeScript and Yarn.
+
+Note: A value typed with a nested type that has an index signature, like `PackageJson.Scripts`, is not assignable to `PackageJson`, and neither is a spread with extra properties, like `{...packageJson, version: '2.0.0'}`. These index signatures include `undefined` to make reads of unknown keys safe, but `PackageJson` is also a `JsonObject`, which does not allow `undefined`. To fix it, do one of these:
+- For a nested value, use `satisfies` instead of a type annotation.
+- For a spread, copy the object first and then change the copy.
+
+@example
+```
+import type {PackageJson} from 'type-fest';
+
+const scripts = {test: 'xo'} satisfies PackageJson.Scripts;
+const packageJson: PackageJson = {scripts};
+
+const updatedPackageJson: PackageJson = {...packageJson};
+updatedPackageJson.version = '2.0.0';
+```
 
 @category File
 */
