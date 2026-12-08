@@ -122,6 +122,11 @@ jobs:
       - run: npm run test:packages
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
       - run: npm run unit
+        timeout-minutes: 12
+      # TEMP: which processes are left
+      - if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node|bash|cmd|sh|conhost' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400
 
   runtimes:
     # the integration suite against a test app served by Bun and Deno; the tests themselves run on Node.js
@@ -301,3 +306,8 @@ jobs:
             *) specs="test/spec/${{ matrix.shard }}/*.mts" ;;
           esac
           node --experimental-strip-types --test --test-concurrency=1 $specs
+        timeout-minutes: 25
+      # TEMP: which processes are left
+      - if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node|bash|cmd|sh|conhost' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400

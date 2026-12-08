@@ -84,6 +84,13 @@ export function runScript(
     });
 
     child.onExit((exitCode) => {
+      if (process.platform === 'win32') {
+        // node-pty 1.1 on Windows keeps the worker thread that reads the terminal after the shell exits,
+        // and it holds the test process open; kill() would dispose it, but only while the shell still runs
+        (
+          child as unknown as { _agent?: { _conoutSocketWorker?: { dispose(): void } } }
+        )._agent?._conoutSocketWorker?.dispose();
+      }
       setTimeout(() => {
         if (exitCode.exitCode === 0) {
           resolve(result); // Resolve with the accumulated result
