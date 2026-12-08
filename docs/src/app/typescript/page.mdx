@@ -285,10 +285,10 @@ for await (const { message } of stream) {
 
 Every RPC method has the emitted schema in these properties:
 
-- `schema` - the method's schema;
-- `controllerSchema` - the schema of the method's controller;
-- `segmentSchema` - the schema of the segment;
-- `fullSchema` - the full schema, of type `VovkSchema`, with all segments and the emitted config (by default, only the `libs` and `rootEntry` options; see [config documentation](/config)).
+- `schema`: the method's schema;
+- `controllerSchema`: the schema of the method's controller;
+- `segmentSchema`: the schema of the segment;
+- `fullSchema`: the full schema, of type `VovkSchema`, with all segments and the emitted config (by default, only the `libs` and `rootEntry` options; see [config documentation](/config)).
 
 For the type of one of them, use `typeof`, such as `typeof UserRPC.updateUser.segmentSchema`.
 
@@ -439,8 +439,8 @@ import { schema } from '@/client/admin'; // or from '@/client/admin/schema'
 
 The TypeScript RPC client is generated from these templates:
 
-- [ts](/templates#ts) - the uncompiled TypeScript module with its types; the default for both the [composed client](/composed) and the [segmented client](/segmented);
-- [mixins](/templates#mixins) - the `.d.ts` types and `.json` files for [OpenAPI mixins](/mixins);
-- [readme](/templates#readme), [packageJson](/templates#packagejson) - a `README.md` that documents the RPC modules, and a `package.json` for publishing the client as an npm package.
+- [ts](/templates#ts): the uncompiled TypeScript module with its types; the default for both the [composed client](/composed) and the [segmented client](/segmented);
+- [mixins](/templates#mixins): the `.d.ts` types and `.json` files for [OpenAPI mixins](/mixins);
+- [readme](/templates#readme), [packageJson](/templates#packagejson): a `README.md` that documents the RPC modules, and a `package.json` for publishing the client as an npm package.
 
 For more, see the [client templates documentation](/templates).

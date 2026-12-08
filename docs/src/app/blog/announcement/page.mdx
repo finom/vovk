@@ -8,7 +8,7 @@ date: "March 14, 2025"
 
 For almost three years, I've been building a project that started as an attempt to bring the structured back-end experience of NestJS to Next.js API routes. Along the way I shared a few early previews, but the framework never felt quite ready for a proper introduction. Today, that changes.
 
-**Vovk.ts** is a back-end meta-framework built natively on top of Next.js App Router. It turns Route Handlers into a structured API layer — Controller, Service, Procedure — and automatically generates type-safe RPC clients, OpenAPI specifications, and AI tool definitions from your code.
+**Vovk.ts** is a back-end meta-framework built natively on top of Next.js App Router. It turns Route Handlers into a structured API layer (Controller, Service, Procedure) and generates type-safe RPC clients, OpenAPI specifications, and AI tool definitions from your code.
 
 Conceptually, it distills the best ideas from NestJS, tRPC, ts-rest, and other tools I've admired, and combines them into one framework.
 
@@ -16,15 +16,15 @@ Conceptually, it distills the best ideas from NestJS, tRPC, ts-rest, and other t
 
 I've been writing code for over 20 years, and clean, intuitive APIs still bring me joy. That shaped the design of Vovk.ts:
 
-- **Minimal API surface** — a small set of exports that do exactly what you need.
-- **Contract-less procedures** — [validation and type inference](/procedure) are defined in-place, right next to the handler. No separate contract files or DTO classes to keep in sync.
-- **RPC meets REST** — the ergonomics of an RPC call with proper RESTful semantics underneath, following the Controller–Service pattern with full in-service type inference.
-- **AI-native** — procedures are automatically [derivable as LLM tools](/tools), so your API is callable by agents and MCP servers out of the box.
-- **Proven performance** — about 2 µs of median routing overhead per request up to 1,000 controllers, on an Apple M4 Pro. See [performance](/performance).
+- **Minimal API surface**: a small set of exports that do exactly what you need.
+- **Contract-less procedures**: [validation and type inference](/procedure) are defined in-place, right next to the handler. No separate contract files or DTO classes to keep in sync.
+- **RPC meets REST**: the ergonomics of an RPC call with proper RESTful semantics underneath, following the Controller–Service pattern with full in-service type inference.
+- **AI-native**: procedures are automatically [derivable as LLM tools](/tools), so your API is callable by agents and MCP servers out of the box.
+- **Proven performance**: about 2 µs of median routing overhead per request up to 1,000 controllers, on an Apple M4 Pro. See [performance](/performance).
 
 ## Core features
 
-**In-place procedure definition.** Define validation schemas for `body`, `query`, `params`, and `output` using Zod/Arktype/Valibot right where the handler lives. Types flow to the generated client automatically — no manual syncing required.
+**In-place procedure definition.** Define validation schemas for `body`, `query`, `params`, and `output` using Zod/Arktype/Valibot right where the handler lives. Types flow to the generated client automatically, with no manual syncing.
 
 **Auto-generated, type-safe RPC clients.** The CLI emits a `fetch`-powered TypeScript client that mirrors your controllers exactly. Jump-to-definition, JSDoc hover, and optional client-side Ajv validation all work out of the box.
 
@@ -32,7 +32,7 @@ I've been writing code for over 20 years, and clean, intuitive APIs still bring 
 
 **[Back-end segmentation](/segment).** Each `route.ts` compiles into a separate serverless function. You can give each segment its own `maxDuration` and other route options, and since each `route.ts` compiles independently, only the code it imports ends up in that function's bundle. The codegen can produce a single composed client or independent per-segment clients, so you control exactly what code ships where.
 
-**[Local procedure execution](/fn).** Every procedure exposes a `.fn()` method that runs in the current context — no HTTP round-trip. Use it for SSR, PPR, server actions, background jobs, and AI agent execution, all with the same handler logic.
+**[Local procedure execution](/fn).** Every procedure exposes a `.fn()` method that runs in the current context, with no HTTP round-trip. Use it for SSR, PPR, server actions, background jobs, and AI agent execution, all with the same handler logic.
 
 **[JSON Lines streaming](/jsonlines).** Stream data with `async function*` generators on the server and consume on the client with disposable async iterators. Use it for LLM token streaming and progressive data loading.
 
@@ -113,7 +113,7 @@ const tools = deriveTools({ modules: { UserRPC, TaskController, PetstoreAPI } })
 console.log(tools); // [{ name, description, inputSchema, execute, ... }, ...]
 ```
 
-Execute procedures locally for SSR — no HTTP overhead:
+Execute procedures locally for SSR, with no HTTP overhead:
 
 ```ts
 await UserController.getUser.fn({ params: { id: '123' } });

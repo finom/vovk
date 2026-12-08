@@ -49,7 +49,7 @@ The services hold the business logic of each procedure: database operations, and
   - Delete operations return the `__isDeleted` property, so the frontend can apply soft deletions to its state (see the [State](./state) page). A Prisma client extension adds the property when a `DatabaseService.prisma.xxx.delete` method runs.
   - Tasks are deleted explicitly, even though the database has `ON DELETE CASCADE`, so that each task deletion fires a database event.
 - After each create and update, the service calls `EmbeddingService.generateEntityEmbedding`. The search procedures use `EmbeddingService.vectorSearch` to search vectors with OpenAI embeddings and pgvector. See the [Embeddings](./embeddings) article.
-- The procedures read `params`, `query`, and `body` through [req.vovk](/req-vovk). This lets code call them directly, not only over HTTP, through the [fn](/fn) interface: for SSR/PPR, server actions, and AI tool execution.
+- The procedures read `params`, `query`, and `body` through [req.vovk](/req-vovk). So code can also call them directly through the [fn](/fn) interface: for SSR/PPR, server actions, and AI tool execution.
 
 <Tabs items={['user-controller.ts', 'user-service.ts', 'task-controller.ts', 'task-service.ts']}>
 <Tabs.Tab>

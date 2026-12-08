@@ -20,7 +20,7 @@
 
 ## Overhead Performance Measurements for Vovk.ts
 
-This folder contains tests measuring the performance overhead introduced by using [Vovk.ts](https://vovk.dev/) as a back-end framework for [Next.js](https://nextjs.org/) applications. For detailed information, please refer to the [performance testing article](https://vovk.dev/performance).
+This folder holds the tests that measure the overhead [Vovk.ts](https://vovk.dev/) adds as a back-end framework for [Next.js](https://nextjs.org/) apps. For details, see the [performance testing article](https://vovk.dev/performance).
 
 ```sh
 git clone https://github.com/finom/vovk.git

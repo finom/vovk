@@ -31,15 +31,15 @@ Vovk.ts uses Optional Catch-All Segments instead of [Catch-All Segments](https:/
 
 Call `initSegment` in **route.ts** and export the route handlers it returns: `GET`, `POST`, `PATCH`, `PUT`, `HEAD`, `OPTIONS` and `DELETE`. A method the file doesn't export never reaches Vovk.ts: Next.js answers `PATCH` with `405`, and a CORS preflight (`OPTIONS`) without CORS headers. `initSegment` takes:
 
-- `controllers` — the controllers of the segment. The object keys are the names of the generated RPC modules (any name works if `emitSchema` is `false`), and the values are the controllers.
-- `segmentName` — the segment name. Defaults to an empty string, the root segment.
-- `emitSchema` — whether to emit the segment schema. Defaults to `true`.
-- `exposeValidation` — whether to expose validation data. Defaults to `true`.
-- `onError` — a function called on errors with:
-  - `error: Error` — the error.
-  - `request: VovkRequest` — the incoming request (headers, URL and so on).
-- `onBefore` — a function called with the request before the decorators and the handler run; an error it throws becomes the response.
-- `onSuccess` — a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
+- `controllers`: the controllers of the segment. The object keys are the names of the generated RPC modules (any name works if `emitSchema` is `false`), and the values are the controllers.
+- `segmentName`: the segment name. Defaults to an empty string, the root segment.
+- `emitSchema`: whether to emit the segment schema. Defaults to `true`.
+- `exposeValidation`: whether to expose validation data. Defaults to `true`.
+- `onError`: a function called on errors with:
+  - `error: Error`: the error.
+  - `request: VovkRequest`: the incoming request (headers, URL and so on).
+- `onBefore`: a function called with the request before the decorators and the handler run; an error it throws becomes the response.
+- `onSuccess`: a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
 
 **route.ts** also exports `type Controllers = typeof controllers{:ts}`, which the [RPC client](/typescript) infers its types from.
 
@@ -113,9 +113,9 @@ For a deeper folder, such as **/src/app/api/`foo/bar/baz`/[[...slug]]/**, set `s
 
 With several segments, the most specific (deepest) one wins. For example:
 
-- **/src/app/api/[[...slug]]/** — the root segment
-- **/src/app/api/foo/[[...slug]]/** — the `foo` segment
-- **/src/app/api/foo/bar/[[...slug]]/** — the `foo/bar` segment
+- **/src/app/api/[[...slug]]/**: the root segment
+- **/src/app/api/foo/[[...slug]]/**: the `foo` segment
+- **/src/app/api/foo/bar/[[...slug]]/**: the `foo/bar` segment
 
 The `foo/bar` segment handles a request to **/api/foo/bar**. A request it doesn't match goes to `foo` if `foo` matches it, and to the root segment otherwise.
 

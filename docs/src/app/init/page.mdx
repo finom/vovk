@@ -76,8 +76,8 @@ Leaves `tsconfig.json` as it is, also with `--yes`.
 
 Updates the `package.json` scripts to run Next.js and Vovk.ts together. Modes:
 
-- `implicit` — uses the concurrently API inside `vovk dev`. It fits a `dev` script that is `next dev` with flags. A `dev` script that runs more, such as `prisma generate && next dev`, gets the `explicit` form.
-- `explicit` — uses the `concurrently` CLI: `cross-env PORT=3000 concurrently "next dev" "vovk dev" --kill-others`. [cross-env](https://www.npmjs.com/package/cross-env) and double quotes let the script run on Windows too. `PORT` is the port from `next dev -p` when the old script has one.
+- `implicit`: uses the concurrently API inside `vovk dev`. It fits a `dev` script that is `next dev` with flags. A `dev` script that runs more, such as `prisma generate && next dev`, gets the `explicit` form.
+- `explicit`: uses the `concurrently` CLI: `cross-env PORT=3000 concurrently "next dev" "vovk dev" --kill-others`. [cross-env](https://www.npmjs.com/package/cross-env) and double quotes let the script run on Windows too. `PORT` is the port from `next dev -p` when the old script has one.
 
 The flag also sets `prebuild` to `vovk generate`, so the client is generated before `next build`. Yarn 2+ doesn't run `pre` scripts, so there it puts `vovk generate` at the start of `build`: `vovk generate && next build`. With `--bundle`, it adds a `bundle` script that runs `vovk bundle`. An existing `prebuild` or `bundle` script stays, and the command runs after it, for example `prisma generate && vovk generate`.
 

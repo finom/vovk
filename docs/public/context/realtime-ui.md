@@ -4,8 +4,8 @@ description: "Walkthrough of the Realtime Kanban example app — a live-updating
 see_also:
   label: "Vovk.ts Docs Context"
   url: https://vovk.dev/context/docs.md
-chars: 109038
-est_tokens: 27260
+chars: 108943
+est_tokens: 27236
 ---
 
 Page: https://vovk.dev/realtime-ui
@@ -97,22 +97,22 @@ Start the development server. It first generates the Prisma client, the Zod sche
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. Create users and tasks in the UI (click “+ Add a Team Member” and so on), or with one of the floating AI buttons: Text or Voice.
+Open [http://localhost:3000](http://localhost:3000) in your browser. Create users and tasks in the UI (click "+ Add a Team Member" and so on), or with one of the floating AI buttons: Text or Voice.
 
 The variables in `.env`:
 
-- `OPENAI_API_KEY` – your OpenAI API key, needed for the AI features. Creating or updating a user or a task also calls the embeddings API. Without a working key, the row is saved without an embedding, and search skips it until an update adds one.
-- `DATABASE_URL` – the database connection string. [database-service.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/database/database-service.ts) creates the Prisma client with it.
-- `DATABASE_URL_UNPOOLED` – the connection string for direct connections. [prisma.config.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/prisma.config.ts) uses it for migrations.
-- `REDIS_URL` – the Redis connection string for the realtime features. See the [Polling](./polling) article.
+- `OPENAI_API_KEY`: your OpenAI API key, needed for the AI features. Creating or updating a user or a task also calls the embeddings API. Without a working key, the row is saved without an embedding, and search skips it until an update adds one.
+- `DATABASE_URL`: the database connection string. [database-service.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/database/database-service.ts) creates the Prisma client with it.
+- `DATABASE_URL_UNPOOLED`: the connection string for direct connections. [prisma.config.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/prisma.config.ts) uses it for migrations.
+- `REDIS_URL`: the Redis connection string for the realtime features. See the [Polling](./polling) article.
 
 Optional variables:
 
-- `PASSWORD` – password protection for the app's pages and API. It doesn't cover the MCP server or the Telegram webhook, which have their own keys below. See the [Authentication](./authentication) article.
-- `SESSION_SECRET` – the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
-- `MCP_ACCESS_KEY` – an authorization key for the MCP server, sent in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key. See the [MCP](./mcp) article.
-- `TELEGRAM_BOT_TOKEN` – turns on the Telegram bot. See the [Telegram Integration](./telegram) article.
-- `TELEGRAM_WEBHOOK_SECRET` – the secret Telegram sends with each webhook call. The webhook answers only when both Telegram variables are set.
+- `PASSWORD`: password protection for the app's pages and API. It doesn't cover the MCP server or the Telegram webhook, which have their own keys below. See the [Authentication](./authentication) article.
+- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
+- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key. See the [MCP](./mcp) article.
+- `TELEGRAM_BOT_TOKEN`: turns on the Telegram bot. See the [Telegram Integration](./telegram) article.
+- `TELEGRAM_WEBHOOK_SECRET`: the secret Telegram sends with each webhook call. The webhook answers only when both Telegram variables are set.
 
 ---
 
@@ -150,7 +150,7 @@ Entity-driven state normalization suits apps with a lot of connected data. Inste
 
 The demo above shows one user entity in four places: the header greeting, the sidebar, the page title, and the form input. Change the name and click Save: every component shows the change at once, because they all read the same entity from the registry.
 
-How it works: a `parse` method takes each raw API response, extracts the entities recursively, normalizes them into flat dictionaries keyed by ID, and merges them into a Zustand store. A component re-renders only when its own data changes.
+A `parse` method takes each raw API response, extracts the entities recursively, normalizes them into flat dictionaries keyed by ID, and merges them into a Zustand store. A component re-renders only when its own data changes.
 
 ![Entity Registry Pattern](https://vovk.dev/diagrams/entity_registry_pattern.svg)
 
@@ -490,7 +490,7 @@ function createRegistryStore(initialData: {
 }
 ```
 
-The initial data goes **inline to `createStore`**, not through `parse` after the store is created. This matters for SSR. Zustand's `useStore` hook relies on `useSyncExternalStore`, which calls `getInitialState()` during server-side rendering. `getInitialState()` returns the state from the moment the store was created. If you create the store empty and call `parse` afterward, the server render sees an empty state and returns empty HTML. With the data inline, `getInitialState()` returns the filled state, and SSR returns the right HTML from the start.
+The initial data goes **inline to `createStore`**, not through `parse` after the store is created. Zustand's `useStore` hook relies on `useSyncExternalStore`, which calls `getInitialState()` during server-side rendering. `getInitialState()` returns the state from the moment the store was created. If you create the store empty and call `parse` afterward, the server render sees an empty state and returns empty HTML. With the data inline, `getInitialState()` returns the filled state, and SSR returns the right HTML from the start.
 
 ### `parse` method
 
@@ -778,7 +778,7 @@ The services hold the business logic of each procedure: database operations, and
   - Delete operations return the `__isDeleted` property, so the frontend can apply soft deletions to its state (see the [State](./state) page). A Prisma client extension adds the property when a `DatabaseService.prisma.xxx.delete` method runs.
   - Tasks are deleted explicitly, even though the database has `ON DELETE CASCADE`, so that each task deletion fires a database event.
 - After each create and update, the service calls `EmbeddingService.generateEntityEmbedding`. The search procedures use `EmbeddingService.vectorSearch` to search vectors with OpenAI embeddings and pgvector. See the [Embeddings](./embeddings) article.
-- The procedures read `params`, `query`, and `body` through [req.vovk](https://vovk.dev/req-vovk). This lets code call them directly, not only over HTTP, through the [fn](https://vovk.dev/fn) interface: for SSR/PPR, server actions, and AI tool execution.
+- The procedures read `params`, `query`, and `body` through [req.vovk](https://vovk.dev/req-vovk). So code can also call them directly through the [fn](https://vovk.dev/fn) interface: for SSR/PPR, server actions, and AI tool execution.
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" source="examples/realtime-kanban"
 import { TaskSchema, UserSchema } from '@schemas/index';
@@ -1120,8 +1120,8 @@ Database entries can be too many and too large to fit into a prompt. The AI tool
 ![Vector Search via Embedding](https://vovk.dev/diagrams/embeddings_vector_search.svg)
 
 The `EmbeddingService` class creates the embeddings and runs vector search with the pgvector extension in Postgres. Its two main methods:
-- `generateEntityEmbedding` – creates an embedding from an entity's string fields and writes the vector to its database row.
-- `vectorSearch` – searches the stored embeddings for a query string and returns the most similar entries.
+- `generateEntityEmbedding`: creates an embedding from an entity's string fields and writes the vector to its database row.
+- `vectorSearch`: searches the stored embeddings for a query string and returns the most similar entries.
 
 Both methods work with any entity type, `user` and `task` alike.
 
@@ -1222,7 +1222,7 @@ Page: https://vovk.dev/realtime-ui/polling
 
 # Realtime Database Polling
 
-[State normalization](./state) and its backend code keep the UI up to date while the user works with the app through HTTP requests. They also cover the AI features, [Text Chat AI](./text-ai) and [Voice AI](./voice-ai), explained in later articles. The rule of thumb: data always goes through the entity registry.
+[State normalization](./state) and its backend code keep the UI up to date while the user works with the app through HTTP requests. They also cover the AI features, [Text Chat AI](./text-ai) and [Voice AI](./voice-ai), explained in later articles. As a rule, data always goes through the entity registry.
 
 Other users or third-party services can also change the database. One way to keep the UI in sync with the backend in real time is database polling over [JSON Lines](https://vovk.dev/jsonlines). The server sends updates to clients whenever the database changes, and the client reconnects automatically when the connection closes.
 
@@ -1956,7 +1956,7 @@ export function ExpandableChatDemo() {
 
 [See the full code of the component](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/components/expandable-chat-demo.tsx)
 
-The main part is the `useParseSDKToolCallOutputs` hook. It takes the tool call outputs from the assistant messages and passes them to the registry's `parse` method, which updates the UI. The hook parses each tool call output only once: it keeps the parsed tool call IDs in a `Set`.
+The `useParseSDKToolCallOutputs` hook takes the tool call outputs from the assistant messages and passes them to the registry's `parse` method, which updates the UI. The hook parses each tool call output only once: it keeps the parsed tool call IDs in a `Set`.
 
 ```ts showLineNumbers copy filename="src/hooks/use-parse-sdk-tool-call-outputs.ts" source="examples/realtime-kanban" {27}
 import type { ToolUIPart, UIMessage } from 'ai';

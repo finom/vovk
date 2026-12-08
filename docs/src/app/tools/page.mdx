@@ -30,13 +30,13 @@ console.log('Derived tools:', tools); // [{ name, description, inputSchema, exec
 
 The function returns an array of tools. Each tool satisfies the `StandardToolV0` interface of the [standard-tool](https://standard-tool.js.org/) convention. `vovk` doesn't export the type; import it from the [standard-tool](https://www.npmjs.com/package/standard-tool) package (`import type { StandardToolV0 } from 'standard-tool'{:ts}`). A package that emits declarations and exports derived tools annotates them with it: `export const tools: StandardToolV0[] = deriveTools({ modules }){:ts}`. Each tool has these fields:
 
-- `name: string{:ts}` - the tool name, made from the module and method names as `${moduleName}_${handlerName}`. `x-tool.name` overrides it (see below). As model APIs require, each character other than `A-Z`, `a-z`, `0-9`, `_` and `-` becomes `_`. A name longer than 64 characters is cut to 64 and ends with a hash of the whole name. Two tools with the same name make `deriveTools` throw.
-- `title?: string{:ts}` - an optional title, used mainly by MCP. It comes from `x-tool.title` or the OpenAPI `summary`, if there is one.
-- `description: string{:ts}` - the tool description: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
-- `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}` - one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
-- `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}` - the procedure's `output` schema, when there is one.
-- `meta?: Record<string, unknown>{:ts}` - static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
-- `execute: (input: unknown) => Promise<unknown>{:ts}` - runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
+- `name: string{:ts}`: the tool name, made from the module and method names as `${moduleName}_${handlerName}`. `x-tool.name` overrides it (see below). As model APIs require, each character other than `A-Z`, `a-z`, `0-9`, `_` and `-` becomes `_`. A name longer than 64 characters is cut to 64 and ends with a hash of the whole name. Two tools with the same name make `deriveTools` throw.
+- `title?: string{:ts}`: an optional title, used mainly by MCP. It comes from `x-tool.title` or the OpenAPI `summary`, if there is one.
+- `description: string{:ts}`: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
+- `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
+- `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: the procedure's `output` schema, when there is one.
+- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
+- `execute: (input: unknown) => Promise<unknown>{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
 
 > `inputSchema` validates the `{ body, query, params }` envelope itself, and leaves each slot's value to your original library schema (Zod, Valibot, ArkType). For RPC modules and OpenAPI mixins, it's rebuilt from the generated JSON Schemas, so it checks only the envelope, and the values are validated when the tool runs.
 
@@ -44,16 +44,16 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
 
 `deriveTools` takes an options object with these properties:
 
-- `modules: Record<string, object>{:ts}` - the modules (RPC or API modules, or controllers) to derive tools from.
-- `onExecute?: (result: unknown, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}` - an optional callback that runs when a tool's `execute` function succeeds. For a controller, `req` is the call's request object, with `req.vovk`; for an RPC method, it's `null`.
-- `onError?: (error: Error, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}` - an optional callback that runs when a tool's `execute` function throws, or when a controller returns a `Response` with an error status. For a `Response`, the error is an `HttpException` with its status and the message from the body: the `message`, `detail` or `title` of a JSON body, else its text. `ToModelOutput.DEFAULT` gives the model `{ error: message }{:ts}` in both cases. `req` is as in `onExecute`, or `null` for a thrown error.
-- `toModelOutput?: ToModelOutputFn<TInput, TOutput, TFormattedOutput>{:ts}` - an optional function that formats the output for the LLM. Set it to your own function or to a built-in formatter from the `ToModelOutput` object, exported from `vovk`:
+- `modules: Record<string, object>{:ts}`: the modules (RPC or API modules, or controllers) to derive tools from.
+- `onExecute?: (result: unknown, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}`: an optional callback that runs when a tool's `execute` function succeeds. For a controller, `req` is the call's request object, with `req.vovk`; for an RPC method, it's `null`.
+- `onError?: (error: Error, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}`: an optional callback that runs when a tool's `execute` function throws, or when a controller returns a `Response` with an error status. For a `Response`, the error is an `HttpException` with its status and the message from the body: the `message`, `detail` or `title` of a JSON body, else its text. `ToModelOutput.DEFAULT` gives the model `{ error: message }{:ts}` in both cases. `req` is as in `onExecute`, or `null` for a thrown error.
+- `toModelOutput?: ToModelOutputFn<TInput, TOutput, TFormattedOutput>{:ts}`: an optional function that formats the output for the LLM. Set it to your own function or to a built-in formatter from the `ToModelOutput` object, exported from `vovk`:
   - `ToModelOutput.MCP` for MCP formatting.
   - `ToModelOutput.DEFAULT`, the default when `toModelOutput` isn't set.
   - `ToModelOutput.RAW`: the result as the procedure gives it, and a failed call throws its error after `onError`. For callers that need the throw, such as [**uicast**](/uicast).
 
   A formatter that returns an `Error` for a failed call makes the tool throw it.
-- `meta?: Record<string, unknown>{:ts}` - optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](/req-vovk#meta). A controller procedure merges it with its own meta as usual. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](/mixins) don't get it, since their hosts are third parties.
+- `meta?: Record<string, unknown>{:ts}`: optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](/req-vovk#meta). A controller procedure merges it with its own meta as usual. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](/mixins) don't get it, since their hosts are third parties.
 
 ## Custom Operation Attributes with `x-tool` or `@operation.tool` Decorator
 
@@ -109,11 +109,11 @@ export default class UserController {
 
 The attributes under `x-tool` are:
 
-- `hidden?: boolean` - `true` leaves the tool out of the derived tools.
-- `name?: string` - overrides the generated tool name.
-- `title?: string` - an optional title for the tool, used mainly by MCP.
-- `description?: string` - overrides the generated tool description.
-- `meta?: Record<string, unknown>` - static data that becomes the derived tool's `meta` field. It's not the `meta` option of `deriveTools`, which is runtime metadata for the procedure.
+- `hidden?: boolean`: `true` leaves the tool out of the derived tools.
+- `name?: string`: overrides the generated tool name.
+- `title?: string`: an optional title for the tool, used mainly by MCP.
+- `description?: string`: overrides the generated tool description.
+- `meta?: Record<string, unknown>`: static data that becomes the derived tool's `meta` field. It's not the `meta` option of `deriveTools`, which is runtime metadata for the procedure.
 
 ## Tips 
 

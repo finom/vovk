@@ -7,7 +7,7 @@ import { PollExample } from '@/components/vovk-examples';
 
 # Realtime Database Polling
 
-[State normalization](./state) and its backend code keep the UI up to date while the user works with the app through HTTP requests. They also cover the AI features, [Text Chat AI](./text-ai) and [Voice AI](./voice-ai), explained in later articles. The rule of thumb: data always goes through the entity registry.
+[State normalization](./state) and its backend code keep the UI up to date while the user works with the app through HTTP requests. They also cover the AI features, [Text Chat AI](./text-ai) and [Voice AI](./voice-ai), explained in later articles. As a rule, data always goes through the entity registry.
 
 Other users or third-party services can also change the database. One way to keep the UI in sync with the backend in real time is database polling over [JSON Lines](/jsonlines). The server sends updates to clients whenever the database changes, and the client reconnects automatically when the connection closes.
 

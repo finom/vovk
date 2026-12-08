@@ -98,7 +98,7 @@ const tools = deriveTools({ modules: { UserController } });
 
 A procedure that is an async generator streams [JSON Lines](https://vovk.dev/jsonlines), and the client reads it with `for await`.
 
-Errors: throw `HttpException` for what the client should see. Any other error answers 500, with no detail in production.
+Throw `HttpException` for an error the client should see. Any other error answers 500, with no detail in production.
 
 ## Docs
 

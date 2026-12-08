@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 415072
-est_tokens: 103768
+chars: 414774
+est_tokens: 103694
 ---
 
 Page: https://vovk.dev/about
@@ -51,7 +51,7 @@ export default class UserController {
 const user = await UserController.getUser.fn({ params: { id: '123e4567-e89b-12d3-a456-426614174000' } });
 ```
 
-Services hold the business logic. Plain classes, no decorators:
+Services hold the business logic in plain classes without decorators:
 
 ```ts
 export default class UserService {
@@ -286,28 +286,28 @@ The plugin installs from the repo's `main` branch. It has its own version in `.c
 
 With `npx skills`, they carry the names below without the `vovk:` prefix.
 
-- **`vovk:init`** — set up Vovk.ts in a Next.js App Router project, or create a new Next.js app and run `vovk init` in it.
-- **`vovk:base`** — the essentials: what `vovk` exports, the project layout, a complete endpoint, how requests, validation and errors behave, status codes, a custom error format, CORS, and how to get the schema, the typed client and the OpenAPI document.
-- **`vovk:config`** — the `vovk.config.{mjs,cjs,js}` shape, every config key and default (`rootEntry`, `schemaOutDir`, `composedClient`, `segmentedClient`, `clientTemplateDefs`, `outputConfig`, `bundle`, …), and the `tsconfig.json` setup.
-- **`vovk:segment`** — segments (root, named, static), `initSegment`, segment priority, `generateStaticParams`.
-- **`vovk:multitenant`** — routing tenants by subdomain: the `multitenant()` proxy, the `overrides` shape, per-tenant segments and front-end pages, wildcard DNS.
-- **`vovk:procedure`** — procedures, validation (Zod / Valibot / ArkType), controllers, HTTP decorators, `req.vovk`, error handling, content types, `.fn()` for SSR / server components / server actions.
-- **`vovk:decorators`** — built-in and custom decorators (`createDecorator`), authorization patterns, `req.vovk.meta()`, stacking order.
-- **`vovk:rpc`** — the generated RPC client (`@/client`), composed vs segmented clients, call shape, `createFetcher`, error rethrow, type inference from client methods.
-- **`vovk:jsonlines`** — JSON Lines streaming: generator handlers, `JSONLinesResponder`, `progressive()`, client async iteration, `using`, `asPromise`, abort.
-- **`vovk:openapi`** — OpenAPI 3.x generation: `@operation` metadata, `outputConfig.openAPIObject`, per-segment overrides, serving the spec, Scalar docs.
-- **`vovk:mixins`** — import third-party OpenAPI 3.x schemas as typed client modules, called like your own RPC modules.
-- **`vovk:tools`** — procedures as LLM tools with `deriveTools()`, MCP-compatible output, `@operation`, controllers vs RPC modules, OpenAI / Anthropic / MCP wiring.
-- **`vovk:bundle`** — the `vovk bundle` command for publishable TypeScript SDKs.
-- **`vovk:python`** — generate a typed Python client (`vovk-python`), `py` / `pySrc` templates, `TypedDict` shapes, JSON Lines via Python generators, PyPI publishing.
-- **`vovk:rust`** — generate a typed Rust crate (`vovk-rust`), `rs` / `rsSrc` templates, async `reqwest` call shape, reading a `futures::Stream`, crates.io publishing.
+- **`vovk:init`**: set up Vovk.ts in a Next.js App Router project, or create a new Next.js app and run `vovk init` in it.
+- **`vovk:base`**: the essentials (what `vovk` exports, the project layout, a complete endpoint, how requests, validation and errors behave, status codes, a custom error format, CORS, and how to get the schema, the typed client and the OpenAPI document).
+- **`vovk:config`**: the `vovk.config.{mjs,cjs,js}` shape, every config key and default (`rootEntry`, `schemaOutDir`, `composedClient`, `segmentedClient`, `clientTemplateDefs`, `outputConfig`, `bundle`, …), and the `tsconfig.json` setup.
+- **`vovk:segment`**: segments (root, named, static), `initSegment`, segment priority, `generateStaticParams`.
+- **`vovk:multitenant`**: routing tenants by subdomain (the `multitenant()` proxy, the `overrides` shape, per-tenant segments and front-end pages, wildcard DNS).
+- **`vovk:procedure`**: procedures, validation (Zod / Valibot / ArkType), controllers, HTTP decorators, `req.vovk`, error handling, content types, `.fn()` for SSR / server components / server actions.
+- **`vovk:decorators`**: built-in and custom decorators (`createDecorator`), authorization patterns, `req.vovk.meta()`, stacking order.
+- **`vovk:rpc`**: the generated RPC client (`@/client`), composed vs segmented clients, call shape, `createFetcher`, error rethrow, type inference from client methods.
+- **`vovk:jsonlines`**: JSON Lines streaming (generator handlers, `JSONLinesResponder`, `progressive()`, client async iteration, `using`, `asPromise`, abort).
+- **`vovk:openapi`**: OpenAPI 3.x generation (`@operation` metadata, `outputConfig.openAPIObject`, per-segment overrides, serving the spec, Scalar docs).
+- **`vovk:mixins`**: import third-party OpenAPI 3.x schemas as typed client modules, called like your own RPC modules.
+- **`vovk:tools`**: procedures as LLM tools with `deriveTools()`, MCP-compatible output, `@operation`, controllers vs RPC modules, OpenAI / Anthropic / MCP wiring.
+- **`vovk:bundle`**: the `vovk bundle` command for publishable TypeScript SDKs.
+- **`vovk:python`**: generate a typed Python client (`vovk-python`), `py` / `pySrc` templates, `TypedDict` shapes, JSON Lines via Python generators, PyPI publishing.
+- **`vovk:rust`**: generate a typed Rust crate (`vovk-rust`), `rs` / `rsSrc` templates, async `reqwest` call shape, reading a `futures::Stream`, crates.io publishing.
 
 ### What the agent gets from Vovk.ts
 
 Vovk.ts sets where code goes, so the agent can predict it:
 
 - **Code by feature in `src/modules//`**: a controller and a service per feature, not files spread across `lib/`.
-- **Controller and service apart**: controllers define the decorated procedures; services, plain classes, hold the business logic. *What the endpoint is* stays apart from *what it does*.
+- **Controller and service apart**: controllers define the decorated procedures; services, plain classes, hold the business logic.
 - **Service methods, not loose helpers**: fewer files and a predictable layout.
 - **One source of truth**: the same `procedure().handle()` serves the HTTP endpoint, the [SSR call](https://vovk.dev/fn) (`.fn()`) and the [AI tool](https://vovk.dev/tools) (`deriveTools`). Nothing is duplicated, so the model has less to reconcile.
 - **Plain REST**: `curl` and `fetch` work. Types go end to end without a custom protocol.
@@ -322,7 +322,7 @@ With the skills, the agent loads the framework's patterns by topic:
 
 - **One topic at a time.** Only the needed skills load, so the agent doesn't read thousands of lines of docs for one question.
 - **Self-contained.** The base skill holds the facts a typical API build needs. Its description asks the agent to load it first for any Vovk.ts task. It tells the agent *not to fetch vovk.dev mid-task* and not to read vovk's source in `node_modules`: the skills are the source of truth. They work offline, with a predictable cost and no rate limits.
-- **Handoffs between skills.** A skill points to the one that owns a topic: mixins to tools for LLM tools, procedure to jsonlines for streaming. The agent loads the context it needs, not the context next to it.
+- **Handoffs between skills.** A skill points to the one that owns a topic: mixins to tools for LLM tools, procedure to jsonlines for streaming. So the agent loads only the context it needs.
 - **Compressed text.** The topic skills use terse "caveman" prose, with the same content: articles and filler dropped, code blocks unchanged.
 
 ---
@@ -950,15 +950,15 @@ Vovk.ts uses Optional Catch-All Segments instead of [Catch-All Segments](https:/
 
 Call `initSegment` in **route.ts** and export the route handlers it returns: `GET`, `POST`, `PATCH`, `PUT`, `HEAD`, `OPTIONS` and `DELETE`. A method the file doesn't export never reaches Vovk.ts: Next.js answers `PATCH` with `405`, and a CORS preflight (`OPTIONS`) without CORS headers. `initSegment` takes:
 
-- `controllers` — the controllers of the segment. The object keys are the names of the generated RPC modules (any name works if `emitSchema` is `false`), and the values are the controllers.
-- `segmentName` — the segment name. Defaults to an empty string, the root segment.
-- `emitSchema` — whether to emit the segment schema. Defaults to `true`.
-- `exposeValidation` — whether to expose validation data. Defaults to `true`.
-- `onError` — a function called on errors with:
-  - `error: Error` — the error.
-  - `request: VovkRequest` — the incoming request (headers, URL and so on).
-- `onBefore` — a function called with the request before the decorators and the handler run; an error it throws becomes the response.
-- `onSuccess` — a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
+- `controllers`: the controllers of the segment. The object keys are the names of the generated RPC modules (any name works if `emitSchema` is `false`), and the values are the controllers.
+- `segmentName`: the segment name. Defaults to an empty string, the root segment.
+- `emitSchema`: whether to emit the segment schema. Defaults to `true`.
+- `exposeValidation`: whether to expose validation data. Defaults to `true`.
+- `onError`: a function called on errors with:
+  - `error: Error`: the error.
+  - `request: VovkRequest`: the incoming request (headers, URL and so on).
+- `onBefore`: a function called with the request before the decorators and the handler run; an error it throws becomes the response.
+- `onSuccess`: a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
 
 **route.ts** also exports `type Controllers = typeof controllers{:ts}`, which the [RPC client](https://vovk.dev/typescript) infers its types from.
 
@@ -1030,9 +1030,9 @@ For a deeper folder, such as **/src/app/api/`foo/bar/baz`/[[...slug]]/**, set `s
 
 With several segments, the most specific (deepest) one wins. For example:
 
-- **/src/app/api/[[...slug]]/** — the root segment
-- **/src/app/api/foo/[[...slug]]/** — the `foo` segment
-- **/src/app/api/foo/bar/[[...slug]]/** — the `foo/bar` segment
+- **/src/app/api/[[...slug]]/**: the root segment
+- **/src/app/api/foo/[[...slug]]/**: the `foo` segment
+- **/src/app/api/foo/bar/[[...slug]]/**: the `foo/bar` segment
 
 The `foo/bar` segment handles a request to **/api/foo/bar**. A request it doesn't match goes to `foo` if `foo` matches it, and to the root segment otherwise.
 
@@ -1314,7 +1314,7 @@ export default class UserController {
 
 ## `procedure` Function
 
-The `procedure` function turns a static method into a **typed, validated function**. It takes schemas for the body, query, params and output from any library that implements both [Standard Schema](https://standardschema.dev/schema) and [Standard JSON Schema](https://standardschema.dev/json-schema), such as [Zod](https://zod.dev/), [Valibot](https://valibot.com/) or [Arktype](https://arktype.io/). A schema that implements only Standard Schema, as Zod before 4.2 does, still validates, but `procedure(){:ts}` warns and emits its JSON Schema as `{}`.
+The `procedure` function turns a static method into a typed, validated function. It takes schemas for the body, query, params and output from any library that implements both [Standard Schema](https://standardschema.dev/schema) and [Standard JSON Schema](https://standardschema.dev/json-schema), such as [Zod](https://zod.dev/), [Valibot](https://valibot.com/) or [Arktype](https://arktype.io/). A schema that implements only Standard Schema, as Zod before 4.2 does, still validates, but `procedure(){:ts}` warns and emits its JSON Schema as `{}`.
 
 With these three libraries, a type that JSON Schema can't describe, such as a `Date{:ts}` or a `bigint{:ts}`, is emitted as `{}` (any value). The server still validates it, but client-side validation and the [Python](https://vovk.dev/python) and [Rust](https://vovk.dev/rust) clients accept any value there.
 
@@ -1454,7 +1454,7 @@ Page: https://vovk.dev/service
 
 A service is part of the Controller–Service–Repository pattern. It keeps business logic out of the request handlers: the controller deals with HTTP, and the service does the work and changes the data.
 
-Like controllers, services are often classes with static methods, but they need no decorators and no special structure. The static class is only a convention: you can use class instances, standalone functions or plain objects instead. The pattern does **not** need dependency injection (DI) either: a service can be a plain module that you import and call.
+Like controllers, services are often classes with static methods, but they need no decorators and no special structure. The static class is only a convention: you can use class instances, standalone functions or plain objects instead. The pattern does not need dependency injection (DI) either: a service can be a plain module that you import and call.
 
 Take this controller:
 
@@ -1693,7 +1693,7 @@ Page: https://vovk.dev/fn
 
 # Local Procedure Call (LPC)
 
-Every procedure made with the [procedure](https://vovk.dev/procedure#procedure) function can be called as a regular function through its `fn` property. It takes `{ params, query, body }`, the same shape as the generated RPC client. The RPC client mirrors `fn`, not the other way around.
+Every procedure made with the [procedure](https://vovk.dev/procedure#procedure) function can be called as a regular function through its `fn` property. It takes `{ params, query, body }`, the same shape as the generated RPC client. The RPC client mirrors `fn`.
 
 Take this controller:
 
@@ -2736,7 +2736,7 @@ Page: https://vovk.dev/progressive
 
 [JSON Lines](https://vovk.dev/jsonlines) is often used to send several chunks of data, one after another, in answer to one request. Long-running operations, such as LLM completions, use it to deliver partial results as they become ready.
 
-When you don't know which chunk comes first, use the experimental “progressive response”. It is inspired by Dan Abramov's proposal [Progressive JSON](https://overreacted.io/progressive-json/), which gave it its name.
+When you don't know which chunk comes first, use the experimental "progressive response". It is inspired by Dan Abramov's proposal [Progressive JSON](https://overreacted.io/progressive-json/), which gave it its name.
 
 Take two functions that return data after a random delay: `getUsers` and `getTasks`, static methods of a service class. In a real app, these could be API calls or queries to different databases.
 
@@ -3347,13 +3347,13 @@ console.log('Derived tools:', tools); // [{ name, description, inputSchema, exec
 
 The function returns an array of tools. Each tool satisfies the `StandardToolV0` interface of the [standard-tool](https://standard-tool.js.org/) convention. `vovk` doesn't export the type; import it from the [standard-tool](https://www.npmjs.com/package/standard-tool) package (`import type { StandardToolV0 } from 'standard-tool'{:ts}`). A package that emits declarations and exports derived tools annotates them with it: `export const tools: StandardToolV0[] = deriveTools({ modules }){:ts}`. Each tool has these fields:
 
-- `name: string{:ts}` - the tool name, made from the module and method names as `${moduleName}_${handlerName}`. `x-tool.name` overrides it (see below). As model APIs require, each character other than `A-Z`, `a-z`, `0-9`, `_` and `-` becomes `_`. A name longer than 64 characters is cut to 64 and ends with a hash of the whole name. Two tools with the same name make `deriveTools` throw.
-- `title?: string{:ts}` - an optional title, used mainly by MCP. It comes from `x-tool.title` or the OpenAPI `summary`, if there is one.
-- `description: string{:ts}` - the tool description: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
-- `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}` - one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
-- `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}` - the procedure's `output` schema, when there is one.
-- `meta?: Record<string, unknown>{:ts}` - static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
-- `execute: (input: unknown) => Promise{:ts}` - runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](https://vovk.dev/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
+- `name: string{:ts}`: the tool name, made from the module and method names as `${moduleName}_${handlerName}`. `x-tool.name` overrides it (see below). As model APIs require, each character other than `A-Z`, `a-z`, `0-9`, `_` and `-` becomes `_`. A name longer than 64 characters is cut to 64 and ends with a hash of the whole name. Two tools with the same name make `deriveTools` throw.
+- `title?: string{:ts}`: an optional title, used mainly by MCP. It comes from `x-tool.title` or the OpenAPI `summary`, if there is one.
+- `description: string{:ts}`: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
+- `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
+- `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: the procedure's `output` schema, when there is one.
+- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
+- `execute: (input: unknown) => Promise{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](https://vovk.dev/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
 
 > `inputSchema` validates the `{ body, query, params }` envelope itself, and leaves each slot's value to your original library schema (Zod, Valibot, ArkType). For RPC modules and OpenAPI mixins, it's rebuilt from the generated JSON Schemas, so it checks only the envelope, and the values are validated when the tool runs.
 
@@ -3361,16 +3361,16 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
 
 `deriveTools` takes an options object with these properties:
 
-- `modules: Record<string, object>{:ts}` - the modules (RPC or API modules, or controllers) to derive tools from.
-- `onExecute?: (result: unknown, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}` - an optional callback that runs when a tool's `execute` function succeeds. For a controller, `req` is the call's request object, with `req.vovk`; for an RPC method, it's `null`.
-- `onError?: (error: Error, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}` - an optional callback that runs when a tool's `execute` function throws, or when a controller returns a `Response` with an error status. For a `Response`, the error is an `HttpException` with its status and the message from the body: the `message`, `detail` or `title` of a JSON body, else its text. `ToModelOutput.DEFAULT` gives the model `{ error: message }{:ts}` in both cases. `req` is as in `onExecute`, or `null` for a thrown error.
-- `toModelOutput?: ToModelOutputFn<TInput, TOutput, TFormattedOutput>{:ts}` - an optional function that formats the output for the LLM. Set it to your own function or to a built-in formatter from the `ToModelOutput` object, exported from `vovk`:
+- `modules: Record<string, object>{:ts}`: the modules (RPC or API modules, or controllers) to derive tools from.
+- `onExecute?: (result: unknown, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}`: an optional callback that runs when a tool's `execute` function succeeds. For a controller, `req` is the call's request object, with `req.vovk`; for an RPC method, it's `null`.
+- `onError?: (error: Error, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}`: an optional callback that runs when a tool's `execute` function throws, or when a controller returns a `Response` with an error status. For a `Response`, the error is an `HttpException` with its status and the message from the body: the `message`, `detail` or `title` of a JSON body, else its text. `ToModelOutput.DEFAULT` gives the model `{ error: message }{:ts}` in both cases. `req` is as in `onExecute`, or `null` for a thrown error.
+- `toModelOutput?: ToModelOutputFn<TInput, TOutput, TFormattedOutput>{:ts}`: an optional function that formats the output for the LLM. Set it to your own function or to a built-in formatter from the `ToModelOutput` object, exported from `vovk`:
   - `ToModelOutput.MCP` for MCP formatting.
   - `ToModelOutput.DEFAULT`, the default when `toModelOutput` isn't set.
   - `ToModelOutput.RAW`: the result as the procedure gives it, and a failed call throws its error after `onError`. For callers that need the throw, such as [**uicast**](https://vovk.dev/uicast).
 
   A formatter that returns an `Error` for a failed call makes the tool throw it.
-- `meta?: Record<string, unknown>{:ts}` - optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](https://vovk.dev/req-vovk#meta). A controller procedure merges it with its own meta as usual. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](https://vovk.dev/mixins) don't get it, since their hosts are third parties.
+- `meta?: Record<string, unknown>{:ts}`: optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](https://vovk.dev/req-vovk#meta). A controller procedure merges it with its own meta as usual. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](https://vovk.dev/mixins) don't get it, since their hosts are third parties.
 
 ## Custom Operation Attributes with `x-tool` or `@operation.tool` Decorator
 
@@ -3426,11 +3426,11 @@ export default class UserController {
 
 The attributes under `x-tool` are:
 
-- `hidden?: boolean` - `true` leaves the tool out of the derived tools.
-- `name?: string` - overrides the generated tool name.
-- `title?: string` - an optional title for the tool, used mainly by MCP.
-- `description?: string` - overrides the generated tool description.
-- `meta?: Record<string, unknown>` - static data that becomes the derived tool's `meta` field. It's not the `meta` option of `deriveTools`, which is runtime metadata for the procedure.
+- `hidden?: boolean`: `true` leaves the tool out of the derived tools.
+- `name?: string`: overrides the generated tool name.
+- `title?: string`: an optional title for the tool, used mainly by MCP.
+- `description?: string`: overrides the generated tool description.
+- `meta?: Record<string, unknown>`: static data that becomes the derived tool's `meta` field. It's not the `meta` option of `deriveTools`, which is runtime metadata for the procedure.
 
 ## Tips 
 
@@ -3910,7 +3910,7 @@ Vovk.ts uses decorators to add metadata and behavior to controllers and their pr
 
 ## HTTP Method Decorators
 
-An HTTP method decorator sets the HTTP method and path of a procedure. It is the only decorator a procedure **requires** to be reachable over HTTP.
+An HTTP method decorator sets the HTTP method and path of a procedure. It is the only decorator a procedure requires to be reachable over HTTP.
 
 | Decorator | HTTP Method |
 |-----------|-------------|
@@ -3938,10 +3938,10 @@ export default class UserController {
 
 **Options:**
 
-- `cors?: boolean` — adds CORS headers and answers OPTIONS, for the methods of that path that set it.
-- `headers?: Record<string, string>` — custom response headers. See [Response Headers](https://vovk.dev/response#headers) for dynamic headers.
-- `staticParams?: Record<string, string>[]` — `@get` only: static params for `generateStaticParams()`. See [Static Segment](https://vovk.dev/static-segment).
-- `before?: (req: VovkRequest) => unknown` — runs on an HTTP request before the segment's [`onBefore`](https://vovk.dev/segment#creating-segments), the custom decorators and the handler, with the controller as `this`; an error it throws becomes the response.
+- `cors?: boolean`: adds CORS headers and answers OPTIONS, for the methods of that path that set it.
+- `headers?: Record<string, string>`: custom response headers. See [Response Headers](https://vovk.dev/response#headers) for dynamic headers.
+- `staticParams?: Record<string, string>[]`: for `@get` only, the static params for `generateStaticParams()`. See [Static Segment](https://vovk.dev/static-segment).
+- `before?: (req: VovkRequest) => unknown`: runs on an HTTP request before the segment's [`onBefore`](https://vovk.dev/segment#creating-segments), the custom decorators and the handler, with the controller as `this`; an error it throws becomes the response.
 
 ### Auto-Generated Paths
 
@@ -4592,10 +4592,10 @@ for await (const { message } of stream) {
 
 Every RPC method has the emitted schema in these properties:
 
-- `schema` - the method's schema;
-- `controllerSchema` - the schema of the method's controller;
-- `segmentSchema` - the schema of the segment;
-- `fullSchema` - the full schema, of type `VovkSchema`, with all segments and the emitted config (by default, only the `libs` and `rootEntry` options; see [config documentation](https://vovk.dev/config)).
+- `schema`: the method's schema;
+- `controllerSchema`: the schema of the method's controller;
+- `segmentSchema`: the schema of the segment;
+- `fullSchema`: the full schema, of type `VovkSchema`, with all segments and the emitted config (by default, only the `libs` and `rootEntry` options; see [config documentation](https://vovk.dev/config)).
 
 For the type of one of them, use `typeof`, such as `typeof UserRPC.updateUser.segmentSchema`.
 
@@ -4745,9 +4745,9 @@ import { schema } from '@/client/admin'; // or from '@/client/admin/schema'
 
 The TypeScript RPC client is generated from these templates:
 
-- [ts](https://vovk.dev/templates#ts) - the uncompiled TypeScript module with its types; the default for both the [composed client](https://vovk.dev/composed) and the [segmented client](https://vovk.dev/segmented);
-- [mixins](https://vovk.dev/templates#mixins) - the `.d.ts` types and `.json` files for [OpenAPI mixins](https://vovk.dev/mixins);
-- [readme](https://vovk.dev/templates#readme), [packageJson](https://vovk.dev/templates#packagejson) - a `README.md` that documents the RPC modules, and a `package.json` for publishing the client as an npm package.
+- [ts](https://vovk.dev/templates#ts): the uncompiled TypeScript module with its types; the default for both the [composed client](https://vovk.dev/composed) and the [segmented client](https://vovk.dev/segmented);
+- [mixins](https://vovk.dev/templates#mixins): the `.d.ts` types and `.json` files for [OpenAPI mixins](https://vovk.dev/mixins);
+- [readme](https://vovk.dev/templates#readme), [packageJson](https://vovk.dev/templates#packagejson): a `README.md` that documents the RPC modules, and a `package.json` for publishing the client as an npm package.
 
 For more, see the [client templates documentation](https://vovk.dev/templates).
 
@@ -7868,41 +7868,41 @@ In a Next.js project, a segment whose schema file remains after its route file i
 
 ### Composed Client Flags
 
-- `--composed-only` — generates only the composed client, even if the segmented client is enabled.
-- `--out`, `--composed-out ` — overrides `composedClient.outDir`.
-- `--from`, `--composed-from <templates...>` — overrides `composedClient.fromTemplates`.
-- `--include`, `--composed-include-segments <segments...>` — overrides `composedClient.includeSegments`.
-- `--exclude`, `--composed-exclude-segments <segments...>` — overrides `composedClient.excludeSegments`.
+- `--composed-only`: generates only the composed client, even if the segmented client is enabled.
+- `--out`, `--composed-out `: overrides `composedClient.outDir`.
+- `--from`, `--composed-from <templates...>`: overrides `composedClient.fromTemplates`.
+- `--include`, `--composed-include-segments <segments...>`: overrides `composedClient.includeSegments`.
+- `--exclude`, `--composed-exclude-segments <segments...>`: overrides `composedClient.excludeSegments`.
 
 ### Segmented Client Flags
 
-- `--segmented-only` — generates only the segmented client, even if the composed client is enabled.
-- `--segmented-out ` — overrides `segmentedClient.outDir`.
-- `--segmented-from <templates...>` — overrides `segmentedClient.fromTemplates`.
-- `--segmented-include-segments <segments...>` — overrides `segmentedClient.includeSegments`.
-- `--segmented-exclude-segments <segments...>` — overrides `segmentedClient.excludeSegments`.
+- `--segmented-only`: generates only the segmented client, even if the composed client is enabled.
+- `--segmented-out `: overrides `segmentedClient.outDir`.
+- `--segmented-from <templates...>`: overrides `segmentedClient.fromTemplates`.
+- `--segmented-include-segments <segments...>`: overrides `segmentedClient.includeSegments`.
+- `--segmented-exclude-segments <segments...>`: overrides `segmentedClient.excludeSegments`.
 
 ### OpenAPI mixin Flags
 
 Mixins add the APIs of one or more OpenAPI specs to the client. See [OpenAPI mixins](https://vovk.dev/mixins).
 
-- `--openapi`, `--openapi-spec <openapi_path_or_urls...>` — one or more OpenAPI specs, as local paths or URLs. A URL is fetched with HTTP GET. Mirrors `outputConfig.segments.mixinName.openAPIMixin.source.url` (remote) or `.source.file` (local).
-- `--openapi-module-name`, `--openapi-get-module-name <names...>` — module names, matched by index to `--openapi`. Mirrors `outputConfig.segments.mixinName.openAPIMixin.getModuleName`. Without it, a module is named after its mixin (`--openapi-mixin-name petstore` gives `petstore`), and mixins without a name give `api`, `api2`, …
-- `--openapi-method-name`, `--openapi-get-method-name <names...>` — method names, matched by index to `--openapi`. Mirrors `outputConfig.segments.mixinName.openAPIMixin.getMethodName`.
-- `--openapi-root-url <urls...>` — root URLs, matched by index to `--openapi`. Mirrors `outputConfig.segments.mixinName.openAPIMixin.apiRoot`.
-- `--openapi-mixin-name <names...>` — mixin names, matched by index to `--openapi`; `mixin`, `mixin2`, … by default. In the config, the name is the key in `outputConfig.segments` and the pseudo-segment name of the mixin.
-- `--openapi-fallback <paths...>` — saves the OpenAPI specs to these paths and uses them when the URL is unavailable. The paths match `--openapi` by index.
-- `--watch [s]` — generates the client on start, then again on each change of the schema, the OpenAPI spec, the config or **package.json**. Takes a throttle interval in seconds. A remote spec is requested every `s` seconds; a changed local file counts once it has kept the same size for 300 ms.
+- `--openapi`, `--openapi-spec <openapi_path_or_urls...>`: one or more OpenAPI specs, as local paths or URLs. A URL is fetched with HTTP GET. Mirrors `outputConfig.segments.mixinName.openAPIMixin.source.url` (remote) or `.source.file` (local).
+- `--openapi-module-name`, `--openapi-get-module-name <names...>`: module names, matched by index to `--openapi`. Mirrors `outputConfig.segments.mixinName.openAPIMixin.getModuleName`. Without it, a module is named after its mixin (`--openapi-mixin-name petstore` gives `petstore`), and mixins without a name give `api`, `api2`, …
+- `--openapi-method-name`, `--openapi-get-method-name <names...>`: method names, matched by index to `--openapi`. Mirrors `outputConfig.segments.mixinName.openAPIMixin.getMethodName`.
+- `--openapi-root-url <urls...>`: root URLs, matched by index to `--openapi`. Mirrors `outputConfig.segments.mixinName.openAPIMixin.apiRoot`.
+- `--openapi-mixin-name <names...>`: mixin names, matched by index to `--openapi`; `mixin`, `mixin2`, … by default. In the config, the name is the key in `outputConfig.segments` and the pseudo-segment name of the mixin.
+- `--openapi-fallback <paths...>`: saves the OpenAPI specs to these paths and uses them when the URL is unavailable. The paths match `--openapi` by index.
+- `--watch [s]`: generates the client on start, then again on each change of the schema, the OpenAPI spec, the config or **package.json**. Takes a throttle interval in seconds. A remote spec is requested every `s` seconds; a changed local file counts once it has kept the same size for 300 ms.
 
 ### Other Flags
 
-- `--prettify` — formats the output files with [Prettier](https://prettier.io/). Mirrors `composedClient.prettifyClient` and `segmentedClient.prettifyClient`.
-- `--force` — replaces files at the output paths that vovk-cli did not generate. Without it, the command writes nothing and names those files. A file counts as generated when its first line is the `Generated by vovk-cli` banner; a JSON file, which can't hold one, when it sits next to a file with the banner. Files that a template copies as they are, or renders without the banner, are replaced either way.
-- `--schema`, `--schema-path ` — overrides the schema folder, `schemaOutDir`.
-- `--config`, `--config-path ` — overrides the config file path. By default, the CLI checks every supported file name and warns if it finds more than one.
-- `--origin ` — overrides `outputConfig.origin`.
-- `--log-level ` — the log level: `trace`, `debug`, `info`, `warn`, `error`, `silent` (default: `info`).
-- `-h, --help` — shows help.
+- `--prettify`: formats the output files with [Prettier](https://prettier.io/). Mirrors `composedClient.prettifyClient` and `segmentedClient.prettifyClient`.
+- `--force`: replaces files at the output paths that vovk-cli did not generate. Without it, the command writes nothing and names those files. A file counts as generated when its first line is the `Generated by vovk-cli` banner; a JSON file, which can't hold one, when it sits next to a file with the banner. Files that a template copies as they are, or renders without the banner, are replaced either way.
+- `--schema`, `--schema-path `: overrides the schema folder, `schemaOutDir`.
+- `--config`, `--config-path `: overrides the config file path. By default, the CLI checks every supported file name and warns if it finds more than one.
+- `--origin `: overrides `outputConfig.origin`.
+- `--log-level `: `trace`, `debug`, `info`, `warn`, `error` or `silent` (default: `info`).
+- `-h, --help`: shows help.
 
 ---
 
@@ -7982,8 +7982,8 @@ Leaves `tsconfig.json` as it is, also with `--yes`.
 
 Updates the `package.json` scripts to run Next.js and Vovk.ts together. Modes:
 
-- `implicit` — uses the concurrently API inside `vovk dev`. It fits a `dev` script that is `next dev` with flags. A `dev` script that runs more, such as `prisma generate && next dev`, gets the `explicit` form.
-- `explicit` — uses the `concurrently` CLI: `cross-env PORT=3000 concurrently "next dev" "vovk dev" --kill-others`. [cross-env](https://www.npmjs.com/package/cross-env) and double quotes let the script run on Windows too. `PORT` is the port from `next dev -p` when the old script has one.
+- `implicit`: uses the concurrently API inside `vovk dev`. It fits a `dev` script that is `next dev` with flags. A `dev` script that runs more, such as `prisma generate && next dev`, gets the `explicit` form.
+- `explicit`: uses the `concurrently` CLI: `cross-env PORT=3000 concurrently "next dev" "vovk dev" --kill-others`. [cross-env](https://www.npmjs.com/package/cross-env) and double quotes let the script run on Windows too. `PORT` is the port from `next dev -p` when the old script has one.
 
 The flag also sets `prebuild` to `vovk generate`, so the client is generated before `next build`. Yarn 2+ doesn't run `pre` scripts, so there it puts `vovk generate` at the start of `build`: `vovk generate && next build`. With `--bundle`, it adds a `bundle` script that runs `vovk bundle`. An existing `prebuild` or `bundle` script stays, and the command runs after it, for example `prisma generate && vovk generate`.
 
@@ -8115,8 +8115,8 @@ npx vovk new controller service foo/user
 
 The parts of the command:
 
-- `npx vovk new` — the command.
-- Components — the module types to create: `controller`, `service` or a custom module.
+- `npx vovk new`: the command.
+- Components: the module types to create (`controller`, `service` or a custom module).
 - The module name, singular, with an optional segment prefix: `foo/user` creates a module in **/src/modules/foo/user/** and updates the `foo` segment. Without a segment, the module goes to the root segment:
 
 ```sh copy
@@ -8186,29 +8186,29 @@ A module template is a `.ts.ejs` file. It uses [EJS](https://ejs.co/) to generat
 
 The metadata fields:
 
-- `outDir: string` — the output folder, relative to the project root. The EJS variable `t.defaultOutDir` holds **/src/modules/[segmentName/]moduleName/**.
-- `fileName: string` — the output file name.
-- `sourceName: string` — the controller name (controllers only), added to the `controllers` object of the segment file.
-- `compiledName: string` — the RPC module name (controllers only): the name of the module in the generated client.
+- `outDir: string`: the output folder, relative to the project root. The EJS variable `t.defaultOutDir` holds **/src/modules/[segmentName/]moduleName/**.
+- `fileName: string`: the output file name.
+- `sourceName: string`: the controller name (controllers only), added to the `controllers` object of the segment file.
+- `compiledName: string`: the RPC module name (controllers only), the name of the module in the generated client.
 
 #### Module Template Variables
 
 The EJS template gets these variables in the `t` object:
 
-- `t.defaultOutDir: string` — the default output folder of the module.
-- `t.relativePathToSourceRoot: string` — the path from `t.defaultOutDir` to the source root (`src` when the app is in `src/app`, otherwise the project root), such as `../..`.
-- `t.config: VovkConfig` — the Vovk.ts config.
-- `t.segmentName: string` — the segment name (an empty string for the root segment).
-- `t.withService: boolean` — whether a service is created together with the controller.
-- `t.nodeNextResolutionExt: { ts: string; js: string; mjs: string; cjs: string }` — the import file extensions for the `moduleResolution` of `tsconfig.json`, or for `module` when `moduleResolution` isn't set. For `'node16'`, `'node18'`, `'node20'` and `'nodenext'`, the keys hold `.ts`/`.js`/`.mjs`/`.cjs`; in other cases, empty strings. `ts` is `.ts` only with `allowImportingTsExtensions` or `rewriteRelativeImportExtensions`; otherwise it's `.js`, the name TypeScript resolves to the `.ts` file.
-- `t.moduleName: string` — the module name as given, without the segment, such as `userCart`.
-- `t.TheThing`, `t.TheThings` — the module name and its plural in PascalCase, such as `UserCart` and `UserCarts`.
-- `t.theThing`, `t.theThings` — the module name and its plural in camelCase, such as `userCart` and `userCarts`.
-- `t['the-thing']`, `t['the-things']` — the module name and its plural in kebab-case, such as `user-cart` and `user-carts`.
-- `t.the_thing`, `t.the_things` — the module name and its plural in snake_case, such as `user_cart` and `user_carts`.
-- `t.THE_THING`, `t.THE_THINGS` — the module name and its plural in SCREAMING_SNAKE_CASE, such as `USER_CART` and `USER_CARTS`.
-- `t._` — the Lodash library.
-- `t.pluralize` — the `pluralize` function of the `pluralize` package.
+- `t.defaultOutDir: string`: the default output folder of the module.
+- `t.relativePathToSourceRoot: string`: the path from `t.defaultOutDir` to the source root (`src` when the app is in `src/app`, otherwise the project root), such as `../..`.
+- `t.config: VovkConfig`: the Vovk.ts config.
+- `t.segmentName: string`: the segment name (an empty string for the root segment).
+- `t.withService: boolean`: whether a service is created together with the controller.
+- `t.nodeNextResolutionExt: { ts: string; js: string; mjs: string; cjs: string }`: the import file extensions for the `moduleResolution` of `tsconfig.json`, or for `module` when `moduleResolution` isn't set. For `'node16'`, `'node18'`, `'node20'` and `'nodenext'`, the keys hold `.ts`/`.js`/`.mjs`/`.cjs`; in other cases, empty strings. `ts` is `.ts` only with `allowImportingTsExtensions` or `rewriteRelativeImportExtensions`; otherwise it's `.js`, the name TypeScript resolves to the `.ts` file.
+- `t.moduleName: string`: the module name as given, without the segment, such as `userCart`.
+- `t.TheThing`, `t.TheThings`: the module name and its plural in PascalCase, such as `UserCart` and `UserCarts`.
+- `t.theThing`, `t.theThings`: the module name and its plural in camelCase, such as `userCart` and `userCarts`.
+- `t['the-thing']`, `t['the-things']`: the module name and its plural in kebab-case, such as `user-cart` and `user-carts`.
+- `t.the_thing`, `t.the_things`: the module name and its plural in snake_case, such as `user_cart` and `user_carts`.
+- `t.THE_THING`, `t.THE_THINGS`: the module name and its plural in SCREAMING_SNAKE_CASE, such as `USER_CART` and `USER_CARTS`.
+- `t._`: the Lodash library.
+- `t.pluralize`: the `pluralize` function of the `pluralize` package.
 
 #### Controller & Service Template Example
 
@@ -8508,7 +8508,7 @@ Then open [http://localhost:3000](http://localhost:3000).
 
 ## Live Demo
 
-The demo has a form without native validation attributes, and a “Disable client-side input validation” checkbox that toggles the [disableClientValidation](https://vovk.dev/typescript#disableclientvalidation) option. “Notification type” has an invalid value on purpose, so you can see both the client and the server validation fail.
+The demo has a form without native validation attributes, and a "Disable client-side input validation" checkbox that toggles the [disableClientValidation](https://vovk.dev/typescript#disableclientvalidation) option. "Notification type" has an invalid value on purpose, so you can see both the client and the server validation fail.
 
 Link: https://hello-world.vovk.dev
 
@@ -9685,7 +9685,7 @@ describe('UserController', () => {
 
 `.fn` runs the whole procedure, with validation and [decorators](https://vovk.dev/decorator-overview), but without HTTP. That fits tests with mocked or stubbed data: there is no server to start, so the tests run fast. A test runs outside a Next.js request, so `headers()` and `cookies()` from `next/headers` throw there: mock `next/headers` for a decorator that reads them.
 
-The trade-off: `.fn()` skips `proxy.js` (`middleware.js` in earlier Next.js versions). Logic that lives there, such as authentication checks, rate limiting or added headers, doesn't run in `.fn()` calls. To test that layer, use [integration tests with RPC modules](#integration-testing-with-rpc-modules) against a running dev server instead.
+`.fn()` skips `proxy.js` (`middleware.js` in earlier Next.js versions). Logic that lives there, such as authentication checks, rate limiting or added headers, doesn't run in `.fn()` calls. To test that layer, use [integration tests with RPC modules](#integration-testing-with-rpc-modules) against a running dev server instead.
 
 ## Testing Validation
 
@@ -10032,13 +10032,13 @@ Creates the Next.js route handlers of an [Optional Catch-all Segment](https://ne
 
 It takes:
 
-- `segmentName?: string{:ts}` – the segment name, as used in the route. Defaults to an empty string (the root segment).
-- `controllers: Record<string, Function>{:ts}` – the controllers, keyed by RPC module name.
-- `exposeValidation?: boolean` – `false` leaves the validation schemas out of the emitted schema, so the client code doesn't see them. The declared content types stay, since the clients encode the body by them. Defaults to `true`.
-- `emitSchema?: boolean{:ts}` – `false` emits no schema for the segment. Defaults to `true`.
-- `onError?: (err: Error, req: VovkRequest) => void | Promise{:ts}` – called when a controller throws, for example to log the error. The second argument is the request, with its URL, authorization data and other details.
-- `onBefore?: (req: VovkRequest) => void | Promise{:ts}` – called with the request after the route's `before` and before the custom decorators and the handler run. An error it throws becomes the response.
-- `onSuccess?: (result: unknown, req: VovkRequest) => void | Promise{:ts}` – called with the handler's result and the request once the handler returns. For a stream, that is when the stream starts, not when it ends.
+- `segmentName?: string{:ts}`: the segment name, as used in the route. Defaults to an empty string (the root segment).
+- `controllers: Record<string, Function>{:ts}`: the controllers, keyed by RPC module name.
+- `exposeValidation?: boolean`: `false` leaves the validation schemas out of the emitted schema, so the client code doesn't see them. The declared content types stay, since the clients encode the body by them. Defaults to `true`.
+- `emitSchema?: boolean{:ts}`: `false` emits no schema for the segment. Defaults to `true`.
+- `onError?: (err: Error, req: VovkRequest) => void | Promise{:ts}`: called when a controller throws, for example to log the error. The second argument is the request, with its URL, authorization data and other details.
+- `onBefore?: (req: VovkRequest) => void | Promise{:ts}`: called with the request after the route's `before` and before the custom decorators and the handler run. An error it throws becomes the response.
+- `onSuccess?: (result: unknown, req: VovkRequest) => void | Promise{:ts}`: called with the handler's result and the request once the handler returns. For a stream, that is when the stream starts, not when it ends.
 
 ### `JSONLinesResponder`
 
@@ -10052,16 +10052,16 @@ await responder.send({ message: 'World' });
 ```
 
 It takes:
-- `req?: Request` – the incoming request.
-- `getResponse?: (responder: JSONLinesResponder<T>) => Response` – an optional function that creates a custom `Response`.
+- `req?: Request`: the incoming request.
+- `getResponse?: (responder: JSONLinesResponder<T>) => Response`: an optional function that creates a custom `Response`.
 
 Methods and properties:
-- `send(item: T): Promise` – sends one JSON object as a line of the stream.
-- `close(): Promise` – closes the stream: nothing more is sent.
-- `throw(err: Error): Promise` – sends an error to the client and closes the stream.
-- `response: Response` – the `Response` that the Next.js route handler returns.
-- `headers: Record<string, string>` – the `content-type` header of the response.
-- `readableStream: ReadableStream<Uint8Array>` – the stream used as the response body.
+- `send(item: T): Promise`: sends one JSON object as a line of the stream.
+- `close(): Promise`: closes the stream: nothing more is sent.
+- `throw(err: Error): Promise`: sends an error to the client and closes the stream.
+- `response: Response`: the `Response` that the Next.js route handler returns.
+- `headers: Record<string, string>`: the `content-type` header of the response.
+- `readableStream: ReadableStream<Uint8Array>`: the stream used as the response body.
 
 See the [JSON Lines](https://vovk.dev/jsonlines) page.
 
@@ -10071,11 +10071,11 @@ Creates a `Response` with file or binary content and the matching headers, such 
 
 **Arguments:**
 
-- `content: Blob | File | ArrayBuffer | Uint8Array | ReadableStream<Uint8Array> | string{:ts}` — the file content.
+- `content: Blob | File | ArrayBuffer | Uint8Array | ReadableStream<Uint8Array> | string{:ts}`: the file content.
 - `opts?:{:ts}`
-  - `filename?: string{:ts}` — sets `Content-Disposition: attachment; filename=...`.
-  - `type?: string{:ts}` — overrides the `Content-Type` of the response, such as `audio/mpeg`, `text/csv` or `application/pdf`.
-  - `headers?: Record<string, string>{:ts}` — more headers for the response.
+  - `filename?: string{:ts}`: sets `Content-Disposition: attachment; filename=...`.
+  - `type?: string{:ts}`: overrides the `Content-Type` of the response, such as `audio/mpeg`, `text/csv` or `application/pdf`.
+  - `headers?: Record<string, string>{:ts}`: more headers for the response.
 
 Serving an audio file:
 
@@ -10100,8 +10100,8 @@ export default class MediaController {
 
 These decorators set the HTTP method of a handler. A `HEAD` request to a path without a `@head` route gets the response of the `GET` route: its status and headers, without the body. A request to a path that has routes only for other methods gets `405` and an `Allow` header that lists those methods. The decorators take two optional arguments:
 
-- `path? = ''` – the path of the route.
-- `opts?: { cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }` – route options:
+- `path? = ''`: the path of the route.
+- `opts?: { cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
   - `cors: true` adds CORS headers to the response and answers the `OPTIONS` preflight. The preflight allows and lists only the methods whose route on that path has `cors`, so a browser can't call a route without it from another origin. The preflight skips the decorator's `before` and the segment's `onBefore` hooks.
   - `headers` are added to the response.
   - `staticParams` (`@get` only) is an array of path parameter values, for example `[{ id: '123' }]`.
@@ -10193,9 +10193,9 @@ export default class UserControllerV2 extends UserController {}
 
 `createDecorator` creates procedure decorators. Its first argument is a middleware function with these parameters:
 
-- `req: VovkRequest` – the request.
-- `next: () => Promise` – calls the next middleware or the handler.
-- Other arguments – the values passed to the decorator.
+- `req: VovkRequest`: the request.
+- `next: () => Promise`: calls the next middleware or the handler.
+- Other arguments: the values passed to the decorator.
 
 The optional second argument changes the procedure schema based on the decorator arguments.
 
@@ -10272,12 +10272,12 @@ Lists the routes as static params, so the API is built at build time instead of 
 
 **Arguments:**
 
-- `controllers: Record<string, Function>{:ts}` — the controllers. It lists the path of every handler, whatever its HTTP method: the controller prefix and the handler path. A handler with `staticParams` gives one path per item, with the `{name}` placeholders filled in; other paths keep their placeholders.
-- `slugName = 'vovk'{:ts}` — *(optional)* the name of the Optional Catch‑all Segment param, the folder name in `[[...<slugName>]]`. Set it when the folder isn't `[[...vovk]]`.
+- `controllers: Record<string, Function>{:ts}`: the controllers. It lists the path of every handler, whatever its HTTP method: the controller prefix and the handler path. A handler with `staticParams` gives one path per item, with the `{name}` placeholders filled in; other paths keep their placeholders.
+- `slugName = 'vovk'{:ts}`: *(optional)* the name of the Optional Catch‑all Segment param, the folder name in `[[...<slugName>]]`. Set it when the folder isn't `[[...vovk]]`.
 
 **Returns:**
 
-- `Array<Record<string, string[]>>{:ts}` — params objects for `generateStaticParams()`: one per path, such as `{ vovk: ['hello', 'greeting.json'] }`. The list starts with `{ vovk: ['_schema_'] }` for the schema endpoint when `NODE_ENV` is `development`, or when there is no other path, as `output: 'export'` needs one.
+- `Array<Record<string, string[]>>{:ts}`: params objects for `generateStaticParams()`: one per path, such as `{ vovk: ['hello', 'greeting.json'] }`. The list starts with `{ vovk: ['_schema_'] }` for the schema endpoint when `NODE_ENV` is `development`, or when there is no other path, as `output: 'export'` needs one.
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" {4-6}
 // ...
@@ -10308,10 +10308,10 @@ A [Next.js proxy](https://nextjs.org/docs/app/api-reference/file-conventions/pro
 
 **Returns:**
 
-- `action: 'rewrite' | 'redirect' | null` — what the proxy should do.
-- `destination: string | null` — the URL to rewrite or redirect to.
-- `message: string` — what it decided and why, for debugging.
-- `subdomains: Record<string, string> | null` — the wildcard subdomains from the request host.
+- `action: 'rewrite' | 'redirect' | null`: what the proxy should do.
+- `destination: string | null`: the URL to rewrite or redirect to.
+- `message: string`: what it decided and why, for debugging.
+- `subdomains: Record<string, string> | null`: the wildcard subdomains from the request host.
 
 ```ts showLineNumbers copy filename="src/proxy.ts" {2}
 // ... proxy ...
@@ -10336,11 +10336,11 @@ Turns RPC modules or controllers into AI tools that follow the [standard-tool](h
 
 Options:
 
-- `modules: Record<string, object>{:ts}` – module names mapped to objects with methods. Each method needs the `schema` property that RPC methods and procedures have, and either `isRPC: true` (RPC modules) or the [fn](https://vovk.dev/fn) function (controllers).
-- `onExecute?: (result: unknown, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}` – called after each successful tool call. For a controller, `req` is the request of the call, with `req.vovk`; for an RPC method, it's `null`.
-- `onError?: (e: Error, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}` – called when a tool call throws, or when a controller returns a `Response` with an error status. `req` is as in `onExecute`, or `null` for a thrown error.
-- `toModelOutput` – formats the tool result for the model. A formatter that returns an `Error` for a failed call makes the tool throw it.
-- `meta?: Record<string, any>{:ts}` – data passed to each call of a controller handler or RPC method; see [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta).
+- `modules: Record<string, object>{:ts}`: module names mapped to objects with methods. Each method needs the `schema` property that RPC methods and procedures have, and either `isRPC: true` (RPC modules) or the [fn](https://vovk.dev/fn) function (controllers).
+- `onExecute?: (result: unknown, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}`: called after each successful tool call. For a controller, `req` is the request of the call, with `req.vovk`; for an RPC method, it's `null`.
+- `onError?: (e: Error, tool: StandardToolV0, req: Pick<VovkRequest, 'vovk'> | null) => void{:ts}`: called when a tool call throws, or when a controller returns a `Response` with an error status. `req` is as in `onExecute`, or `null` for a thrown error.
+- `toModelOutput`: formats the tool result for the model. A formatter that returns an `Error` for a failed call makes the tool throw it.
+- `meta?: Record<string, any>{:ts}`: data passed to each call of a controller handler or RPC method; see [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta).
 
 ```ts showLineNumbers copy {6}
 import { deriveTools } from 'vovk';
@@ -10365,9 +10365,9 @@ See the [Deriving AI Tools](https://vovk.dev/tools) guide.
 
 Built-in `toModelOutput` formatters for `deriveTools`. They shape tool results for LLMs.
 
-- `ToModelOutput.DEFAULT` — the default, used when `toModelOutput` isn't set.
-- `ToModelOutput.MCP` — formats the output in the MCP tool output shape: text, JSON, image or audio. See [tools](https://vovk.dev/tools) for details and examples.
-- `ToModelOutput.RAW` — the result as the procedure gives it; a failed call throws its error, after `onError`. See [Using with uicast](https://vovk.dev/uicast).
+- `ToModelOutput.DEFAULT`: the default, used when `toModelOutput` isn't set.
+- `ToModelOutput.MCP`: formats the output in the MCP tool output shape: text, JSON, image or audio. See [tools](https://vovk.dev/tools) for details and examples.
+- `ToModelOutput.RAW`: the result as the procedure gives it; a failed call throws its error, after `onError`. See [Using with uicast](https://vovk.dev/uicast).
 
 ### `createValidateOnClient`
 
@@ -10420,22 +10420,22 @@ Without `.handle()`, the procedure throws a Not Implemented error.
 
 `procedure` options:
 
-- `body`, `query`, `params` — input validation schemas.
-- `output` — the output schema, for JSON responses.
-- `iteration` — the item schema, for JSON Lines responses.
-- `contentType` — the `Content-Type` (a string or an array of strings) the request body may have, for non-JSON bodies such as forms, text or files. See [`contentType`](https://vovk.dev/procedure#contenttype).
-- `disableServerSideValidation` — turns off server-side validation: `true` for all parts, or an array of parts.
-- `skipSchemaEmission` — leaves JSON Schemas out of the emitted schema: `true` for all parts, or an array of parts.
-- `validateEachIteration` — validates every streamed item, not only the first one.
-- `operationObject` — OpenAPI operation details, for when you can't use the `@operation` decorator.
-- `preferTransformed` — whether `req.vovk.*` and the response use the transformed values or the raw ones.
-- `target` — the JSON Schema version the validation library emits for the procedure's schemas: `'draft-2020-12'` by default, or another version the library supports, such as `'draft-07'`.
+- `body`, `query`, `params`: input validation schemas.
+- `output`: the output schema, for JSON responses.
+- `iteration`: the item schema, for JSON Lines responses.
+- `contentType`: the `Content-Type` (a string or an array of strings) the request body may have, for non-JSON bodies such as forms, text or files. See [`contentType`](https://vovk.dev/procedure#contenttype).
+- `disableServerSideValidation`: turns off server-side validation: `true` for all parts, or an array of parts.
+- `skipSchemaEmission`: leaves JSON Schemas out of the emitted schema: `true` for all parts, or an array of parts.
+- `validateEachIteration`: validates every streamed item, not only the first one.
+- `operationObject`: OpenAPI operation details, for when you can't use the `@operation` decorator.
+- `preferTransformed`: whether `req.vovk.*` and the response use the transformed values or the raw ones.
+- `target`: the JSON Schema version the validation library emits for the procedure's schemas: `'draft-2020-12'` by default, or another version the library supports, such as `'draft-07'`.
 
 A procedure also has:
 
-- `.fn(...)` — calls the procedure locally, without HTTP, with the same arguments as an RPC call.
-- `.schema` — the method schema, the same as the RPC method's.
-- `.definition` — the options passed to `procedure`.
+- `.fn(...)`: calls the procedure locally, without HTTP, with the same arguments as an RPC call.
+- `.schema`: the method schema, the same as the RPC method's.
+- `.definition`: the options passed to `procedure`.
 
 See the [procedure](https://vovk.dev/procedure) guide.
 

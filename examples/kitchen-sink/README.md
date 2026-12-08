@@ -30,4 +30,4 @@ The [vovk-examples NPM package](https://www.npmjs.com/package/vovk-examples) is 
 npm install vovk-examples
 ```
 
-Some of the examples are used at [vovk.dev](https://vovk.dev/) to demonstrate various features of Vovk.ts framework.
+[vovk.dev](https://vovk.dev/) uses some of the examples to show Vovk.ts features.

@@ -13,8 +13,8 @@ Database entries can be too many and too large to fit into a prompt. The AI tool
 
 
 The `EmbeddingService` class creates the embeddings and runs vector search with the pgvector extension in Postgres. Its two main methods:
-- `generateEntityEmbedding` – creates an embedding from an entity's string fields and writes the vector to its database row.
-- `vectorSearch` – searches the stored embeddings for a query string and returns the most similar entries.
+- `generateEntityEmbedding`: creates an embedding from an entity's string fields and writes the vector to its database row.
+- `vectorSearch`: searches the stored embeddings for a query string and returns the most similar entries.
 
 Both methods work with any entity type, `user` and `task` alike.
 
