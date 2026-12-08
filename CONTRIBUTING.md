@@ -10,6 +10,8 @@ npm ci --prefix test
 npm run build
 ```
 
+On Windows, the repo's npm scripts need Git Bash, as in CI: `npm config set script-shell "C:\Program Files\Git\bin\bash.exe"`. There, `npm run unit` can't stop the test app when the tests end: press Ctrl+C.
+
 ## Before a pull request
 
 The gate CI runs on a pull request:

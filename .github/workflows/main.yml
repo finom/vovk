@@ -273,7 +273,8 @@ jobs:
         os: ${{ fromJSON(needs.matrix.outputs.os) }}
         shard: [init, dev, bundle, rest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # the rest shard takes about 25 minutes on Windows
+    timeout-minutes: ${{ startsWith(matrix.os, 'windows') && 45 || 30 }}
     steps:
       # the init and bundle specs create several Next.js apps, and yarn copies them on every file: install,
       # which overruns the ~14 GB free on stock ubuntu runners
@@ -301,6 +302,13 @@ jobs:
         run: |
           echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
           echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
+      # the Python client spec imports the client with requests and jsonschema; Linux runners have them
+      - if: runner.os == 'Windows' && matrix.shard == 'rest'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Windows' && matrix.shard == 'rest'
+        run: pip install --require-hashes -r ./packages/vovk-python/requirements-ci.txt
       - run: npm ci
       - run: npm run build
       - name: Run the ${{ matrix.shard }} specs
