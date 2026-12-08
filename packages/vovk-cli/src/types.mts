@@ -15,6 +15,7 @@ export interface DevOptions {
   nextDev?: boolean;
   exit?: boolean;
   devHttps?: boolean;
+  configPath?: string;
   logLevel?: LogLevelNames;
 }
 
@@ -89,6 +90,7 @@ export interface NewOptions {
   segmentUpdate?: boolean;
   empty?: boolean;
   static?: boolean;
+  configPath?: string;
   logLevel?: LogLevelNames;
 }
 
@@ -101,6 +103,7 @@ export type VovkEnv = {
   __VOVK_START_WATCHER_IN_STANDALONE_MODE__?: 'true';
   __VOVK_SCHEMA_OUT_FLAG__?: string;
   __VOVK_DEV_HTTPS_FLAG__?: 'true' | '';
+  __VOVK_CONFIG_PATH_FLAG__?: string;
   __VOVK_EXIT__?: 'true' | 'false';
   __VOVK_LOG_LEVEL__?: LogLevelNames;
 };

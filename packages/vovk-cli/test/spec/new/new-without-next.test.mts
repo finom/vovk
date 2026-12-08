@@ -111,6 +111,29 @@ await describe('vovk new in a project without Next.js', async () => {
     assert.match(await read('src/modules/user/user-controller.ts'), /from '\.\/user-service\.js';/);
   });
 
+  await it('Reads the config given with --config', async () => {
+    // the project's own vovk.config.mjs stays in place, the flag wins over it
+    await fs.mkdir(path.join(projectDir, 'configs'));
+    await fs.writeFile(
+      path.join(projectDir, 'configs/vovk.custom.mjs'),
+      `export default ${JSON.stringify({ rootEntry: 'rest', modulesDir: 'src/features' })};`
+    );
+
+    await runCLI(['new', 'segment', '--config', 'configs/vovk.custom.mjs'], { cwd: projectDir });
+    await runCLI(['new', 'controller', 'service', 'user', '--config-path', 'configs/vovk.custom.mjs'], {
+      cwd: projectDir,
+    });
+
+    assert.match(await read('src/features/user/user-controller.ts'), /export default class UserController/);
+    assert.match(await read('src/features/user/user-service.ts'), /export default class UserService/);
+    assert.match(
+      await read('src/app/rest/[[...vovk]]/route.ts'),
+      /import UserController from '\.\.\/\.\.\/\.\.\/features\/user\/user-controller';/
+    );
+    await assert.rejects(fs.stat(path.join(projectDir, 'src/app/api')), { code: 'ENOENT' });
+    await assert.rejects(fs.stat(path.join(projectDir, 'src/modules')), { code: 'ENOENT' });
+  });
+
   await it('Works offline with a remote OpenAPI mixin in the config', async () => {
     // nothing listens there, like a spec host out of reach
     const specUrl = `http://127.0.0.1:${await getFreePort()}/openapi.json`;

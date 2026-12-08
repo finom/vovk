@@ -40,9 +40,10 @@ program
   .option('--exit', 'kill the processes when schema and client are generated')
   .option('--schema-out <path>', 'path to schema output directory (default: .vovk-schema)')
   .option('--https, --dev-https', 'use HTTPS for the dev server (default: false)')
+  .option('--config, --config-path <config>', 'path to config file')
   .option('--log-level <level>', 'set the log level')
   .action(async (nextArgs: string[], options: DevOptions) => {
-    const { nextDev, exit = false, schemaOut, devHttps, logLevel } = options;
+    const { nextDev, exit = false, schemaOut, devHttps, configPath, logLevel } = options;
     const portAttempts = 30;
     const PORT = !nextDev
       ? process.env.PORT
@@ -76,6 +77,7 @@ program
               __VOVK_START_WATCHER_IN_STANDALONE_MODE__: 'true' as const,
               __VOVK_SCHEMA_OUT_FLAG__: schemaOut ?? '',
               __VOVK_DEV_HTTPS_FLAG__: devHttps ? 'true' : '',
+              __VOVK_CONFIG_PATH_FLAG__: configPath ?? '',
               __VOVK_EXIT__: exit ? 'true' : 'false',
               __VOVK_LOG_LEVEL__: logLevel ?? undefined,
             } satisfies VovkEnv,
@@ -101,7 +103,7 @@ program
       }
     } else {
       const { VovkDev } = await import('./dev/index.mjs');
-      await new VovkDev({ schemaOut, devHttps, logLevel }).start({ exit });
+      await new VovkDev({ schemaOut, devHttps, configPath, logLevel }).start({ exit });
     }
   });
 
@@ -235,11 +237,13 @@ program
   .option('--no-segment-update', '(new module only) do not update segment files when creating a new module')
   .option('--empty', '(new module only) create an empty module')
   .option('--dry-run', 'do not write files to disk')
+  .option('--config, --config-path <config>', 'path to config file')
   .option('--log-level <level>', 'set the log level')
   .action(async (components: string[], newOptions: NewOptions) => {
     const { getProjectInfo } = await import('./get-project-info/index.mjs');
     const { newComponents } = await import('./new/index.mjs');
-    await newComponents(components, await getProjectInfo({ logLevel: newOptions.logLevel }), newOptions);
+    const { configPath, logLevel } = newOptions;
+    await newComponents(components, await getProjectInfo({ configPath, logLevel }), newOptions);
   });
 
 program

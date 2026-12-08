@@ -15,15 +15,16 @@ Usage: vovk dev|d [options] [nextArgs...]
 Start schema watcher (optional flag --next-dev to start it with Next.js)
 
 Arguments:
-  nextArgs              extra arguments for the implicit next dev command call
+  nextArgs                          extra arguments for the implicit next dev command call
 
 Options:
-  --next-dev            start schema watcher and Next.js with automatic port allocation
-  --exit                kill the processes when schema and client are generated
-  --schema-out <path>   path to schema output directory (default: .vovk-schema)
-  --https, --dev-https  use HTTPS for the dev server (default: false)
-  --log-level <level>   set the log level
-  -h, --help            display help for command
+  --next-dev                        start schema watcher and Next.js with automatic port allocation
+  --exit                            kill the processes when schema and client are generated
+  --schema-out <path>               path to schema output directory (default: .vovk-schema)
+  --https, --dev-https              use HTTPS for the dev server (default: false)
+  --config, --config-path <config>  path to config file
+  --log-level <level>               set the log level
+  -h, --help                        display help for command
 ```
 
 ---
@@ -96,3 +97,13 @@ Add a script for it to `package.json`:
   }
 }
 ```
+
+## Config File Path
+
+By default, `vovk dev` looks for the [config file](/config#valid-config-file-names) in the usual places. `--config` (or `--config-path`) sets another path, relative to the project root:
+
+```sh
+npx vovk dev --next-dev --config configs/vovk.config.mjs
+```
+
+The watcher then reads this file only, and loads it again when it changes.

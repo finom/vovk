@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 417810
-est_tokens: 104453
+chars: 418883
+est_tokens: 104721
 ---
 
 Page: https://vovk.dev/about
@@ -7148,6 +7148,8 @@ The config is a CJS or ESM module with the **.js**, **.cjs** or **.mjs** extensi
 
 [vovk init](https://vovk.dev/init) writes **vovk.config.mjs**, in the **.config** folder if that folder exists.
 
+To use a config file at another path, pass `--config ` (or `--config-path `) to [vovk dev](https://vovk.dev/dev), [vovk new](https://vovk.dev/new), [vovk generate](https://vovk.dev/generate) or [vovk bundle](https://vovk.dev/bundle).
+
 ## Config Options
 
 The config has the `VovkConfig` type from the `vovk` package. Its options:
@@ -7366,15 +7368,16 @@ Usage: vovk dev|d [options] [nextArgs...]
 Start schema watcher (optional flag --next-dev to start it with Next.js)
 
 Arguments:
-  nextArgs              extra arguments for the implicit next dev command call
+  nextArgs                          extra arguments for the implicit next dev command call
 
 Options:
-  --next-dev            start schema watcher and Next.js with automatic port allocation
-  --exit                kill the processes when schema and client are generated
-  --schema-out <path>   path to schema output directory (default: .vovk-schema)
-  --https, --dev-https  use HTTPS for the dev server (default: false)
-  --log-level <level>   set the log level
-  -h, --help            display help for command
+  --next-dev                        start schema watcher and Next.js with automatic port allocation
+  --exit                            kill the processes when schema and client are generated
+  --schema-out <path>               path to schema output directory (default: .vovk-schema)
+  --https, --dev-https              use HTTPS for the dev server (default: false)
+  --config, --config-path <config>  path to config file
+  --log-level <level>               set the log level
+  -h, --help                        display help for command
 ```
 
 ---
@@ -7447,6 +7450,16 @@ Add a script for it to `package.json`:
   }
 }
 ```
+
+## Config File Path
+
+By default, `vovk dev` looks for the [config file](https://vovk.dev/config#valid-config-file-names) in the usual places. `--config` (or `--config-path`) sets another path, relative to the project root:
+
+```sh
+npx vovk dev --next-dev --config configs/vovk.config.mjs
+```
+
+The watcher then reads this file only, and loads it again when it changes.
 
 ---
 
@@ -8027,6 +8040,7 @@ Options:
                                           module
   --empty                                 (new module only) create an empty module
   --dry-run                               do not write files to disk
+  --config, --config-path <config>        path to config file
   --log-level <level>                     set the log level
   -h, --help                              display help for command
 ```
@@ -8112,6 +8126,12 @@ npx vovk new controller service user
 For a new controller, `vovk new` adds it to the `controllers` object in the `route.ts` of the segment, editing the file through its [AST](https://www.npmjs.com/package/ts-morph).
 
 If one of the module's files already exists, `vovk new` writes none of them, unless you pass `--overwrite`. The module name has to start with a letter, since the templates turn it into class and method names.
+
+Both forms read the [config file](https://vovk.dev/config#valid-config-file-names) from the usual places. Pass `--config` (or `--config-path`) to use a config file at another path:
+
+```sh copy
+npx vovk new controller service user --config configs/vovk.config.mjs
+```
 
 The `moduleTemplates` option of the [config](https://vovk.dev/config) sets the template paths:
 
