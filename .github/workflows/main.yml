@@ -109,9 +109,13 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
-      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
+      # concurrently would take that shell too, but with Git Bash its --kill-others left the test app
+      # running and the job hung, so it keeps cmd.exe, its own default on Windows
       - if: runner.os == 'Windows'
-        run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+        run: |
+          echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+          echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       # the package unit tests also run here, on every OS and Node version
@@ -198,12 +202,13 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
-      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
+      # concurrently would take that shell too, but with Git Bash its --kill-others left the test app
+      # running and the job hung, so it keeps cmd.exe, its own default on Windows
       - if: runner.os == 'Windows'
-        run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
-      # the tests call python3, which Python on Windows doesn't install
-      - if: runner.os == 'Windows'
-        run: cp "$(which python)" "$(dirname "$(which python)")/python3.exe"
+        run: |
+          echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+          echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
@@ -276,9 +281,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
-      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
+      # concurrently would take that shell too, but with Git Bash its --kill-others left the test app
+      # running and the job hung, so it keeps cmd.exe, its own default on Windows
       - if: runner.os == 'Windows'
-        run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+        run: |
+          echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+          echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
       - name: Run the ${{ matrix.shard }} specs

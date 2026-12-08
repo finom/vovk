@@ -55,6 +55,7 @@ export function runScript(
     envWithPath.Path = env.PATH ?? env.Path ?? process.env.PATH;
     // CI runs the repo's own scripts in Git Bash; a test project runs its npm scripts in cmd.exe, as for a user
     delete envWithPath.npm_config_script_shell;
+    delete envWithPath.CONCURRENTLY_SHELL;
     // Git Bash turns an argument such as "/" into a Windows path; the CLI gets what a user types
     envWithPath.MSYS_NO_PATHCONV = '1';
   }
@@ -101,13 +102,13 @@ export function runScript(
     // on Windows the processes the shell started (next dev, vovk dev) outlive it and lock the project files,
     // so the whole tree goes, synchronously, before a test that doesn't await kill() removes the folder
     if (process.platform === 'win32') {
+      // node-pty on Windows takes no signal; it ends every process attached to the terminal
+      child.kill();
       try {
         execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
       } catch {
         // already gone
       }
-      // node-pty on Windows takes no signal
-      child.kill();
     } else {
       child.kill('SIGKILL');
     }
