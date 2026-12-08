@@ -19,9 +19,9 @@ It compares one design pattern, the *single-source-of-truth (SSOT) procedure*: o
 
 - In four TypeScript frameworks, one declaration gives REST, an RPC client, an LLM tool and a validated local call: **Vovk.ts, Nestia, oRPC, Igniter.js**.
 - Three of the four mount on Next.js App Router: **Vovk, oRPC, Igniter.js**. Nestia is NestJS-only.
-- **Vovk.ts** is a thin layer over Next.js Route Handlers. It owns the procedure declaration and tooling, and uses the Next.js ecosystem for auth, deployment, MCP transport (`mcp-handler`), and so on. Among the four, it has the deepest Next.js integration (per-segment serverless functions with their own `maxDuration` / runtime, schema artifacts on disk in `.vovk-schema/`) plus first-party Python and Rust client codegen.
+- **Vovk.ts** is a thin layer over Next.js Route Handlers. It owns the procedure declaration and tooling, and uses the Next.js ecosystem for auth, deployment, MCP transport (the official MCP SDK), and so on. Among the four, it has the deepest Next.js integration (per-segment serverless functions with their own `maxDuration` / runtime, schema artifacts on disk in `.vovk-schema/`) plus first-party Python and Rust client codegen.
 - True validated local-call bypass (calling a procedure in-process *with* its validation) is rare. Most "test without HTTP" helpers (Hono `app.request`, Fastify `inject`, Elysia `app.handle`) are HTTP simulation.
-- MCP server transport: only **Igniter.js** bundles one (`@igniter-js/adapter-mcp-server`). Vovk and oRPC delegate to `mcp-handler` / `@modelcontextprotocol/sdk`.
+- MCP server transport: only **Igniter.js** bundles one (`@igniter-js/adapter-mcp-server`). Vovk registers its derived tools on the official MCP SDK as they are; oRPC uses `@modelcontextprotocol/sdk` directly.
 - **Standard Schema** (Zod / Valibot / ArkType) is the emerging consensus. class-validator / TypeBox / Effect Schema persist where the framework predates the spec.
 
 ---
@@ -84,7 +84,7 @@ Framework names link to their detailed breakdown below.
 </div>
 </Bleed>
 
-On the LLM-tool column: none of the four 4/4 SSOT frameworks (Vovk, Nestia, oRPC, Igniter.js) ships an end-to-end MCP server transport. Vovk's `deriveTools()` produces tool objects with a `ToModelOutput.MCP` formatter; the transport is delegated to `mcp-handler`. oRPC's `@orpc/ai-sdk` produces ai-sdk tool definitions; MCP server requires `@modelcontextprotocol/sdk` directly. Nestia's `@agentica` runtime does not bundle an MCP HTTP transport. **Only Igniter.js packages its own MCP server end-to-end via `@igniter-js/adapter-mcp-server`**.
+On the LLM-tool column: three of the four 4/4 SSOT frameworks (Vovk, Nestia, oRPC) leave the MCP server transport to an MCP package. Vovk's `deriveTools()` produces tool objects with a `ToModelOutput.MCP` formatter, and the official MCP SDK's `registerTool` takes them as they are. oRPC's `@orpc/ai-sdk` produces ai-sdk tool definitions; MCP server requires `@modelcontextprotocol/sdk` directly. Nestia's `@agentica` runtime does not bundle an MCP HTTP transport. **Only Igniter.js packages its own MCP server end-to-end via `@igniter-js/adapter-mcp-server`**.
 
 ---
 
@@ -98,11 +98,11 @@ The four 4/4 SSOT frameworks differ in several other capabilities:
 | Schema artifacts persisted on disk | ✅ `.vovk-schema/*.json` (automatic) | ⚠️ `swagger.json` (opt-in `nestia swagger`) | ⚠️ OpenAPI export (opt-in) | ❌ pure inference |
 | Per-segment serverless function config | ✅ independent `maxDuration` / runtime | n/a (NestJS) | ❌ single handler | ❌ single handler |
 | Static segments (build-time JSON content) | ✅ | ❌ | ❌ | ❌ |
-| First-party MCP server transport | ❌ delegates to `mcp-handler` | ❌ delegates | ❌ delegates | ✅ `adapter-mcp-server` |
+| First-party MCP server transport | 🔌 official MCP SDK, tools passed as they are | ❌ delegates | ❌ delegates | ✅ `adapter-mcp-server` |
 | Streaming as part of procedure declaration | ✅ JSON Lines | ❌ | ✅ Event Iterator (SSE) | ⚠️ |
 | Typed errors flow to client | partial via `HttpException` | ✅ | ✅ explicit `.errors()` | ✅ |
 
-Vovk leads on four of these (multi-language clients, automatic schema artifacts, segments-as-functions, static segments), ties oRPC on streaming, and loses to Igniter.js on first-party MCP server transport and to oRPC on typed-error ergonomics. Its schema artifacts are *automatic and always on*: Nestia can emit `swagger.json` and oRPC can export OpenAPI, but both are opt-in steps. oRPC chose runtime portability, and Vovk chose Next.js depth. Both are valid trade-offs, but a team already on Next.js should weigh the four Vovk-leading rows heavily, because each of them needs the Next.js base that Vovk targets. *Sources: [vovk.dev](https://vovk.dev), [orpc.dev/docs/event-iterator](https://orpc.dev/docs/event-iterator), [nestia.io](https://nestia.io), [github.com/felipebarcelospro/igniter-js](https://github.com/felipebarcelospro/igniter-js).*
+Vovk leads on four of these (multi-language clients, automatic schema artifacts, segments-as-functions, static segments), ties oRPC on streaming, and loses to oRPC on typed-error ergonomics. Only Igniter.js packages its own MCP server; Vovk registers its tools on the official MCP SDK. Its schema artifacts are *automatic and always on*: Nestia can emit `swagger.json` and oRPC can export OpenAPI, but both are opt-in steps. oRPC chose runtime portability, and Vovk chose Next.js depth. Both are valid trade-offs, but a team already on Next.js should weigh the four Vovk-leading rows heavily, because each of them needs the Next.js base that Vovk targets. *Sources: [vovk.dev](https://vovk.dev), [orpc.dev/docs/event-iterator](https://orpc.dev/docs/event-iterator), [nestia.io](https://nestia.io), [github.com/felipebarcelospro/igniter-js](https://github.com/felipebarcelospro/igniter-js).*
 
 ---
 
@@ -206,7 +206,7 @@ const tools = deriveTools({ modules: { UserController } });
 
 *Source: [vovk.dev/tools](https://vovk.dev/tools)*
 
-The MCP server transport is delegated to [`mcp-handler`](#mcp-handler) (Vercel's package), as in oRPC's AI SDK integration.
+The tools register on the official MCP SDK (`@modelcontextprotocol/server`) as they are. *Source: [vovk.dev/agent-ready](https://vovk.dev/agent-ready)*
 
 #### Local call
 
@@ -235,7 +235,7 @@ Streaming (JSON Lines via the `iteration` validator) is part of the procedure de
 
 #### Verdict
 
-**4/4 SSOT.** Vovk.ts is a thin layer over Next.js App Router Route Handlers. It owns the procedure declaration, codegen, and tooling, and uses the Next.js ecosystem for everything else (auth, deployment, ISR/PPR, `mcp-handler` for the MCP transport, `next-ws` for WebSocket, etc.). Many things Vovk lacks are things Next.js Route Handlers lack.
+**4/4 SSOT.** Vovk.ts is a thin layer over Next.js App Router Route Handlers. It owns the procedure declaration, codegen, and tooling, and uses the Next.js ecosystem for everything else (auth, deployment, ISR/PPR, the official MCP SDK for the MCP transport, `next-ws` for WebSocket, etc.). Many things Vovk lacks are things Next.js Route Handlers lack.
 
 Trade-offs that are *Vovk-specific* (you wouldn't hit these by writing raw Route Handlers):
 
@@ -245,7 +245,7 @@ Trade-offs that are *Vovk-specific* (you wouldn't hit these by writing raw Route
 - **Decorator-based idiomatic API.** `@get('{id}')`-style decorators need `"experimentalDecorators": true` in `tsconfig.json` for a webpack build, the default of Next.js 15; Turbopack, the default of Next.js 16, compiles them either way.
 - **`deriveTools` tool-count ceiling.** Very large APIs hit per-conversation LLM tool-list limits. The roadmap includes a vector-search-gated `router` option to scale this; today you expose a subset of procedures or split agents per domain.
 
-Constraints that come from Next.js Route Handlers and not from Vovk, worth knowing if you're picking the stack: no WebSockets / persistent connections (use `next-ws` or an external service), no first-party MCP server transport (use `mcp-handler`, the usual Next.js pattern; oRPC and Nestia delegate the same way), shared cold start with page renders within a segment, no GraphQL on the same handler surface.
+Constraints that come from Next.js Route Handlers and not from Vovk, worth knowing if you're picking the stack: no WebSockets / persistent connections (use `next-ws` or an external service), no first-party MCP server transport (register the derived tools on the official MCP SDK; oRPC and Nestia delegate too), shared cold start with page renders within a segment, no GraphQL on the same handler surface.
 
 ---
 
@@ -1473,7 +1473,7 @@ Same SSOT thesis, comparable maturity (1.14.x). Differences you can check:
 
 ### 3. Igniter.js is the only TS framework packaging its own MCP server transport
 
-`@igniter-js/adapter-mcp-server` builds the MCP server end-to-end. Strictly more first-party than Vovk on this single sub-feature. Counterweights: pre-1.0 maturity (0.3.x), thin ecosystem, less battle-tested. *Source: [github.com/felipebarcelospro/igniter-js/tree/main/packages/adapter-mcp-server](https://github.com/felipebarcelospro/igniter-js/tree/main/packages/adapter-mcp-server).*
+`@igniter-js/adapter-mcp-server` builds the MCP server end-to-end. Counterweights: pre-1.0 maturity (0.3.x), thin ecosystem, less battle-tested. *Source: [github.com/felipebarcelospro/igniter-js/tree/main/packages/adapter-mcp-server](https://github.com/felipebarcelospro/igniter-js/tree/main/packages/adapter-mcp-server).*
 
 ### 4. tRPC's REST story is structurally weaker than perception suggests
 
