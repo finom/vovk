@@ -482,5 +482,3 @@ The data flow:
 3. **Client refresh**: `useQuery` runs after mount and calls the RPC method through the fetcher. The `onSuccess` handler calls `parse`, the store updates, and the components re-render with fresh data.
 
 That is two renders in total (SSR data, then fresh data), with no empty-state flicker.
-
-Data from any source, whether `useQuery`, a JSON Lines stream, or an AI tool call, goes through the registry's `parse` method, and every component that references it by ID updates.

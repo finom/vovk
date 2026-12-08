@@ -6,7 +6,7 @@ import { Tabs } from 'nextra/components';
 
 # Code Generation via OpenAPI Mixins
 
-Vovk.ts can add modules generated from one or more OpenAPI specifications to its client. Use it to call third-party APIs from a Next.js/Vovk.ts app, or as a standalone code generator that doesn't need Next.js. This page covers the [configuration](/config) options for code generation. The [generate](/generate) command doesn't need a config file.
+Vovk.ts can add modules generated from one or more OpenAPI specifications to its client. Use it to call third-party APIs from a Next.js/Vovk.ts app, or as a standalone code generator that doesn't need Next.js. The [generate](/generate) command doesn't need a config file.
 
 ## Features
 
@@ -348,7 +348,7 @@ const config = {
 export default config;
 ```
 
-For this Stripe subset, the generated `mixins.json` drops from ~19 MB (559 operations, 1823 components) to ~2.4 MB (8 operations, 927 components); minified, from ~9.6 MB to ~1.4 MB. Stripe's core objects reference each other a lot, so the 8 operations still reach 927 components. Measured on Stripe's spec `2026-09-30.endive`; the numbers change as the spec grows.
+For this Stripe subset, the generated `mixins.json` drops from ~19 MB (559 operations, 1823 components) to ~2.4 MB (8 operations, 927 components); minified, from ~9.6 MB to ~1.4 MB. Stripe's core objects reference each other a lot, so the 8 operations still reach 927 components.
 
 ### Customize Fetcher
 

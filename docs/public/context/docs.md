@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 418265
-est_tokens: 104567
+chars: 415072
+est_tokens: 103768
 ---
 
 Page: https://vovk.dev/about
@@ -249,7 +249,7 @@ Then ask your agent for what you need. The skills load on their own, so the prom
 - In a Next.js app: *"Add an API to this app for a todo list."* or *"This app needs a back-end for user comments."*
 - Streaming: *"Stream the OpenAI reply from an endpoint and show it on the page as it comes in."*
 
-The agent sets up Next.js and Vovk.ts with `vovk init`, writes a controller and a service in **src/modules/&lt;feature&gt;/**, generates the typed client and calls the endpoints to check them. In an empty folder it may ask first where to create the project.
+The agent sets up Next.js and Vovk.ts with `vovk init`, writes a controller and a service in **src/modules/&lt;feature&gt;/**, generates the typed client and calls the endpoints to check them.
 
 A skill that writes wrong code or contradicts itself is a bug. Open an issue at github.com/finom/vovk/issues with your prompt and the skill that loaded.
 
@@ -321,7 +321,7 @@ Without them, asking an agent to *"scaffold a Vovk procedure with Zod validation
 With the skills, the agent loads the framework's patterns by topic:
 
 - **One topic at a time.** Only the needed skills load, so the agent doesn't read thousands of lines of docs for one question.
-- **Self-contained.** The base skill holds the facts a typical API build needs, checked against vovk 4's code. Its description asks the agent to load it first for any Vovk.ts task; the agent decides, and on a change to an existing project it may load another skill first. It tells the agent *not to fetch vovk.dev mid-task* and not to read vovk's source in `node_modules`: the skills are the source of truth. They work offline, with a predictable cost and no rate limits.
+- **Self-contained.** The base skill holds the facts a typical API build needs. Its description asks the agent to load it first for any Vovk.ts task. It tells the agent *not to fetch vovk.dev mid-task* and not to read vovk's source in `node_modules`: the skills are the source of truth. They work offline, with a predictable cost and no rate limits.
 - **Handoffs between skills.** A skill points to the one that owns a topic: mixins to tools for LLM tools, procedure to jsonlines for streaming. The agent loads the context it needs, not the context next to it.
 - **Compressed text.** The topic skills use terse "caveman" prose, with the same content: articles and filler dropped, code blocks unchanged.
 
@@ -1161,7 +1161,7 @@ This builds six JSON files:
 
 ## Real-world example: static-klines
 
-[static-klines](https://github.com/finom/static-klines) is a Vovk.ts static segment. It pre-renders historical Binance Spot candles into ~17,000 plain JSON files on GitHub Pages. The whole API is static files with no server: no rate limits, no server compute, and no limit on caching. Its TypeScript and Python clients are generated from the same Zod schemas the server uses, and published. It shows `controllersToStaticParams` on a full dataset.
+[static-klines](https://github.com/finom/static-klines) is a Vovk.ts static segment. It pre-renders historical Binance Spot candles into ~17,000 plain JSON files on GitHub Pages. The whole API is static files with no server: no rate limits, no server compute, and no limit on caching. Its TypeScript and Python clients are generated from the same Zod schemas the server uses, and published.
 
 ---
 
@@ -1535,7 +1535,7 @@ export default class UserController {
 }
 ```
 
-Once a body schema or `req.vovk.body()` has read the body, the body methods of `req`, `req.body` and `req.clone()` replay it. To forward the request, use `new Request(url, req)`, or pass `body: req.body` to `fetch()`. Don't pass `req` or `req.clone()` as the first argument of `new Request()` or `fetch()`. In a route that doesn't export `dynamic = 'force-dynamic'`, Next.js gives the handler a Proxy of the request and of each clone, which they refuse. In any route, `new Request(req)` and `fetch(req)` take the request's own body, which is read by then.
+Once a body schema or `req.vovk.body()` has read the body, the body methods of `req`, `req.body` and `req.clone()` replay it. To forward the request, use `new Request(url, req)`, or pass `body: req.body` to `fetch()`. Don't pass `req` or `req.clone()` as the first argument of `new Request()` or `fetch()`.
 
 ## `req.vovk.query()`
 
@@ -2490,7 +2490,7 @@ Use JSON Lines for:
 
 > [!IMPORTANT]
 >
-> The response size isn't known in advance, so a JSON Lines response can't be compressed with Gzip, Brotli or other algorithms. Keep this in mind for large responses.
+> The response size isn't known in advance, so a JSON Lines response can't be compressed with Gzip, Brotli or other algorithms.
 
 ## Creating a JSON Lines Generator Procedure
 
@@ -3096,7 +3096,7 @@ type Iteration = VovkIteration<typeof StreamController.streamItems>; // { item: 
 
 ## Return/Yield Inference
 
-`VovkReturnType<T>` and `VovkYieldType<T>` infer what a method actually returns or yields, for methods without validation. They can't be used for self-references in services: they cause “implicit any” TypeScript errors.
+`VovkReturnType<T>` and `VovkYieldType<T>` infer what a method returns or yields, for methods without validation. They can't be used for self-references in services: they cause “implicit any” TypeScript errors.
 
 ```ts showLineNumbers copy {3}
 export default class UserController {
@@ -3479,7 +3479,7 @@ const tools = deriveTools({
 
 ## Standalone Tools
 
-The `createTool` utility was removed in v4. Derived tools follow the standard-tool convention. So you can create standalone tools, which don't map to your back end, with the [standard-tool](https://www.npmjs.com/package/standard-tool) package, or write them as plain objects of the same shape. Mix them with derived tools as you like:
+Derived tools follow the standard-tool convention. So you can create standalone tools, which don't map to your back end, with the [standard-tool](https://www.npmjs.com/package/standard-tool) package, or write them as plain objects of the same shape. Mix them with derived tools as you like:
 
 ```ts showLineNumbers copy {6,17}
 import { deriveTools } from 'vovk';
@@ -3566,7 +3566,7 @@ export default class AiSdkController {
 }
 ```
 
-The tool's `inputSchema` goes to the Vercel AI SDK as is. The SDK supports Standard Schema and Standard JSON Schema, and uses the schema both to validate arguments and to convert to JSON Schema. A procedure without input has no `inputSchema`, and the SDK requires one, so the example passes an empty object schema instead. Other libraries may need the tools mapped another way.
+The tool's `inputSchema` goes to the Vercel AI SDK as is. The SDK supports Standard Schema and Standard JSON Schema, and uses the schema both to validate arguments and to convert to JSON Schema. A procedure without input has no `inputSchema`, and the SDK requires one, so the example passes an empty object schema instead.
 
 On the client side, create a component with the [useChat](https://ai-sdk.dev/docs/reference/ai-sdk-ui/use-chat) hook:
 
@@ -5106,7 +5106,7 @@ import { UserRPC } from '@/client/customer'; // the import tree has customer.jso
 await UserRPC.getUser({ params: { id: '123' } });
 ```
 
-The [Rust](https://vovk.dev/rust) and [Python](https://vovk.dev/python) templates work with the segmented client too, though it's less common. Each segment folder then holds a whole package, with its `Cargo.toml` or `pyproject.toml`. The package is named after the project's package and the segment: for a project named `app`, the `foo` segment's package is `app_foo` and the root segment's is `app_root`; `py_name` and `rs_name` get the same suffix. A `package.name`, `py_name` or `rs_name` set for the segment in [outputConfig.segments](https://vovk.dev/config#segments) is used as it is. Both templates write a `README.md` to each segment folder, so segmented Python and Rust clients need separate output folders: set `outDir` in the [segmentedClient](https://vovk.dev/templates#segmentedClient) options of a template definition. `vovk generate` refuses two templates that write the same file.
+The [Rust](https://vovk.dev/rust) and [Python](https://vovk.dev/python) templates work with the segmented client too. Each segment folder then holds a whole package, with its `Cargo.toml` or `pyproject.toml`. The package is named after the project's package and the segment: for a project named `app`, the `foo` segment's package is `app_foo` and the root segment's is `app_root`; `py_name` and `rs_name` get the same suffix. A `package.name`, `py_name` or `rs_name` set for the segment in [outputConfig.segments](https://vovk.dev/config#segments) is used as it is. Both templates write a `README.md` to each segment folder, so segmented Python and Rust clients need separate output folders: set `outDir` in the [segmentedClient](https://vovk.dev/templates#segmentedClient) options of a template definition. `vovk generate` refuses two templates that write the same file.
 
 To turn on the segmented client, set `segmentedClient.enabled` to `true` in `vovk.config.mjs`. To turn off the composed client, set `composedClient.enabled` to `false`.
 
@@ -5337,7 +5337,7 @@ Page: https://vovk.dev/mixins
 
 # Code Generation via OpenAPI Mixins
 
-Vovk.ts can add modules generated from one or more OpenAPI specifications to its client. Use it to call third-party APIs from a Next.js/Vovk.ts app, or as a standalone code generator that doesn't need Next.js. This page covers the [configuration](https://vovk.dev/config) options for code generation. The [generate](https://vovk.dev/generate) command doesn't need a config file.
+Vovk.ts can add modules generated from one or more OpenAPI specifications to its client. Use it to call third-party APIs from a Next.js/Vovk.ts app, or as a standalone code generator that doesn't need Next.js. The [generate](https://vovk.dev/generate) command doesn't need a config file.
 
 ## Features
 
@@ -5679,7 +5679,7 @@ const config = {
 export default config;
 ```
 
-For this Stripe subset, the generated `mixins.json` drops from ~19 MB (559 operations, 1823 components) to ~2.4 MB (8 operations, 927 components); minified, from ~9.6 MB to ~1.4 MB. Stripe's core objects reference each other a lot, so the 8 operations still reach 927 components. Measured on Stripe's spec `2026-09-30.endive`; the numbers change as the spec grows.
+For this Stripe subset, the generated `mixins.json` drops from ~19 MB (559 operations, 1823 components) to ~2.4 MB (8 operations, 927 components); minified, from ~9.6 MB to ~1.4 MB. Stripe's core objects reference each other a lot, so the 8 operations still reach 927 components.
 
 ### Customize Fetcher
 
@@ -6105,7 +6105,7 @@ if __name__ == "__main__":
         print(f"Error: {e}")
 ```
 
-The client uses [requests](https://pypi.org/project/requests/) for HTTP, [jsonschema](https://pypi.org/project/jsonschema/) for client-side validation, and other common libraries. A `pattern` that Python's `re` can't compile, such as `\p{L}`, is left to the server. A form body is checked as the object it is made from, without its files, and a `uri` as the server's `z.url()` reads it.
+The client uses [requests](https://pypi.org/project/requests/) for HTTP and [jsonschema](https://pypi.org/project/jsonschema/) for client-side validation. A `pattern` that Python's `re` can't compile, such as `\p{L}`, is left to the server. A form body is checked as the object it is made from, without its files, and a `uri` as the server's `z.url()` reads it.
 
 A call returns the parsed JSON, or `None` for an empty JSON body. A `text/*` response, or a response of any type with a charset, comes back as a `str`, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, comes back as `bytes`.
 
@@ -6667,7 +6667,7 @@ All RPC modules are in `lib.rs`, with the RPC functions and their types. Nested 
 
 An RPC module is a `mod`, and each of its procedures is an `async fn`. Both are named in snake_case: `UserRPC.updateUser` is `user_rpc::update_user`, and its types are in the module `update_user_`. Each module names its functions in schema order. A name that is already taken gets the first free suffix, `_2`, `_3`, so `getUserByID` and `getUserById` give `get_user_by_id` and `get_user_by_id_2`. The module imports `http_request` and `http_request_stream`, so these names count as taken.
 
-Reach nested structures with `_::`: `body.profile` is `update_user_::body_::profile`. This avoids name collisions and follows the schema's structure one to one.
+Reach nested structures with `_::`: `body.profile` is `update_user_::body_::profile`.
 
 With `use`, you can import the structs under PascalCase names. The functions are `async`; this sample runs them on [tokio](https://tokio.rs/) (`cargo add tokio --features macros,rt-multi-thread`):
 
@@ -6708,7 +6708,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The client uses [reqwest](https://docs.rs/reqwest/latest/reqwest/) for HTTP, [jsonschema](https://docs.rs/jsonschema/latest/jsonschema/) for client-side validation, and other common crates. Client-side validation reads a schema as JSON Schema 2020-12, or as draft 7 when the schema declares it. It checks formats such as `email` and `uuid`. It checks `uri`, `duration` and `hostname` as zod does, so it takes what a zod server takes.
+The client uses [reqwest](https://docs.rs/reqwest/latest/reqwest/) for HTTP and [jsonschema](https://docs.rs/jsonschema/latest/jsonschema/) for client-side validation. Client-side validation reads a schema as JSON Schema 2020-12, or as draft 7 when the schema declares it. It checks formats such as `email` and `uuid`. It checks `uri`, `duration` and `hostname` as zod does, so it takes what a zod server takes.
 
 The crate needs Rust 1.85 or later. Its `Cargo.toml` sets `rust-version = "1.85"` and resolver 3, so Cargo locks dependency versions that support Rust 1.85. A project that depends on the crate resolves dependencies with its own resolver. With edition 2024, or with `resolver = "3"` (Cargo 1.84+), it builds on Rust 1.85. An edition 2021 project without that resolver gets the newest versions, which need Rust 1.88.
 
@@ -7499,7 +7499,7 @@ Options:
 
 The ["Hello World" page](https://vovk.dev/hello-world) has a full bundling example.
 
-Any bundler works, even one you start with the `child_process` module. So far, [tsdown](https://tsdown.dev/) is the only bundler tested with Vovk.ts. If you use another one, share how it went on [GitHub Discussions](https://github.com/finom/vovk/discussions).
+Any bundler works, even one you start with the `child_process` module.
 
 Bundling runs these steps:
 
@@ -7650,7 +7650,7 @@ const config = {
 
 > [!IMPORTANT]
 >
-> The tsdown API can break between minor versions. The config below is tested with **tsdown@0.23.0**. If a newer version breaks it, pin this one until newer versions are confirmed to work.
+> The tsdown API can break between minor versions. The config below is tested with **tsdown@0.23.0**. If a newer version breaks it, pin this one.
 
 Install `tsdown` as a dev dependency:
 
@@ -8476,8 +8476,6 @@ The "Hello World" app at [hello-world.vovk.dev](https://hello-world.vovk.dev/) i
   - Client-side validation, the segmented and composed TypeScript clients, Rust and Python clients, an npm bundle, and OpenAPI metadata (`info` and `servers`).
 
 The source is in the [GitHub repository](https://github.com/finom/vovk/tree/main/examples/hello-world). The generated files are committed under [dist](https://github.com/finom/vovk/tree/main/examples/hello-world/dist), [tmp_prebundle](https://github.com/finom/vovk/tree/main/examples/hello-world/tmp_prebundle), [dist_rust](https://github.com/finom/vovk/tree/main/examples/hello-world/dist_rust) and [dist_python](https://github.com/finom/vovk/tree/main/examples/hello-world/dist_python), so you can read them. In a real project, list them in `.gitignore`.
-
-The code on this page comes from the repository on GitHub. The live pages are embedded as iframes.
 
 ## Running the Example Locally
 
@@ -9516,7 +9514,7 @@ Parameters:
 - `targetHost`: the main host for redirects and rewrites (your production domain, or `localhost:3000` in development). A target host without a port matches the request host on any port.
 - `overrides`: maps tenant subdomain names to routing rules. Each rule is an array of objects with `from` (a path prefix) and `to` (the target path).
 
-For wildcard subdomains, use square-bracket patterns, such as `[customer_name]`, for the [Dynamic Segment](https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes). The page gets the value in `params`. A placeholder matches one DNS label (letters, digits and hyphens), and the host is matched case-insensitively, so a host such as `%2e%2e.customer.example.com` gets no rewrite.
+For wildcard subdomains, use square-bracket patterns, such as `[customer_name]`, for the [Dynamic Segment](https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes). The page gets the value in `params`. A placeholder matches one DNS label (letters, digits and hyphens), and the host is matched case-insensitively.
 
 A rule rewrites a path prefix, so a host also reaches what is nested under its target: `acme.customer.example.com/api/pro` reaches the `customer/pro` segment, and `acme.customer.example.com/pro` the pro page.
 
@@ -9628,7 +9626,7 @@ export default defineConfig({
 
 With Vite 8, Vitest also drops the decorators on static fields, such as procedures, when `useDefineForClassFields` is off: `.fn()` then runs without them, auth guards included. It is off by default for a `target` below ES2022, such as the ES2017 that `create-next-app` writes. Set `"useDefineForClassFields": true` in **tsconfig.json**, or `"target": "ES2022"`.
 
-Node.js strips TypeScript types but doesn't compile decorators, so the Node.js test runner needs a loader that does, such as [tsx](https://tsx.is): `node --import tsx --test`. tsx also reads the `paths` of **tsconfig.json**, so `@/client` resolves. Without a loader, Node.js runs only the generated client (it strips types by default since 22.18): set `"module": "nodenext"` and `"allowImportingTsExtensions": true` (it needs `"noEmit": true`) in **tsconfig.json**, and import the client by a relative path. To use the client from another project, [bundle](https://vovk.dev/bundle) it.
+Node.js strips TypeScript types but doesn't compile decorators, so the Node.js test runner needs a loader that does, such as [tsx](https://tsx.is): `node --import tsx --test`. tsx also reads the `paths` of **tsconfig.json**, so `@/client` resolves. Without a loader, Node.js runs only the generated client: set `"module": "nodenext"` and `"allowImportingTsExtensions": true` (it needs `"noEmit": true`) in **tsconfig.json**, and import the client by a relative path. To use the client from another project, [bundle](https://vovk.dev/bundle) it.
 
 ## Testing with `.fn`
 
@@ -9685,7 +9683,7 @@ describe('UserController', () => {
 });
 ```
 
-`.fn` runs the whole procedure, with validation and [decorators](https://vovk.dev/decorator-overview), but without HTTP. That fits tests with mocked or stubbed data: there is no server to start, no network latency and no cold start, so the tests run fast. A test runs outside a Next.js request, so `headers()` and `cookies()` from `next/headers` throw there: mock `next/headers` for a decorator that reads them.
+`.fn` runs the whole procedure, with validation and [decorators](https://vovk.dev/decorator-overview), but without HTTP. That fits tests with mocked or stubbed data: there is no server to start, so the tests run fast. A test runs outside a Next.js request, so `headers()` and `cookies()` from `next/headers` throw there: mock `next/headers` for a decorator that reads them.
 
 The trade-off: `.fn()` skips `proxy.js` (`middleware.js` in earlier Next.js versions). Logic that lives there, such as authentication checks, rate limiting or added headers, doesn't run in `.fn()` calls. To test that layer, use [integration tests with RPC modules](#integration-testing-with-rpc-modules) against a running dev server instead.
 
@@ -9740,7 +9738,7 @@ Page: https://vovk.dev/performance
 - Goal: measure Vovk.ts overhead over native Next.js route handlers (not the HTTP stack).
 - Routing: ~2.1–2.3 µs median per request from 1 to 1,000 controllers, 3.2–3.7 µs at 10,000 (20,000 endpoints) and 2.2–2.3 µs at 50,000 (100,000 endpoints). Throughput ~440k–480k ops/s per core up to 1,000 controllers. A new path with a param or a path with no route takes 2.3–4.0 µs at every size.
 - Cold start: ~11–12 µs per controller (two endpoints each) up to 1,000 controllers, ~14–16 µs at 10,000 and 50,000. ~12 ms at 1,000 controllers, ~143 ms at 10,000, ~0.78 s at 50,000. About 11–16× the cost of no-op decorators. The first request that needs a method's route tree then builds it: ~0.14–0.15 s at 50,000 controllers.
-- Notes: Tinybench on Node.js 24.21 and an Apple M4 Pro. Each figure is the lowest median of five runs; the first-request table shows the median of the five runs. Written from real benchmark output with AI help and small edits. The scripts are in the [`perf`](https://github.com/finom/vovk/tree/main/perf) folder of the Vovk.ts repository.
+- Notes: Tinybench on Node.js 24.21 and an Apple M4 Pro. Each figure is the lowest median of five runs. The scripts are in the [`perf`](https://github.com/finom/vovk/tree/main/perf) folder of the Vovk.ts repository.
 
 ## Reproducing the Tests
 
@@ -9760,8 +9758,7 @@ cd perf
 npm run perf-test
 ```
 
-The suite also runs in CI: [GitHub Actions](https://github.com/finom/vovk/actions/workflows/perf.yml). CI uses
-GitHub-hosted runners, which are slower than a local M4 Pro, so its numbers are higher; the scaling is the same.
+The suite also runs in CI: [GitHub Actions](https://github.com/finom/vovk/actions/workflows/perf.yml).
 
 ## Overview
 
@@ -9828,11 +9825,7 @@ export default class AController {
 | 10,000      | 20,000    | 3,209 ns          | 3,708 ns           | 311,624                    | 269,687                     |
 | 50,000      | 100,000   | 2,166 ns          | 2,333 ns           | 461,681                    | 428,633                     |
 
-Key takeaways:
-
-- Flat latency, ≈2.1 µs for GET and ≈2.3 µs for POST, up to 1,000 controllers.
-- At 10,000 controllers a request takes 3.2–3.8 µs; a CPU profile puts the extra time in Node.js's `Request`/`Response` code, not in the router. At 50,000 it takes 2.2–2.4 µs, about as at 1,000.
-- The GET path is a static route, found by its literal key. The POST path has a param: it is matched through a tree of path segments, so the number of routes doesn't change its cost. Other paths are measured below.
+The GET path is a static route, found by its literal key. The POST path has a param: it is matched through a tree of path segments, so the number of routes doesn't change its cost. Other paths are measured below.
 
 ### New paths and paths with no route
 
@@ -9847,7 +9840,7 @@ Routes with params are matched one segment at a time, in a tree built per segmen
 
 ### First request
 
-A static path is found by its literal key. A path with a param, or a path with no route, needs the route tree of each method it walks, and a method's tree is built on the first request that needs it. The test starts a fresh process three times per size and times the first GET (a static path), the first POST (a path with a param), and then the first path with no route, which builds the trees of the other methods ([`firstRequest.ts`](https://github.com/finom/vovk/blob/main/perf/bench/firstRequestPerfTests/firstRequest.ts)). A first request is one sample, and a garbage collection pause during it is part of its cost, so the table shows the median of the five runs, each the median of three processes.
+A path with a param, or a path with no route, needs the route tree of each method it walks, and a method's tree is built on the first request that needs it. The test times, in a fresh process, the first GET (a static path), the first POST (a path with a param), and then the first path with no route, which builds the trees of the other methods ([`firstRequest.ts`](https://github.com/finom/vovk/blob/main/perf/bench/firstRequestPerfTests/firstRequest.ts)).
 
 | Controllers | Endpoints | First GET (med) | First POST (med) | First path with no route (med) |
 | ----------- | --------- | --------------- | ---------------- | ------------------------------ |
@@ -9856,7 +9849,7 @@ A static path is found by its literal key. A path with a param, or a path with n
 | 10,000      | 20,000    | 24.1 ms         | 27.1 ms          | 20.3 ms                        |
 | 50,000      | 100,000   | 126 ms          | 152 ms           | 143 ms                         |
 
-At 1 controller the first GET takes 8.8 ms and the first POST 0.29 ms: about 8 ms of the first GET is a fresh process's first request, at any size, not the route tree.
+About 8 ms of the first GET is a fresh process's first request, at any size, not the route tree.
 
 ## Cold Start Overhead
 
@@ -9909,7 +9902,6 @@ For N ∈ \{1, 10, 100, 1,000, 10,000, 50,000\} measure:
 
 - Decorator processing, metadata build and `initSegment()`. The route trees are built later, on the [first request](#first-request) that needs each.
 - Compare with equivalent classes using no-op decorators, to isolate the framework's work.
-- The classes are defined in a loop: at 50,000 classes, one function with every class written out makes V8 spend most of the run compiling that function.
 
 Example no‑op decorators:
 
@@ -9933,20 +9925,10 @@ function noopClassDecorator(_message?: string) {
 | 10,000      | 142,731.500 μs          | 11,989.208 μs    | 11.9x          | 7                  |
 | 50,000      | 779,390.895 μs          | 68,822.479 μs    | 11.3x          | 1                  |
 
-Key takeaways:
-
-- About 11–12 µs per controller (two endpoints each) up to 1,000 controllers, about 14–16 µs per controller at 10,000 and 50,000.
-- 50,000 controllers (100,000 endpoints) take about 0.78 s, plus 0.14–0.15 s for the first request that builds a method's route tree.
-- Absolute times are small for long-running services, and acceptable for serverless at typical sizes.
-
 ## Practical guidance
 
 - For high-performance workloads, split the app into several [segments](https://vovk.dev/segment) (serverless functions built from Next.js route.ts files), each with up to 1,000 procedures.
-- One segment with 100,000 endpoints (50,000 controllers) is measured above: ~2.2–2.3 µs per request, 2.5–3 µs for a new path with a param or a path with no route, ~0.78 s of cold start and 0.14–0.15 s for the first request that builds a method's route tree. Test your own app: the real limits are memory, bundle size, cold start budgets and platform quotas.
-
----
-
-Benchmarks: Tinybench on Node.js 24.21, on an Apple M4 Pro; each figure is the lowest median of five runs. Scripts: https://github.com/finom/vovk/tree/main/perf
+- One segment can hold 100,000 endpoints (50,000 controllers), as measured above. The real limits are memory, bundle size, cold start budgets and platform quotas.
 
 ---
 

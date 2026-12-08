@@ -349,7 +349,7 @@ if __name__ == "__main__":
         print(f"Error: {e}")
 ```
 
-The client uses [requests](https://pypi.org/project/requests/) for HTTP, [jsonschema](https://pypi.org/project/jsonschema/) for client-side validation, and other common libraries. A `pattern` that Python's `re` can't compile, such as `\p{L}`, is left to the server. A form body is checked as the object it is made from, without its files, and a `uri` as the server's `z.url()` reads it.
+The client uses [requests](https://pypi.org/project/requests/) for HTTP and [jsonschema](https://pypi.org/project/jsonschema/) for client-side validation. A `pattern` that Python's `re` can't compile, such as `\p{L}`, is left to the server. A form body is checked as the object it is made from, without its files, and a `uri` as the server's `z.url()` reads it.
 
 A call returns the parsed JSON, or `None` for an empty JSON body. A `text/*` response, or a response of any type with a charset, comes back as a `str`, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, comes back as `bytes`.
 

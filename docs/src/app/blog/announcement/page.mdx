@@ -10,17 +10,17 @@ For almost three years, I've been building a project that started as an attempt 
 
 **Vovk.ts** is a back-end meta-framework built natively on top of Next.js App Router. It turns Route Handlers into a structured API layer — Controller, Service, Procedure — and automatically generates type-safe RPC clients, OpenAPI specifications, and AI tool definitions from your code.
 
-Conceptually, it distills the best ideas from NestJS, tRPC, ts-rest, and other tools I've admired, and combines them into a single, cohesive developer experience.
+Conceptually, it distills the best ideas from NestJS, tRPC, ts-rest, and other tools I've admired, and combines them into one framework.
 
 ## Why I built this
 
-I've been writing code for over 20 years, and clean, intuitive APIs still bring me genuine joy. That instinct shaped every design decision in Vovk.ts:
+I've been writing code for over 20 years, and clean, intuitive APIs still bring me joy. That shaped the design of Vovk.ts:
 
-- **Minimal API surface** — a small set of exports that do exactly what you need, so you're never overwhelmed.
+- **Minimal API surface** — a small set of exports that do exactly what you need.
 - **Contract-less procedures** — [validation and type inference](/procedure) are defined in-place, right next to the handler. No separate contract files or DTO classes to keep in sync.
 - **RPC meets REST** — the ergonomics of an RPC call with proper RESTful semantics underneath, following the Controller–Service pattern with full in-service type inference.
 - **AI-native** — procedures are automatically [derivable as LLM tools](/tools), so your API is callable by agents and MCP servers out of the box.
-- **Proven performance** — about 2 µs of median routing overhead per request up to 1,000 controllers, on an Apple M4 Pro. A static path is found by its key, and a path with a param through a tree of path segments, so a new path, or one that matches no route, costs about the same at any number of routes. See [performance](/performance).
+- **Proven performance** — about 2 µs of median routing overhead per request up to 1,000 controllers, on an Apple M4 Pro. See [performance](/performance).
 
 ## Core features
 
@@ -32,15 +32,15 @@ I've been writing code for over 20 years, and clean, intuitive APIs still bring 
 
 **[Back-end segmentation](/segment).** Each `route.ts` compiles into a separate serverless function. You can give each segment its own `maxDuration` and other route options, and since each `route.ts` compiles independently, only the code it imports ends up in that function's bundle. The codegen can produce a single composed client or independent per-segment clients, so you control exactly what code ships where.
 
-**[Local procedure execution](/fn).** Every procedure exposes a `.fn()` method that runs in the current context — no HTTP round-trip. This unlocks SSR, PPR, server actions, background jobs, and AI agent execution, all using the same handler logic.
+**[Local procedure execution](/fn).** Every procedure exposes a `.fn()` method that runs in the current context — no HTTP round-trip. Use it for SSR, PPR, server actions, background jobs, and AI agent execution, all with the same handler logic.
 
-**[First-class JSON Lines streaming](/jsonlines).** Stream data with `async function*` generators on the server and consume on the client with disposable async iterators. Ideal for LLM token streaming and progressive data loading.
+**[JSON Lines streaming](/jsonlines).** Stream data with `async function*` generators on the server and consume on the client with disposable async iterators. Use it for LLM token streaming and progressive data loading.
 
-**[Third-party API integration](/mixins).** Import external OpenAPI specs as "mixins" and get the same type-safe client interface for third-party APIs. Your own back-end and external services live side by side in a single, unified client.
+**[Third-party API integration](/mixins).** Import external OpenAPI specs as "mixins" and get the same type-safe client interface for third-party APIs. Your own back-end and external services live side by side in one client.
 
-**[AI tool derivation](/tools).** Call `deriveTools()` with your controllers or RPC modules and get back a set of LLM-callable tools — complete with names, descriptions, and JSON Schema parameters. The same mechanism powers [MCP servers](/tools-mcp) with support for text, JSON, image, and audio outputs, all in a few lines of code.
+**[AI tool derivation](/tools).** Call `deriveTools()` with your controllers or RPC modules and get back a set of LLM-callable tools with names, descriptions, and JSON Schema parameters. The same mechanism powers [MCP servers](/tools-mcp) with support for text, JSON, image, and audio outputs, all in a few lines of code.
 
-**Multi-language client generation.** Beyond TypeScript, the codegen can produce clients in [Python](/python) and [Rust](/rust) — complete with typed models and client-side validation.
+**Multi-language client generation.** Beyond TypeScript, the codegen can produce clients in [Python](/python) and [Rust](/rust), with typed models and client-side validation.
 
 **[Multitenancy support](/multitenant).** Built-in subdomain routing lets you serve `customer.example.com` and `admin.example.com` from a single Next.js deployment.
 
@@ -121,9 +121,9 @@ await UserController.getUser.fn({ params: { id: '123' } });
 
 ## What makes it different
 
-If you've used tRPC, ts-rest, NestJS, oRPC, Hono, or ElysiaJS, many of the ideas here will feel familiar. Each of those tools does something genuinely well, and the patterns they've established informed many of the design decisions in Vovk.ts.
+If you've used tRPC, ts-rest, NestJS, oRPC, Hono, or ElysiaJS, many of the ideas here will feel familiar. Each of those tools does something well, and the patterns they've established informed many of the design decisions in Vovk.ts.
 
-Where Vovk.ts carves its own path is in combining these ideas natively within Next.js App Router: the Controller–Service architecture I loved in NestJS, the type-safe clients from tRPC, the REST compliance and OpenAPI generation from ts-rest — without requiring a separate server process, a shared contract layer, or a non-standard wire protocol. On top of that, it adds things I couldn't find elsewhere: local procedure execution via .fn() and built-in AI tool derivation for LLM agents and MCP servers.
+Vovk.ts combines these ideas natively within Next.js App Router: the Controller–Service architecture I loved in NestJS, the type-safe clients from tRPC, the REST compliance and OpenAPI generation from ts-rest — without requiring a separate server process, a shared contract layer, or a non-standard wire protocol. On top of that, it adds things I couldn't find elsewhere: local procedure execution via .fn() and built-in AI tool derivation for LLM agents and MCP servers.
 
 It's not the right tool for every situation — if you're not on Next.js, or if you prefer a contract-first workflow, other options will serve you better. But if you're building a structured API layer on top of the App Router and want all of the above from a single source of truth, I think you'll enjoy it. I'd love to hear how your experience compares.
 

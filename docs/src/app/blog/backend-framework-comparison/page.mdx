@@ -11,7 +11,7 @@ import { Bleed } from 'nextra/components';
 
 The TypeScript backend ecosystem has fragmented into ~30 frameworks competing for the same problem space. This article evaluates them on six concrete axes that matter for production systems: **REST URL semantics**, **Next.js compatibility**, **validation library**, **typed RPC client**, **LLM tool derivation**, and **validated in-process call**.
 
-This is not an exhaustive feature list — it's a focused comparison of one specific design pattern: the *single-source-of-truth procedure* thesis, where one typed declaration auto-derives an HTTP endpoint, a typed client, an LLM tool, and an in-process call. Vovk.ts is built around this thesis. The natural question is: which other frameworks deliver on the same promise, and where does each draw the line?
+This is a comparison of one design pattern: the *single-source-of-truth procedure* thesis, where one typed declaration auto-derives an HTTP endpoint, a typed client, an LLM tool, and an in-process call. Vovk.ts is built around this thesis. Which other frameworks deliver on the same promise, and where does each draw the line?
 
 ---
 
@@ -84,13 +84,13 @@ Framework names link to their detailed breakdown below.
 </div>
 </Bleed>
 
-On the LLM-tool column: none of the four 4/4 SSOT frameworks (Vovk, Nestia, oRPC, Igniter.js) ships an end-to-end MCP server transport. Vovk's `deriveTools()` produces tool objects with a `ToModelOutput.MCP` formatter; the transport is delegated to `mcp-handler`. oRPC's `@orpc/ai-sdk` produces ai-sdk tool definitions; MCP server requires `@modelcontextprotocol/sdk` directly. Nestia's `@agentica` runtime is comprehensive but again does not bundle an MCP HTTP transport. **Only Igniter.js packages its own MCP server end-to-end via `@igniter-js/adapter-mcp-server`**.
+On the LLM-tool column: none of the four 4/4 SSOT frameworks (Vovk, Nestia, oRPC, Igniter.js) ships an end-to-end MCP server transport. Vovk's `deriveTools()` produces tool objects with a `ToModelOutput.MCP` formatter; the transport is delegated to `mcp-handler`. oRPC's `@orpc/ai-sdk` produces ai-sdk tool definitions; MCP server requires `@modelcontextprotocol/sdk` directly. Nestia's `@agentica` runtime does not bundle an MCP HTTP transport. **Only Igniter.js packages its own MCP server end-to-end via `@igniter-js/adapter-mcp-server`**.
 
 ---
 
 ## Beyond the six axes: where the Tier S frameworks differentiate
 
-Several secondary capabilities meaningfully differentiate the four frameworks that hit 4/4 SSOT:
+Several secondary capabilities differentiate the four frameworks that hit 4/4 SSOT:
 
 | Bonus axis | Vovk.ts | Nestia | oRPC | Igniter.js |
 |---|---|---|---|---|
@@ -220,13 +220,11 @@ const user = await UserController.getUser.fn({
 
 *Source: [vovk.dev/fn](https://vovk.dev/fn)*
 
-Used in server components, server actions, SSR/PPR, and AI tool execution.
-
 In a Next.js App Router app, validated bypass matters in three concrete places: (a) React Server Components fetching data without HTTP overhead; (b) Server Actions composing existing procedures without re-serializing; (c) AI tools executing in-process so token streams don't round-trip the network. The same procedure declaration serves all three plus its HTTP endpoint.
 
 #### Notable Vovk-specific capabilities
 
-Beyond the six-axis rubric, Vovk ships a few capabilities that other Tier S frameworks don't match. All verifiable on [vovk.dev](https://vovk.dev):
+Beyond the six-axis rubric, Vovk ships a few capabilities that other Tier S frameworks don't match:
 
 - **Per-segment serverless function config.** Each [segment](/segment) compiles to its own Next.js catch-all route, which becomes its own serverless function — with its own `maxDuration` and bundle. Most competitors mount as a single handler.
 - **Multi-language client codegen.** First-party [`vovk-python`](/python) and [`vovk-rust`](/rust) emit typed clients in Python and Rust from the same `.vovk-schema`. ([Encore.ts](#encorets) also emits non-TS clients first-party — Go — via `encore gen client`; Vovk is the one on this list emitting Python and Rust.)
@@ -237,13 +235,13 @@ Streaming (JSON Lines via `iteration` validator) is a first-class procedure-leve
 
 #### Verdict
 
-**4/4 SSOT.** Vovk.ts is a thin layer over Next.js App Router Route Handlers — it owns the procedure declaration, codegen, and tooling, and inherits the Next.js ecosystem for everything else (auth, deployment, ISR/PPR, `mcp-handler` for the MCP transport, `next-ws` for WebSocket, etc.). That positioning matters for evaluating the trade-offs honestly: many things missing from Vovk are missing from Next.js Route Handlers, not from Vovk specifically.
+**4/4 SSOT.** Vovk.ts is a thin layer over Next.js App Router Route Handlers — it owns the procedure declaration, codegen, and tooling, and inherits the Next.js ecosystem for everything else (auth, deployment, ISR/PPR, `mcp-handler` for the MCP transport, `next-ws` for WebSocket, etc.). Many things missing from Vovk are missing from Next.js Route Handlers, not from Vovk.
 
 Trade-offs that are *Vovk-specific* (you wouldn't hit these by writing raw Route Handlers):
 
 - **Tied to Next.js App Router.** Not a portable library. Services (plain classes with no framework imports) transfer; controllers, decorators, and `procedure()` definitions don't. Among the four 4/4 SSOT frameworks, Vovk is the only Next.js-exclusive one: Nestia is NestJS-only, Igniter.js has a Next.js adapter but isn't Next.js-exclusive, oRPC is runtime-agnostic.
 - **Codegen step required.** Pure-inference frameworks (tRPC, oRPC, Hono `hc`, Eden Treaty) don't need a build step; Vovk does. `vovk dev` must run alongside `next dev` in development. The on-disk artifact (`.vovk-schema/*.json`) has real value — CI tools, AI agents, multi-language clients all consume it — but it's a workflow tax pure-inference frameworks avoid.
-- **Ecosystem size.** Smaller community than tRPC, NestJS, Hono. Fewer Stack Overflow answers, fewer third-party plugins, less battle-tested edge-case coverage. (Major-version numbers — Vovk 3.x vs tRPC 11.x — reflect different semver philosophies and aren't a meaningful comparison; weekly downloads and contributor counts are.)
+- **Ecosystem size.** Smaller community than tRPC, NestJS, Hono.
 - **Decorator-based idiomatic API.** `@get('{id}')`-style decorators need `"experimentalDecorators": true` in `tsconfig.json` for a webpack build, the default of Next.js 15; Turbopack, the default of Next.js 16, compiles them either way.
 - **`deriveTools` tool-count ceiling.** Very large APIs hit per-conversation LLM tool-list limits. The roadmap includes a vector-search-gated `router` option to scale this; today you expose a subset of procedures or split agents per domain.
 
@@ -461,7 +459,7 @@ export const ping = os
 
 #### Verdict
 
-**4/4 SSOT.** Closest existential competitor to Vovk on this rubric. Router-builder pattern vs Vovk's decorator/controller pattern. Runtime-portable (Next.js, Hono, Fastify, Express, Lambda) vs Vovk's Next.js-only. No first-party MCP server transport — same delegation pattern as Vovk.
+**4/4 SSOT.** Closest competitor to Vovk on this rubric. Router-builder pattern vs Vovk's decorator/controller pattern. Runtime-portable (Next.js, Hono, Fastify, Express, Lambda) vs Vovk's Next.js-only. No first-party MCP server transport — same delegation pattern as Vovk.
 
 ---
 
@@ -1067,7 +1065,7 @@ class UserController {
 
 #### Validation
 
-🔌 Its own runtime-types paradigm — validators are reified from TypeScript types via `@deepkit/type` reflection (constraints like `Positive`, `MinLength`, `Email`). Not Standard Schema. The setup cost is real: it requires `@deepkit/type-compiler` (a TypeScript transformer that patches `tsc`) plus `"reflection": true` in `tsconfig.json`.
+🔌 Its own runtime-types paradigm — validators are reified from TypeScript types via `@deepkit/type` reflection (constraints like `Positive`, `MinLength`, `Email`). Not Standard Schema. It requires `@deepkit/type-compiler` (a TypeScript transformer that patches `tsc`) plus `"reflection": true` in `tsconfig.json`.
 
 *Source: [deepkit.io/documentation/runtime-types](https://deepkit.io/documentation/runtime-types)*
 
@@ -1095,7 +1093,7 @@ const result = await ctrl.hello('World');
 
 #### Verdict
 
-**2/4 (split-surface).** A genuinely good typed RPC client and a real in-process bypass — but they ride a separate WebSocket/TCP RPC protocol, not Deepkit's REST routes, and there's no LLM-tool path. A single `@http` route yields neither a typed Deepkit client nor a `DirectClient` call; you author REST and RPC as parallel surfaces (the same shape flagged for Wasp/TanStack). Mature and GA-tagged (1.0.x) but effectively single-maintainer and low-velocity — one commit on `main` since January 2026 as of writing.
+**2/4 (split-surface).** A good typed RPC client and a real in-process bypass — but they ride a separate WebSocket/TCP RPC protocol, not Deepkit's REST routes, and there's no LLM-tool path. A single `@http` route yields neither a typed Deepkit client nor a `DirectClient` call; you author REST and RPC as parallel surfaces (the same shape flagged for Wasp/TanStack). Mature and GA-tagged (1.0.x) but effectively single-maintainer and low-velocity.
 
 ---
 
@@ -1433,7 +1431,7 @@ No built-in validation, no typed RPC client, no LLM tool derivation, no validate
 
 ## Tier C frameworks
 
-REST endpoints work; little else from the SSOT rubric. Listed for completeness; not detailed individually because the verdict is the same: ~1/4, REST works, everything else is BYO or unsupported.
+REST endpoints work; little else from the SSOT rubric.
 
 | Framework | One-line summary |
 |---|---|
@@ -1448,10 +1446,10 @@ REST endpoints work; little else from the SSOT rubric. Listed for completeness; 
 | **LoopBack 4** | Heavy enterprise, OpenAPI-first. Own runtime, not Next.js compatible. |
 | **Moleculer** | Microservices broker; `moleculer-web` exposes REST. Stringly-typed `broker.call()` is the local-call. |
 | **Sails.js / Marble.js / Total.js** | Niche, mostly legacy. |
-| **Zodios** | Contract-first REST + Zod client. **Unmaintained since 2022** — listed only to dismiss. |
+| **Zodios** | Contract-first REST + Zod client. **Unmaintained since 2022**. |
 | **SvelteKit / SolidStart / Qwik City / Astro / Remix (React Router 7) / Nuxt / Fresh** | All Next.js alternatives, not libraries. Each has its own server-function story; none mounts on Next.js. |
 | **RedwoodJS** | GraphQL-first. REST via `functions/`; services local-callable but not auto-derived. |
-| **Inngest / Trigger.dev / Vercel Workflows / Temporal / Restate / DBOS** | Durable-execution / background-job platforms — adjacent category, not HTTP backend frameworks. Out of scope for this rubric; mentioned to disambiguate. |
+| **Inngest / Trigger.dev / Vercel Workflows / Temporal / Restate / DBOS** | Durable-execution / background-job platforms — adjacent category, not HTTP backend frameworks. Out of scope for this rubric. |
 
 ---
 
@@ -1461,7 +1459,7 @@ REST endpoints work; little else from the SSOT rubric. Listed for completeness; 
 
 Vovk.ts, Nestia, oRPC, Igniter.js. Of these, **only Vovk, oRPC, and Igniter.js mount on Next.js App Router**; Nestia is NestJS-only.
 
-### 2. oRPC is the closest existential competitor
+### 2. oRPC is the closest competitor
 
 Same SSOT thesis, comparable maturity (1.14.x). Concrete differences a buyer can audit:
 
@@ -1469,8 +1467,8 @@ Same SSOT thesis, comparable maturity (1.14.x). Concrete differences a buyer can
 - **Schema artifacts on disk.** Vovk persists `.vovk-schema/*.json` build artifacts that CI tools and AI agents can consume offline; oRPC types live only in TypeScript inference.
 - **Per-segment serverless function config.** Each Vovk segment compiles to its own Next.js catch-all → its own Vercel function with independent `maxDuration` and `runtime`; oRPC mounts as a single handler regardless of how the router is structured.
 - **First-class MCP formatter in `deriveTools`.** Vovk's `ToModelOutput.MCP` shapes execute-output for MCP transports; oRPC's `@orpc/ai-sdk` produces ai-sdk tool definitions but routes MCP through `@modelcontextprotocol/sdk` directly — *[orpc.dev/docs/integrations/ai-sdk](https://orpc.dev/docs/integrations/ai-sdk)*.
-- **Streaming: parity.** Vovk's JSON Lines and oRPC's [Event Iterator](https://orpc.dev/docs/event-iterator) are roughly equivalent first-class streaming primitives — neither leads here.
-- **Typed errors: oRPC ahead.** oRPC has explicit `.errors()` declarations that flow to the client. Vovk's error story (`HttpException`, client rethrow) is more implicit. This is one of the few axes where oRPC has a clean lead.
+- **Streaming: parity.** Vovk's JSON Lines and oRPC's [Event Iterator](https://orpc.dev/docs/event-iterator) are roughly equivalent first-class streaming primitives.
+- **Typed errors: oRPC ahead.** oRPC has explicit `.errors()` declarations that flow to the client. Vovk's error story (`HttpException`, client rethrow) is more implicit.
 - **Ergonomics: a question of taste.** Decorator/controller (Vovk) vs router-builder (oRPC). Vovk targets Next.js App Router exclusively; oRPC mounts on Next.js, Hono, Fastify, Express, Lambda via separate adapters.
 
 ### 3. Igniter.js is the only TS framework packaging its own MCP server transport
@@ -1479,9 +1477,9 @@ Same SSOT thesis, comparable maturity (1.14.x). Concrete differences a buyer can
 
 ### 4. tRPC's REST story is structurally weaker than perception suggests
 
-Vanilla tRPC v11 is non-REST-semantic. REST requires per-procedure `.meta({ openapi })` opt-in via `trpc-to-openapi` (community fork) or `@trpc/openapi@11.17-alpha`. tRPC and Blitz remain RPC-first by design — that's a feature, not a bug, but it's not REST. *Sources: [trpc.io/docs/server/adapters/nextjs](https://trpc.io/docs/server/adapters/nextjs), [npmjs.com/package/trpc-to-openapi](https://www.npmjs.com/package/trpc-to-openapi).*
+Vanilla tRPC v11 is non-REST-semantic. REST requires per-procedure `.meta({ openapi })` opt-in via `trpc-to-openapi` (community fork) or `@trpc/openapi@11.17-alpha`. tRPC and Blitz remain RPC-first by design, not REST. *Sources: [trpc.io/docs/server/adapters/nextjs](https://trpc.io/docs/server/adapters/nextjs), [npmjs.com/package/trpc-to-openapi](https://www.npmjs.com/package/trpc-to-openapi).*
 
-### 5. True validated local-call bypass is genuinely rare
+### 5. True validated local-call bypass is rare
 
 Two in-process patterns both run validation, and the distinction is what the master table's ✅ column captures. (a) *RSC- or service-native* frameworks where the function simply **is** the unit — next-safe-action, zsa, TanStack server functions, Feathers `app.service()`, Encore service-to-service, Effect's runtime, Blitz resolvers, Wasp operations — call the logic directly because there's no separate HTTP route to bypass. (b) A purpose-built **bypass of an HTTP/RPC-routed procedure** — taking a declaration whose primary surface is an endpoint and calling it in-process *with* validation: Vovk `.fn()`, oRPC `.callable()` / `call()` / `createRouterClient`, tRPC `createCaller`, Deepkit `DirectClient` (Nestia only with a caveat — its `TypedRoute` validation is transport-layer, so direct controller calls skip it unless wired manually). Category (b) is the short list that matters for the SSOT thesis. By contrast, the "test without HTTP" helpers most frameworks ship — Hono `app.request`, Fastify `inject`, Elysia `app.handle`, H3 `app.fetch` — are **HTTP simulation**: they construct a `Request` and run the middleware stack, not a validated bypass. *Sources: [vovk.dev/fn](https://vovk.dev/fn), [orpc.dev/docs/client/server-side](https://orpc.dev/docs/client/server-side), [trpc.io/docs/server/server-side-calls](https://trpc.io/docs/server/server-side-calls).*
 
@@ -1491,7 +1489,7 @@ First-party native: Vovk (`deriveTools`), Nestia (`typia.llm` + `@agentica`), Ig
 
 ### 7. "AI-native" branding doesn't always mean "API-as-tool"
 
-Encore's `encore mcp start`, Nuxt's `nuxt-mcp`, and Next.js's devtools MCP are all **dev-tooling MCPs** — they expose framework state to coding agents during development. None converts production endpoints into runtime LLM tools. Read the branding carefully. *Source: [encore.dev/docs/ts/cli/mcp](https://encore.dev/docs/ts/cli/mcp).*
+Encore's `encore mcp start`, Nuxt's `nuxt-mcp`, and Next.js's devtools MCP are all **dev-tooling MCPs** — they expose framework state to coding agents during development. None converts production endpoints into runtime LLM tools. *Source: [encore.dev/docs/ts/cli/mcp](https://encore.dev/docs/ts/cli/mcp).*
 
 ### 8. WebMCP is a parallel client-side dimension
 
@@ -1511,7 +1509,7 @@ Frameworks that accept any Standard Schema implementation (Vovk, oRPC, tRPC, ts-
 
 ## Methodology
 
-This comparison is authored by the maintainer of [Vovk.ts](https://vovk.dev). The six-axis rubric was fixed before per-framework analysis began, and every claim about every other framework is sourced inline against that framework's official docs, npm, or package README. If you find a Vovk-vs-competitor claim that doesn't hold against the linked source, the article is wrong — please open an issue.
+This comparison is authored by the maintainer of [Vovk.ts](https://vovk.dev). Every claim about every other framework is sourced inline against that framework's official docs, npm, or package README. If you find a Vovk-vs-competitor claim that doesn't hold against the linked source, please open an issue.
 
 Column rubric:
 

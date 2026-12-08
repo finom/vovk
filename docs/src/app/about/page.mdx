@@ -247,7 +247,7 @@ Then ask your agent for what you need. The skills load on their own, so the prom
 - In a Next.js app: *"Add an API to this app for a todo list."* or *"This app needs a back-end for user comments."*
 - Streaming: *"Stream the OpenAI reply from an endpoint and show it on the page as it comes in."*
 
-The agent sets up Next.js and Vovk.ts with `vovk init`, writes a controller and a service in **src/modules/&lt;feature&gt;/**, generates the typed client and calls the endpoints to check them. In an empty folder it may ask first where to create the project.
+The agent sets up Next.js and Vovk.ts with `vovk init`, writes a controller and a service in **src/modules/&lt;feature&gt;/**, generates the typed client and calls the endpoints to check them.
 
 A skill that writes wrong code or contradicts itself is a bug. Open an issue at <a href="https://github.com/finom/vovk/issues">github.com/finom/vovk/issues</a> with your prompt and the skill that loaded.
 
@@ -319,7 +319,7 @@ Without them, asking an agent to *"scaffold a Vovk procedure with Zod validation
 With the skills, the agent loads the framework's patterns by topic:
 
 - **One topic at a time.** Only the needed skills load, so the agent doesn't read thousands of lines of docs for one question.
-- **Self-contained.** The base skill holds the facts a typical API build needs, checked against vovk 4's code. Its description asks the agent to load it first for any Vovk.ts task; the agent decides, and on a change to an existing project it may load another skill first. It tells the agent *not to fetch vovk.dev mid-task* and not to read vovk's source in `node_modules`: the skills are the source of truth. They work offline, with a predictable cost and no rate limits.
+- **Self-contained.** The base skill holds the facts a typical API build needs. Its description asks the agent to load it first for any Vovk.ts task. It tells the agent *not to fetch vovk.dev mid-task* and not to read vovk's source in `node_modules`: the skills are the source of truth. They work offline, with a predictable cost and no rate limits.
 - **Handoffs between skills.** A skill points to the one that owns a topic: mixins to tools for LLM tools, procedure to jsonlines for streaming. The agent loads the context it needs, not the context next to it.
 - **Compressed text.** The topic skills use terse "caveman" prose, with the same content: articles and filler dropped, code blocks unchanged.
 

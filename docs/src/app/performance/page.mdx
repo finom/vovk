@@ -11,7 +11,7 @@ import { ColdStartChart } from "./cold-start-chart.tsx";
 - Goal: measure Vovk.ts overhead over native Next.js route handlers (not the HTTP stack).
 - Routing: ~2.1–2.3 µs median per request from 1 to 1,000 controllers, 3.2–3.7 µs at 10,000 (20,000 endpoints) and 2.2–2.3 µs at 50,000 (100,000 endpoints). Throughput ~440k–480k ops/s per core up to 1,000 controllers. A new path with a param or a path with no route takes 2.3–4.0 µs at every size.
 - Cold start: ~11–12 µs per controller (two endpoints each) up to 1,000 controllers, ~14–16 µs at 10,000 and 50,000. ~12 ms at 1,000 controllers, ~143 ms at 10,000, ~0.78 s at 50,000. About 11–16× the cost of no-op decorators. The first request that needs a method's route tree then builds it: ~0.14–0.15 s at 50,000 controllers.
-- Notes: Tinybench on Node.js 24.21 and an Apple M4 Pro. Each figure is the lowest median of five runs; the first-request table shows the median of the five runs. Written from real benchmark output with AI help and small edits. The scripts are in the [`perf`](https://github.com/finom/vovk/tree/main/perf) folder of the Vovk.ts repository.
+- Notes: Tinybench on Node.js 24.21 and an Apple M4 Pro. Each figure is the lowest median of five runs. The scripts are in the [`perf`](https://github.com/finom/vovk/tree/main/perf) folder of the Vovk.ts repository.
 
 ## Reproducing the Tests
 
@@ -31,8 +31,7 @@ cd perf
 npm run perf-test
 ```
 
-The suite also runs in CI: [GitHub Actions](https://github.com/finom/vovk/actions/workflows/perf.yml). CI uses
-GitHub-hosted runners, which are slower than a local M4 Pro, so its numbers are higher; the scaling is the same.
+The suite also runs in CI: [GitHub Actions](https://github.com/finom/vovk/actions/workflows/perf.yml).
 
 ## Overview
 
@@ -99,11 +98,7 @@ export default class AController {
 | 10,000      | 20,000    | 3,209 ns          | 3,708 ns           | 311,624                    | 269,687                     |
 | 50,000      | 100,000   | 2,166 ns          | 2,333 ns           | 461,681                    | 428,633                     |
 
-Key takeaways:
-
-- Flat latency, ≈2.1 µs for GET and ≈2.3 µs for POST, up to 1,000 controllers.
-- At 10,000 controllers a request takes 3.2–3.8 µs; a CPU profile puts the extra time in Node.js's `Request`/`Response` code, not in the router. At 50,000 it takes 2.2–2.4 µs, about as at 1,000.
-- The GET path is a static route, found by its literal key. The POST path has a param: it is matched through a tree of path segments, so the number of routes doesn't change its cost. Other paths are measured below.
+The GET path is a static route, found by its literal key. The POST path has a param: it is matched through a tree of path segments, so the number of routes doesn't change its cost. Other paths are measured below.
 
 ### New paths and paths with no route
 
@@ -118,7 +113,7 @@ Routes with params are matched one segment at a time, in a tree built per segmen
 
 ### First request
 
-A static path is found by its literal key. A path with a param, or a path with no route, needs the route tree of each method it walks, and a method's tree is built on the first request that needs it. The test starts a fresh process three times per size and times the first GET (a static path), the first POST (a path with a param), and then the first path with no route, which builds the trees of the other methods ([`firstRequest.ts`](https://github.com/finom/vovk/blob/main/perf/bench/firstRequestPerfTests/firstRequest.ts)). A first request is one sample, and a garbage collection pause during it is part of its cost, so the table shows the median of the five runs, each the median of three processes.
+A path with a param, or a path with no route, needs the route tree of each method it walks, and a method's tree is built on the first request that needs it. The test times, in a fresh process, the first GET (a static path), the first POST (a path with a param), and then the first path with no route, which builds the trees of the other methods ([`firstRequest.ts`](https://github.com/finom/vovk/blob/main/perf/bench/firstRequestPerfTests/firstRequest.ts)).
 
 | Controllers | Endpoints | First GET (med) | First POST (med) | First path with no route (med) |
 | ----------- | --------- | --------------- | ---------------- | ------------------------------ |
@@ -127,7 +122,7 @@ A static path is found by its literal key. A path with a param, or a path with n
 | 10,000      | 20,000    | 24.1 ms         | 27.1 ms          | 20.3 ms                        |
 | 50,000      | 100,000   | 126 ms          | 152 ms           | 143 ms                         |
 
-At 1 controller the first GET takes 8.8 ms and the first POST 0.29 ms: about 8 ms of the first GET is a fresh process's first request, at any size, not the route tree.
+About 8 ms of the first GET is a fresh process's first request, at any size, not the route tree.
 
 ## Cold Start Overhead
 
@@ -180,7 +175,6 @@ For N ∈ \{1, 10, 100, 1,000, 10,000, 50,000\} measure:
 
 - Decorator processing, metadata build and `initSegment()`. The route trees are built later, on the [first request](#first-request) that needs each.
 - Compare with equivalent classes using no-op decorators, to isolate the framework's work.
-- The classes are defined in a loop: at 50,000 classes, one function with every class written out makes V8 spend most of the run compiling that function.
 
 Example no‑op decorators:
 
@@ -204,12 +198,6 @@ function noopClassDecorator(_message?: string) {
 | 10,000      | 142,731.500 μs          | 11,989.208 μs    | 11.9x          | 7                  |
 | 50,000      | 779,390.895 μs          | 68,822.479 μs    | 11.3x          | 1                  |
 
-Key takeaways:
-
-- About 11–12 µs per controller (two endpoints each) up to 1,000 controllers, about 14–16 µs per controller at 10,000 and 50,000.
-- 50,000 controllers (100,000 endpoints) take about 0.78 s, plus 0.14–0.15 s for the first request that builds a method's route tree.
-- Absolute times are small for long-running services, and acceptable for serverless at typical sizes.
-
 <ColdStartChart coldStartData={[
   { controllers: 1, vovk: 12.084, noop: 0.75 },
   { controllers: 10, vovk: 103.625, noop: 7.291 },
@@ -222,8 +210,4 @@ Key takeaways:
 ## Practical guidance
 
 - For high-performance workloads, split the app into several [segments](/segment) (serverless functions built from Next.js route.ts files), each with up to 1,000 procedures.
-- One segment with 100,000 endpoints (50,000 controllers) is measured above: ~2.2–2.3 µs per request, 2.5–3 µs for a new path with a param or a path with no route, ~0.78 s of cold start and 0.14–0.15 s for the first request that builds a method's route tree. Test your own app: the real limits are memory, bundle size, cold start budgets and platform quotas.
-
----
-
-Benchmarks: Tinybench on Node.js 24.21, on an Apple M4 Pro; each figure is the lowest median of five runs. Scripts: https://github.com/finom/vovk/tree/main/perf
+- One segment can hold 100,000 endpoints (50,000 controllers), as measured above. The real limits are memory, bundle size, cold start budgets and platform quotas.

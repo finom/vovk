@@ -24,7 +24,7 @@ Breaking changes:
 - Python returns `bytes` for files. Rust sends a typed JSON body where it sent a multipart form. Python and Rust mixin calls send the query in the OpenAPI document's `style` and `explode`.
 - The CLI needs Node.js 24+ and TypeScript 5.5+. The vovk packages take `vovk` 4 only as a peer.
 
-Fixes: several hundred bugs in routing, validation, streaming, the clients, code generation and the CLI, and security hardening of query parsing, content types and generated code. Five audits found them, and each code fix comes with a test that failed before it.
+Fixes: several hundred bugs in routing, validation, streaming, the clients, code generation and the CLI, and security hardening of query parsing, content types and generated code.
 
 The sections below cover each change and how to upgrade. Every package ships its own `CHANGELOG.md` with the full list; the links are at the [end](#full-changelogs).
 
@@ -337,7 +337,7 @@ Rust:
 
 ## Performance
 
-Measured on Node.js 24.21 and an Apple M4 Pro: about 2.1 µs of routing overhead per request up to 1,000 controllers (1.58 µs on Node.js 24.1), 3.2 µs at 10,000 and 2.1 µs at 50,000 (100,000 endpoints); about 11 ms of cold start for 1,000 controllers with two endpoints each. Details and how to run the suite: [Performance](/performance).
+Measured on Node.js 24.21 and an Apple M4 Pro: about 2.1 µs of routing overhead per request up to 1,000 controllers, 3.2 µs at 10,000 and 2.1 µs at 50,000 (100,000 endpoints); about 11 ms of cold start for 1,000 controllers with two endpoints each. Details and how to run the suite: [Performance](/performance).
 
 ## Upgrading from v3
 

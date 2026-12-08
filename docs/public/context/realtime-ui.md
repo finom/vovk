@@ -4,8 +4,8 @@ description: "Walkthrough of the Realtime Kanban example app — a live-updating
 see_also:
   label: "Vovk.ts Docs Context"
   url: https://vovk.dev/context/docs.md
-chars: 109407
-est_tokens: 27352
+chars: 109038
+est_tokens: 27260
 ---
 
 Page: https://vovk.dev/realtime-ui
@@ -13,7 +13,7 @@ Page: https://vovk.dev/realtime-ui
 # Realtime Kanban — AI-native UI updates with Vovk.ts
 
 **Realtime Kanban** is an example app. It keeps a Next.js UI in sync with the backend and adds several AI features: an MCP server, OpenAI function calling, a voice interface, embeddings, and a Telegram bot.
-This series shows how it is built. Users, bots, AI agents, and MCP clients all update the same board in real time, with little extra code. It is an example to learn from and copy, not a framework or a required architecture. Take the parts you need.
+This series shows how it is built. Users, bots, AI agents, and MCP clients all update the same board in real time, with little extra code. Take the parts you need.
 
 All articles in this series are also in one text file for AI tools: realtime-ui.txt.
 
@@ -43,12 +43,12 @@ Page: https://vovk.dev/realtime-ui/overview
 
 # Realtime Kanban Overview
 
-This series walks through **Realtime Kanban**, a full-stack example app. It shows one way to keep a Next.js UI up to date with Vovk.ts. The app works like a normal web app. It is also built so that **AI agents** (by text or voice) and **MCP clients** can operate it, including navigation and workflow automation. The frontend and backend code stay short.
+This series walks through **Realtime Kanban**, a full-stack example app. It shows one way to keep a Next.js UI up to date with Vovk.ts. The app works like a normal web app. It is also built so that AI agents (by text or voice) and MCP clients can operate it, including navigation and workflow automation. The frontend and backend code stay short.
 
 ![Realtime Kanban Screenshot](https://vovk.dev/screenshots/kanban-dark.png)
 ![Realtime Kanban Screenshot](https://vovk.dev/screenshots/kanban-light.png)
 
-The app is small on purpose, so you can reproduce, study, and adapt it: only **Users** and **Tasks**, and a simple password instead of full auth management.
+The app is small on purpose, so you can reproduce, study, and adapt it: only Users and Tasks, and a simple password instead of full auth management.
 
 Building blocks:
 
@@ -621,8 +621,6 @@ The data flow:
 
 That is two renders in total (SSR data, then fresh data), with no empty-state flicker.
 
-Data from any source, whether `useQuery`, a JSON Lines stream, or an AI tool call, goes through the registry's `parse` method, and every component that references it by ID updates.
-
 ---
 
 Page: https://vovk.dev/realtime-ui/database
@@ -631,7 +629,7 @@ Page: https://vovk.dev/realtime-ui/database
 
 [Application state normalization](./state) extracts entities from server responses by their `entityType` and `id` properties. So each table in the database has an `entityType` column with a fixed value: the entity type.
 
-The database has two tables: `User` and `Task`. The `EntityType` enum sets the `entityType` column to `user` or `task`: the entity name in lowercase, singular. In each table this column has a default value. Ideally, it should be read-only.
+The database has two tables: `User` and `Task`. The `EntityType` enum sets the `entityType` column to `user` or `task`: the entity name in lowercase, singular. In each table this column has a default value.
 
 [prisma-zod-generator](https://www.npmjs.com/package/prisma-zod-generator?activeTab=readme) generates Zod schemas from the Prisma models, so you don't write them by hand and the server code stays short.
 
@@ -2416,7 +2414,7 @@ The server uses `createMcpHandler` from the official MCP SDK, [`@modelcontextpro
 
 Video: https://vovk.dev/video/kanban_mcp.mp4
 
-As on the other pages, the `deriveTools` function from the `vovk` package derives the server's tools from the controllers. See [Deriving AI Tools](https://vovk.dev/tools).
+The `deriveTools` function from the `vovk` package derives the server's tools from the controllers. See [Deriving AI Tools](https://vovk.dev/tools).
 
 ```ts filename="src/app/api/mcp/route.ts" source="examples/realtime-kanban" {6}
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
@@ -2687,4 +2685,4 @@ export default class TelegramService {
 }
 ```
 
-The full `TelegramService` is too long for this page. See it in the [GitHub repository](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/telegram/telegram-service.ts).
+See the full `TelegramService` in the [GitHub repository](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/telegram/telegram-service.ts).

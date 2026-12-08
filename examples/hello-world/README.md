@@ -24,4 +24,4 @@
 
 A "Hello, World!" example for Vovk.ts with JSON and JSONLines endpoints, [OpenAPI spec](https://vovk.dev/openapi) and Zod validation. The client libraries are published on [NPM](https://www.npmjs.com/package/vovk-hello-world), [Crates](https://crates.io/crates/vovk_hello_world) and [PyPI](https://pypi.org/project/vovk-hello-world/).
 
-For more information, please visit the ["Hello World!" documentation](https://vovk.dev/hello-world).
+See the ["Hello World!" documentation](https://vovk.dev/hello-world).
