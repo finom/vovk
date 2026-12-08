@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 414774
-est_tokens: 103694
+chars: 414759
+est_tokens: 103690
 ---
 
 Page: https://vovk.dev/about
@@ -7646,7 +7646,7 @@ const config = {
 };
 ```
 
-## Bundling with tsdown (Experimental)
+## Bundling with tsdown
 
 > [!IMPORTANT]
 >
