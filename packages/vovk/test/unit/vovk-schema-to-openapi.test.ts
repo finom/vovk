@@ -424,3 +424,87 @@ describe('vovkSchemaToOpenAPI — JSON Lines', () => {
     deepStrictEqual(media.example.split('\n').length, 3);
   });
 });
+
+describe('vovkSchemaToOpenAPI — request content types', () => {
+  const operationOf = (definition: Definition) =>
+    toOpenAPI({ create: { path: 'things', httpMethod: 'POST', definition } }).paths['/api/things/things'].post;
+  const requestBodyOf = (definition: Definition) => operationOf(definition).requestBody;
+  const tsSampleOf = (definition: Definition): string =>
+    operationOf(definition)['x-codeSamples'].find((sample: Obj) => sample.lang === 'typescript').source;
+
+  it('Describes a JSON body as application/json when no content type is set', () => {
+    const { content, required } = requestBodyOf({ body: A });
+    deepStrictEqual(Object.keys(content), ['application/json']);
+    strictEqual(content['application/json'].schema.properties.a.type, 'string');
+    strictEqual(required, true);
+  });
+
+  it('Describes a multipart/form-data body with a file field', () => {
+    const { content } = requestBodyOf({
+      contentType: 'multipart/form-data',
+      body: z.object({ name: z.string(), files: z.union([z.array(z.file()), z.file()]) }),
+    });
+    deepStrictEqual(Object.keys(content), ['multipart/form-data']);
+    const { schema } = content['multipart/form-data'];
+    strictEqual(schema.type, 'object');
+    strictEqual(schema.properties.name.type, 'string');
+    ok(JSON.stringify(schema.properties.files).includes('"format":"binary"'), JSON.stringify(schema.properties.files));
+  });
+
+  it('Describes an application/x-www-form-urlencoded body', () => {
+    const { content } = requestBodyOf({
+      contentType: 'application/x-www-form-urlencoded',
+      body: z.object({ username: z.string(), password: z.string() }),
+    });
+    deepStrictEqual(Object.keys(content), ['application/x-www-form-urlencoded']);
+    deepStrictEqual(content['application/x-www-form-urlencoded'].schema.required, ['username', 'password']);
+  });
+
+  it('Describes a text/plain body', () => {
+    const { content } = requestBodyOf({ contentType: 'text/plain', body: z.string() });
+    deepStrictEqual(Object.keys(content), ['text/plain']);
+    strictEqual(content['text/plain'].schema.type, 'string');
+  });
+
+  it('Describes an application/octet-stream body that has no body schema', () => {
+    const { content, required } = requestBodyOf({ contentType: 'application/octet-stream' });
+    deepStrictEqual(Object.keys(content), ['application/octet-stream']);
+    strictEqual(required, true);
+  });
+
+  it('Shows bytes, not null, as the body of the TypeScript sample for a binary content type', () => {
+    for (const definition of [
+      { contentType: 'application/octet-stream' },
+      { contentType: 'image/*' },
+      { contentType: 'application/octet-stream', body: z.file() },
+    ] as Definition[]) {
+      const sample = tsSampleOf(definition);
+      ok(sample.includes('body: new Blob([binary_data]),'), sample);
+    }
+  });
+
+  it('Keeps the string sample of a string body of a text-like application type', () => {
+    const sample = tsSampleOf({ contentType: 'application/xml', body: z.string() });
+    ok(sample.includes('body: "string",'), sample);
+  });
+
+  it('Shows a string as the body of the TypeScript sample for a text content type with no body schema', () => {
+    const sample = tsSampleOf({ contentType: 'text/plain' });
+    ok(sample.includes('body: "text_content",'), sample);
+  });
+
+  it('Describes each of several content types with the same schema', () => {
+    const body = z.union([z.object({ items: z.array(z.string()) }), z.string()]);
+    const { content } = requestBodyOf({ contentType: ['application/json', 'text/csv', 'multipart/form-data'], body });
+    deepStrictEqual(Object.keys(content), ['application/json', 'text/csv', 'multipart/form-data']);
+    deepStrictEqual(content['text/csv'].schema, content['application/json'].schema);
+    deepStrictEqual(content['multipart/form-data'].schema, content['application/json'].schema);
+    strictEqual(content['application/json'].schema.anyOf.length, 2);
+  });
+
+  it('Keeps wildcard content types as media type ranges', () => {
+    const { content } = requestBodyOf({ contentType: ['image/*', 'video/*'] });
+    deepStrictEqual(Object.keys(content), ['image/*', 'video/*']);
+    deepStrictEqual(Object.keys(requestBodyOf({ contentType: '*/*' }).content), ['*/*']);
+  });
+});

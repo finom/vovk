@@ -88,6 +88,9 @@ export class VovkDev {
 
   #logLevel: LogLevelNames;
 
+  // --config; undefined looks up the config file in the usual places
+  #configPath: string | undefined;
+
   // accepts the self-signed certificate of next dev --experimental-https; used for the schema requests only
   #selfSignedDispatcher: Agent | null = null;
 
@@ -97,11 +100,21 @@ export class VovkDev {
   // requested again on the next change in a watched folder, the fix can be in any file
   #failedSegmentNames = new Set<string>();
 
-  constructor({ schemaOut, devHttps, logLevel }: Pick<DevOptions, 'schemaOut' | 'devHttps' | 'logLevel'>) {
+  constructor({
+    schemaOut,
+    devHttps,
+    configPath,
+    logLevel,
+  }: Pick<DevOptions, 'schemaOut' | 'devHttps' | 'configPath' | 'logLevel'>) {
     this.#schemaOut = schemaOut || null;
     // null when the flag is omitted so config.devHttps can take effect
     this.#devHttps = devHttps ?? null;
+    this.#configPath = configPath || undefined;
     this.#logLevel = logLevel || 'info';
+  }
+
+  #getProjectInfo() {
+    return getProjectInfo({ configPath: this.#configPath, logLevel: this.#logLevel });
   }
 
   // the client imports the schema from --schema-out when it's given
@@ -243,7 +256,7 @@ export class VovkDev {
     let isReady = false;
 
     const handle = debounce(async () => {
-      this.#projectInfo = await getProjectInfo({ logLevel: this.#logLevel });
+      this.#projectInfo = await this.#getProjectInfo();
       await this.#locateSegments();
       await this.#modulesWatcher?.close();
       await this.#segmentWatcher?.close();
@@ -272,7 +285,7 @@ export class VovkDev {
 
     chokidar
       // package.json gives the generated packages their name, version and other fields
-      .watch([...CONFIG_FILE_PATHS, 'package.json'], {
+      .watch([...(this.#configPath ? [path.resolve(cwd, this.#configPath)] : CONFIG_FILE_PATHS), 'package.json'], {
         persistent: true,
         cwd,
         ignoreInitial: false,
@@ -654,7 +667,7 @@ export class VovkDev {
 
   async start({ exit }: { exit: boolean }) {
     const now = Date.now();
-    this.#projectInfo = await getProjectInfo({ logLevel: this.#logLevel });
+    this.#projectInfo = await this.#getProjectInfo();
     const { log, config, cwd, apiDirAbsolutePath } = this.#projectInfo;
     this.#segments = await locateSegments({ dir: apiDirAbsolutePath, config, log });
     log.info('Starting...');
@@ -737,6 +750,7 @@ if (env.__VOVK_START_WATCHER_IN_STANDALONE_MODE__ === 'true') {
   new VovkDev({
     schemaOut: env.__VOVK_SCHEMA_OUT_FLAG__ || undefined,
     devHttps: env.__VOVK_DEV_HTTPS_FLAG__ === 'true' || undefined,
+    configPath: env.__VOVK_CONFIG_PATH_FLAG__ || undefined,
     logLevel: env.__VOVK_LOG_LEVEL__,
   })
     .start({

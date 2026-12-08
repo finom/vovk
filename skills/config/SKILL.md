@@ -13,7 +13,7 @@ Don't `WebFetch` vovk.dev mid-task. This skill + sibling vovk:* skills = canonic
 
 ## File
 
-Vovk-cli uses the first that exists, in order: `.config/vovk.config.cjs` → `vovk.config.cjs` → `.config/vovk.config.mjs` → `vovk.config.mjs` (recommended, what `vovk init` writes) → `.config/vovk.config.js` → `vovk.config.js`. No TypeScript config: `vovk.config.ts` is never read.
+Vovk-cli uses the first that exists, in order: `.config/vovk.config.cjs` → `vovk.config.cjs` → `.config/vovk.config.mjs` → `vovk.config.mjs` (recommended, what `vovk init` writes) → `.config/vovk.config.js` → `vovk.config.js`. No TypeScript config: `vovk.config.ts` is never read. A config at another path: pass `--config <path>` to `vovk dev`, `new`, `generate` or `bundle`.
 
 ```ts
 // vovk.config.mjs

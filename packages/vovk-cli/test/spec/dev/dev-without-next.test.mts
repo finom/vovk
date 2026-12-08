@@ -576,6 +576,84 @@ export const { GET } = initSegment({ controllers: ctrlrs });
     assert.match(dev.getOutput(), /next dev listens on/);
   });
 
+  // the default config points elsewhere, so only the one given with --config can put the files in custom-*
+  const customConfigProject = (extraFiles: Record<string, string | object> = {}) =>
+    createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+      'vovk.config.mjs': configFile({ schemaOutDir: 'default-schema', composedClient: { outDir: 'default-client' } }),
+      'configs/vovk.custom.mjs': configFile({
+        schemaOutDir: 'custom-schema',
+        composedClient: { outDir: 'custom-client', prettifyClient: false },
+      }),
+      'src/app/api/[[...vovk]]/route.ts': '',
+      ...extraFiles,
+    });
+
+  const assertCustomConfigUsed = async (output: string) => {
+    const rootSchema = JSON.parse(await readFile('custom-schema/root.json'));
+    assert.deepStrictEqual(Object.keys(rootSchema.controllers), ['UserRPC'], output);
+    assert.match(await readFile('custom-client/index.ts'), /UserRPC/, output);
+    assert.strictEqual(await exists(path.join(projectDir, 'default-schema')), false, output);
+    assert.strictEqual(await exists(path.join(projectDir, 'default-client')), false, output);
+  };
+
+  await it('Reads the config given with --config', async () => {
+    const schemaServer = await startSchemaServer({ '': makeSegmentSchema('') });
+    try {
+      await customConfigProject();
+      const dev = startCLI(['dev', '--exit', '--config', 'configs/vovk.custom.mjs'], {
+        cwd: projectDir,
+        env: { PORT: schemaServer.port },
+      });
+
+      assert.strictEqual(await dev.exitCode, 0, dev.getOutput());
+      await assertCustomConfigUsed(dev.getOutput());
+    } finally {
+      await schemaServer.close();
+    }
+  });
+
+  await it('Hands --config to the watcher that --next-dev starts', async () => {
+    await customConfigProject(fakeNextPackage(getFakeNextBin({ '': makeSegmentSchema('') })));
+
+    const dev = startCLI(['dev', '--next-dev', '--exit', '--config-path', 'configs/vovk.custom.mjs'], {
+      cwd: projectDir,
+      env: { PORT: await getFreePort() },
+    });
+
+    assert.strictEqual(await dev.exitCode, 0, dev.getOutput());
+    await assertCustomConfigUsed(dev.getOutput());
+  });
+
+  await it('Picks up an edit of the config given with --config', async () => {
+    await customConfigProject();
+    const dev = startCLI(['dev', '--config', 'configs/vovk.custom.mjs'], {
+      cwd: projectDir,
+      env: { PORT: await getFreePort() },
+    });
+
+    try {
+      await dev.waitForOutput(/Ready in/);
+      // give the file watcher a moment before the edits it has to catch
+      await sleep(500);
+      // an edit of the default config is no news to it
+      await fs.appendFile(path.join(projectDir, 'vovk.config.mjs'), '\n// edited\n');
+      await sleep(2000);
+      assert.doesNotMatch(dev.getOutput(), /Config file has been updated/);
+      await fs.writeFile(
+        path.join(projectDir, 'configs/vovk.custom.mjs'),
+        configFile({
+          schemaOutDir: 'edited-schema',
+          composedClient: { outDir: 'custom-client', prettifyClient: false },
+        })
+      );
+      await dev.waitForOutput(/Config file has been updated/);
+      assert.ok(await waitUntil(() => exists(path.join(projectDir, 'edited-schema/_meta.json'))), dev.getOutput());
+    } finally {
+      await dev.stop();
+    }
+  });
+
   await it('Starts offline with a remote OpenAPI mixin in the config', async () => {
     const server = await startSchemaServer({ '': makeSegmentSchema('') });
     const specUrl = `http://127.0.0.1:${await getFreePort()}/openapi.json`;
