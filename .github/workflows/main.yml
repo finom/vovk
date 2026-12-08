@@ -110,8 +110,8 @@ jobs:
             package-lock.json
             test/package-lock.json
       # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
-      # concurrently would take that shell too, but with Git Bash its --kill-others left the test app
-      # running and the job hung, so it keeps cmd.exe, its own default on Windows
+      # concurrently would take that shell too, but Git Bash runs npm through a shell script and the process
+      # tree breaks there, so --kill-others can't stop the test app; it keeps cmd.exe, its default on Windows
       - if: runner.os == 'Windows'
         run: |
           echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
@@ -121,16 +121,20 @@ jobs:
       # the package unit tests also run here, on every OS and Node version
       - run: npm run test:packages
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
-      - run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            (sleep 150; powershell -NoProfile -Command 'Get-CimInstance Win32_Process | Where-Object { $_.Name -match "node|bash|cmd|sh" } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400') &
-          fi
-          npm run unit
-        timeout-minutes: 8
-      # TEMP: which processes are left
-      - if: always() && runner.os == 'Windows'
-        shell: pwsh
-        run: Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node|bash|cmd|sh|conhost' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400
+      - if: runner.os != 'Windows'
+        run: npm run unit
+      # what npm run unit does, without concurrently: Git Bash runs npm through a shell script, and the
+      # process tree breaks at that step, so --kill-others can't reach the test app and the job hangs
+      - if: runner.os == 'Windows'
+        env:
+          PORT: 3210
+        run: |
+          npm run serve:unit > "$RUNNER_TEMP/serve-unit.log" 2>&1 &
+          status=0
+          { node scripts/wait-for-test-app.mjs http://localhost:3210 && npm run test:unit; } || status=$?
+          taskkill //F //IM node.exe > /dev/null || true
+          if [ "$status" != 0 ]; then cat "$RUNNER_TEMP/serve-unit.log"; fi
+          exit "$status"
 
   runtimes:
     # the integration suite against a test app served by Bun and Deno; the tests themselves run on Node.js
@@ -212,8 +216,8 @@ jobs:
             package-lock.json
             test/package-lock.json
       # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
-      # concurrently would take that shell too, but with Git Bash its --kill-others left the test app
-      # running and the job hung, so it keeps cmd.exe, its own default on Windows
+      # concurrently would take that shell too, but Git Bash runs npm through a shell script and the process
+      # tree breaks there, so --kill-others can't stop the test app; it keeps cmd.exe, its default on Windows
       - if: runner.os == 'Windows'
         run: |
           echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
@@ -291,8 +295,8 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
-      # concurrently would take that shell too, but with Git Bash its --kill-others left the test app
-      # running and the job hung, so it keeps cmd.exe, its own default on Windows
+      # concurrently would take that shell too, but Git Bash runs npm through a shell script and the process
+      # tree breaks there, so --kill-others can't stop the test app; it keeps cmd.exe, its default on Windows
       - if: runner.os == 'Windows'
         run: |
           echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
@@ -310,8 +314,3 @@ jobs:
             *) specs="test/spec/${{ matrix.shard }}/*.mts" ;;
           esac
           node --experimental-strip-types --test --test-concurrency=1 $specs
-        timeout-minutes: 25
-      # TEMP: which processes are left
-      - if: always() && runner.os == 'Windows'
-        shell: pwsh
-        run: Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node|bash|cmd|sh|conhost' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List | Out-String -Width 400
