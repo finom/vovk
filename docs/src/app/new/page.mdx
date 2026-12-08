@@ -27,6 +27,7 @@ Options:
                                           module
   --empty                                 (new module only) create an empty module
   --dry-run                               do not write files to disk
+  --config, --config-path <config>        path to config file
   --log-level <level>                     set the log level
   -h, --help                              display help for command
 ```
@@ -112,6 +113,12 @@ npx vovk new controller service user
 For a new controller, `vovk new` adds it to the `controllers` object in the `route.ts` of the segment, editing the file through its [AST](https://www.npmjs.com/package/ts-morph).
 
 If one of the module's files already exists, `vovk new` writes none of them, unless you pass `--overwrite`. The module name has to start with a letter, since the templates turn it into class and method names.
+
+Both forms read the [config file](/config#valid-config-file-names) from the usual places. Pass `--config` (or `--config-path`) to use a config file at another path:
+
+```sh copy
+npx vovk new controller service user --config configs/vovk.config.mjs
+```
 
 The `moduleTemplates` option of the [config](/config) sets the template paths:
 

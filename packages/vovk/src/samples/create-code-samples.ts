@@ -231,10 +231,20 @@ function generateTypeScriptCode({
     return `\n${desc ? `// ${commentText(desc, '// ')}\n` : ''}formData.append(${toCodeString(key)}, ${sampleValue});`;
   };
 
+  // a file or a body of a binary or text type with no schema has no JSON value to show; the client takes a string
+  // for a text type and a Blob for any type
+  const getTsBody = (schema: VovkJSONSchemaBase) => {
+    if (isForm(schema)) return 'formData';
+    const kind = getBodyKind(schema, 'rs');
+    if (kind === 'binary' && (isBinarySchema(schema) || schema.type !== 'string')) return 'new Blob([binary_data])';
+    if (kind === 'text') return toCodeString(getTextSample(schema));
+    return getTsSample(schema);
+  };
+
   const tsArgs = hasArg
     ? `{
 ${[
-  bodyValidation ? `    body: ${isForm(bodyValidation) ? 'formData' : getTsSample(bodyValidation)},` : null,
+  bodyValidation ? `    body: ${getTsBody(bodyValidation)},` : null,
   queryValidation ? `    query: ${getTsSample(queryValidation)},` : null,
   paramsValidation ? `    params: ${getTsSample(paramsValidation)},` : null,
   config?.apiRoot ? `    apiRoot: ${toCodeString(config.apiRoot, "'")},` : null,
