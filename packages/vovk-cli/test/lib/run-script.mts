@@ -75,6 +75,7 @@ export function runScript(
   });
 
   void runInputs(combo, child);
+  let killed = false;
 
   const promise = new Promise((resolve, reject) => {
     let result = '';
@@ -92,7 +93,8 @@ export function runScript(
         )._agent?._conoutSocketWorker?.dispose();
       }
       setTimeout(() => {
-        if (exitCode.exitCode === 0) {
+        // a killed command ends as asked: on Windows it exits with a code, not by a signal
+        if (exitCode.exitCode === 0 || killed) {
           resolve(result); // Resolve with the accumulated result
         } else {
           reject(
@@ -106,6 +108,7 @@ export function runScript(
   }) as Promise<string> & { kill: () => Promise<void> };
 
   promise.kill = async () => {
+    killed = true;
     // on Windows the processes the shell started (next dev, vovk dev) outlive it and lock the project files,
     // so the whole tree goes, synchronously, before a test that doesn't await kill() removes the folder
     if (process.platform === 'win32') {
