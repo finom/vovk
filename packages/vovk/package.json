@@ -9,7 +9,7 @@
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "version": "4.1.4",
+  "version": "4.1.5",
   "bin": {
     "vovk-cli-npx": "./bin/index.mjs"
   },
