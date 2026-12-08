@@ -41,9 +41,14 @@ concurrency:
 permissions:
   contents: read
 
+# bash on every OS, Git Bash on Windows
+defaults:
+  run:
+    shell: bash
+
 jobs:
   matrix:
-    # a pull request runs one OS and one Node version; for the full matrix on a branch, run the workflow by hand
+    # a pull request runs Linux and Windows on one Node version; for the full matrix on a branch, run the workflow by hand
     runs-on: ubuntu-24.04
     outputs:
       os: ${{ steps.pick.outputs.os }}
@@ -54,10 +59,10 @@ jobs:
           FULL: ${{ github.event_name != 'pull_request' }}
         run: |
           if [ "$FULL" = true ]; then
-            echo 'os=["ubuntu-24.04","macos-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-24.04","macos-latest","windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'node=[24,26]' >> "$GITHUB_OUTPUT"
           else
-            echo 'os=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-24.04","windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'node=[24]' >> "$GITHUB_OUTPUT"
           fi
 
@@ -104,6 +109,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
+      - if: runner.os == 'Windows'
+        run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       # the package unit tests also run here, on every OS and Node version
@@ -189,6 +197,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
+      - if: runner.os == 'Windows'
+        run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
@@ -261,6 +272,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
+      - if: runner.os == 'Windows'
+        run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
       - name: Run the ${{ matrix.shard }} specs

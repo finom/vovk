@@ -10,6 +10,17 @@ import { BUNDLE_BUILD_TSDOWN } from '../../dist/init/create-config.mjs';
 import { FileSystemEntryType, getFileSystemEntryType } from '../../dist/utils/get-file-system-entry-type.mjs';
 import { runScript } from './run-script.mts';
 
+// fs.cp, not cp -R or rsync: Windows has neither; links stay as they are, as with cp -R
+async function copyProject(from: string, to: string, { exclude = [] }: { exclude?: string[] } = {}) {
+  const excluded = exclude.map((name) => path.join(from, name));
+  await fs.cp(from, to, {
+    recursive: true,
+    verbatimSymlinks: true,
+    preserveTimestamps: true,
+    filter: (source) => !excluded.includes(source),
+  });
+}
+
 function escapeFlags(flags: string | undefined): string {
   return flags ? `_${flags.replace(/[\s=]+/g, '_')}` : '';
 }
@@ -56,7 +67,7 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
   async function createNextApp(flags?: string, targetDir?: string) {
     const finalDir = targetDir ?? projectDir;
     const tmpNextjsProjectDir = path.join(cwd, `tmp_nextjs_projects_cache${escapeFlags(flags)}`);
-    await runScript(`rm -rf ${finalDir}`);
+    await fs.rm(finalDir, { recursive: true, force: true });
     if (!(await getFileSystemEntryType(tmpNextjsProjectDir))) {
       await runScript(
         `npx create-next-app ${tmpNextjsProjectDir} --ts --app --src-dir --no-eslint --no-tailwind --no-react-compiler --no-import-alias ${flags ?? ''}`
@@ -65,7 +76,7 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
       await fs.writeFile(path.join(tmpNextjsProjectDir, '.npmrc'), 'prefer-offline=true\n');
     }
 
-    await runScript(`cp -R ${tmpNextjsProjectDir} ${finalDir}`);
+    await copyProject(tmpNextjsProjectDir, finalDir);
   }
 
   async function createVovkApp({
@@ -85,7 +96,7 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
       cwd,
       `tmp_vovk_projects_cache${escapeFlags(nextFlags)}${escapeFlags(vovkInitFlags)}${escapeFlags(cacheKey)}`
     );
-    await runScript(`rm -rf ${projectDir}`);
+    await fs.rm(projectDir, { recursive: true, force: true });
 
     const initVovkApp = async (dir: string) => {
       const vovkInitScript = `../dist/index.mjs init --log-level=debug ${vovkInitFlags ?? ''}`;
@@ -104,9 +115,9 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
         await initVovkApp(tmpVovkProjectDir);
       }
 
-      // next dev may still write and reap files in the cache's `.next`, which fails cp -R and rm -rf,
-      // so rsync leaves `.next` out; the tests rebuild it
-      await runScript(`rsync -a --exclude='.next' ${tmpVovkProjectDir}/ ${projectDir}/`);
+      // next dev may still write and reap files in the cache's `.next`, which fails a copy,
+      // so `.next` is left out; the tests rebuild it
+      await copyProject(tmpVovkProjectDir, projectDir, { exclude: ['.next'] });
     } else {
       // Use createNextApp to create the base project directly
       await createNextApp(nextFlags, projectDir);

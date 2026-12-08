@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { execFile } from 'node:child_process';
+import { exec } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -30,16 +30,15 @@ await describe('quoteShellArgument', async () => {
     assert.strictEqual(getCommandShell('win32'), 'cmd.exe');
   });
 
-  await it('Passes paths with spaces and quotes through sh unchanged', {
-    skip: process.platform === 'win32',
-  }, async () => {
+  // exec runs the line the way concurrently does: sh -c, or cmd.exe /d /s /c on Windows
+  await it('Passes paths with spaces and quotes through the command shell unchanged', async () => {
     const scriptPath = path.join(tmpDir, 'dev', 'index.mjs');
     await fs.mkdir(path.dirname(scriptPath), { recursive: true });
     await fs.writeFile(scriptPath, 'console.log(JSON.stringify(process.argv.slice(2)));');
     const args = ['--hostname', 'my host', "it's", '$HOME', '`id`', 'a\\b', ''];
 
     const command = ['node', scriptPath, ...args].map((arg) => quoteShellArgument(arg)).join(' ');
-    const { stdout } = await promisify(execFile)(getCommandShell(), ['-c', command]);
+    const { stdout } = await promisify(exec)(command, { shell: getCommandShell() });
 
     assert.deepStrictEqual(JSON.parse(stdout), args);
   });

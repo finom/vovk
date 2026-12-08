@@ -9,6 +9,15 @@ const ptyRoot = path.join(path.dirname(createRequire(import.meta.url).resolve('n
 const spawnHelper = path.join(ptyRoot, 'prebuilds', `${process.platform}-${process.arch}`, 'spawn-helper');
 if (fs.existsSync(spawnHelper)) fs.chmodSync(spawnHelper, 0o755);
 
+// the test commands are POSIX shell lines, so on Windows they run in Git Bash; the full path,
+// because a bare bash may be the WSL one in System32
+function getShell() {
+  if (process.platform !== 'win32') return 'sh';
+  return (
+    process.env.VOVK_TEST_BASH ?? path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe')
+  );
+}
+
 async function runInputs(combo: string[], child: pty.IPty) {
   for (const input of combo) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -34,13 +43,27 @@ export function runScript(
   console.info('Running script: ', commandWithArgs, ' at ', options.cwd);
   const { env = process.env, combo = [] } = options;
 
-  const envWithPath = {
+  const envWithPath: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: process.env.PATH, // Explicitly set PATH
     ...env, // Include any additional env vars passed in options
   };
+  if (process.platform === 'win32') {
+    // Windows names it Path; a second PATH key would make two entries in the child's environment
+    delete envWithPath.PATH;
+    envWithPath.Path = env.PATH ?? env.Path ?? process.env.PATH;
+    // CI runs the repo's own scripts in Git Bash; a test project runs its npm scripts in cmd.exe, as for a user
+    delete envWithPath.npm_config_script_shell;
+  }
 
-  const child = pty.spawn('sh', ['-c', commandWithArgs], {
+  // bash reads a backslash as an escape, so an absolute Windows path in the line gets forward slashes,
+  // which bash and Node.js both take
+  const command =
+    process.platform === 'win32'
+      ? commandWithArgs.replace(/\b[A-Za-z]:\\[^\s'"]*/g, (p) => p.replace(/\\/g, '/'))
+      : commandWithArgs;
+
+  const child = pty.spawn(getShell(), ['-c', command], {
     env: envWithPath as { [key: string]: string },
     cwd: options.cwd,
     cols: 80,
