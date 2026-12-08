@@ -41,7 +41,7 @@ await describe('ensureSchemaFiles', async () => {
     await ensureSchemaFiles(projectInfo, tmpDir, initialSegments);
 
     // Check if files are created
-    let files = glob.sync('**/*.json', { cwd: tmpDir });
+    let files = glob.sync('**/*.json', { cwd: tmpDir, posix: true });
     assert.deepStrictEqual(
       files.sort(),
       ['_meta.json', 'segment1.json', 'segment2.json', 'folder1/segment3.json', 'folder2/segment4.json'].sort()
@@ -54,7 +54,7 @@ await describe('ensureSchemaFiles', async () => {
     await ensureSchemaFiles(projectInfo, tmpDir, updatedSegments);
 
     // Check if files are updated correctly
-    files = glob.sync('**/*.json', { cwd: tmpDir });
+    files = glob.sync('**/*.json', { cwd: tmpDir, posix: true });
     assert.deepStrictEqual(
       files.sort(),
       ['_meta.json', 'folder1/segment3.json', 'segment2.json', 'segment5.json'].sort()
@@ -84,7 +84,7 @@ await describe('ensureSchemaFiles', async () => {
 
     await ensureSchemaFiles(projectInfo, tmpDir, ['', 'foo', 'foo/bar']);
 
-    const files = glob.sync('**/*.json', { cwd: tmpDir });
+    const files = glob.sync('**/*.json', { cwd: tmpDir, posix: true });
     assert.deepStrictEqual(files.sort(), ['_meta.json', 'foo.json', 'foo/bar.json', 'root.json'].sort());
   });
 
@@ -106,7 +106,7 @@ await describe('ensureSchemaFiles', async () => {
 
     await ensureSchemaFiles(projectInfo, tmpDir, ['']);
 
-    const files = glob.sync('**/*.json', { cwd: tmpDir });
+    const files = glob.sync('**/*.json', { cwd: tmpDir, posix: true });
     assert.deepStrictEqual(files.sort(), ['_meta.json', 'package.json', 'root.json', 'src/data/config.json'].sort());
     // pre-existing dirs stay, the emptied stale schema dir goes
     assert.ok(

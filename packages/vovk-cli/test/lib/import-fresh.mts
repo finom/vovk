@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 
 export async function importFresh<T>(modulePath: string, keys: (keyof T)[]): Promise<T> {
@@ -5,10 +6,10 @@ export async function importFresh<T>(modulePath: string, keys: (keyof T)[]): Pro
     const worker = new Worker(
       `
       import { parentPort, workerData } from 'worker_threads';
-      
-      import('${modulePath}').then(module => {
+
+      import(workerData.moduleUrl).then(module => {
         const { keys } = workerData;
-        
+
         // Pick only the specified keys from the module
         const picked = Object.fromEntries(
           Object.entries(module).filter(([key]) => keys.includes(key))
@@ -20,7 +21,8 @@ export async function importFresh<T>(modulePath: string, keys: (keyof T)[]): Pro
     `,
       {
         eval: true,
-        workerData: { keys },
+        // a file URL: import() reads C:\ in a Windows path as a URL scheme
+        workerData: { keys, moduleUrl: pathToFileURL(modulePath).href },
       }
     );
 

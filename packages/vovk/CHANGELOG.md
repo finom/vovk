@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The TypeScript code sample in the OpenAPI output shows `new Blob([binary_data])` or a string, not `null`, for a binary or text body with no schema ([#168](https://github.com/finom/vovk/pull/168))
+- `npx vovk` without a project vovk-cli runs `npx vovk-cli@latest` on Windows too, where `npx` is `npx.cmd` and needs cmd.exe ([#167](https://github.com/finom/vovk/pull/167))
 
 ## 4.1.4 - 2026-10-22
 

@@ -4,6 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import type { OpenAPIObject } from 'openapi3-ts/oas31';
 import { Project, ts } from 'ts-morph';
 import type { VovkSchema } from 'vovk';
@@ -129,9 +130,9 @@ await describe('OpenAPI flags', async () => {
 
     await runAtProjectDir(`../dist/index.mjs generate --openapi spec.json --out ${generatedClientDir} --from ts`);
 
-    const { schema, api } = await import(path.join(generatedClientDir, 'index.ts'));
-    const { openapi } = await import(path.join(generatedClientDir, 'openapi.ts'));
-    const { schema: schema2 } = await import(path.join(generatedClientDir, 'schema.ts'));
+    const { schema, api } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
+    const { openapi } = await import(pathToFileURL(path.join(generatedClientDir, 'openapi.ts')).href);
+    const { schema: schema2 } = await import(pathToFileURL(path.join(generatedClientDir, 'schema.ts')).href);
 
     strictEqual(openapi.openapi, '3.1.0');
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
@@ -162,7 +163,7 @@ await describe('OpenAPI flags', async () => {
     });
     await runAtProjectDir(`../dist/index.mjs generate --openapi spec.json --out ${generatedClientDir} --from ts`);
 
-    const { schema, api } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema, api } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
     deepStrictEqual(schema.segments.mixin.controllers.api.handlers.postTest.validation.body['x-contentType'], [
@@ -179,7 +180,7 @@ await describe('OpenAPI flags', async () => {
     });
     await runAtProjectDir(`../dist/index.mjs generate --openapi spec.json --out ${generatedClientDir} --from ts`);
 
-    const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
     deepStrictEqual(schema.segments.mixin.controllers.api.handlers.postTest.validation.body['x-contentType'], [
@@ -195,7 +196,7 @@ await describe('OpenAPI flags', async () => {
     });
     await runAtProjectDir(`../dist/index.mjs generate --openapi spec.json --out ${generatedClientDir} --from ts`);
 
-    const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.validation.output, undefined);
@@ -213,7 +214,7 @@ await describe('OpenAPI flags', async () => {
     });
     await runAtProjectDir(`../dist/index.mjs generate --openapi spec.json --out ${generatedClientDir} --from ts`);
 
-    const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
     strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.validation.output, undefined);
@@ -231,7 +232,7 @@ await describe('OpenAPI flags', async () => {
     });
     await runAtProjectDir(`../dist/index.mjs generate --openapi spec.json --out ${generatedClientDir} --from ts`);
 
-    const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin.controllers.api.handlers.createTest.httpMethod, HttpMethod.POST);
     strictEqual(
@@ -249,7 +250,7 @@ await describe('OpenAPI flags', async () => {
       `../dist/index.mjs generate --openapi spec.json --openapi-module-name MyRPC --openapi-mixin-name myMixin --out ${generatedClientDir} --from ts`
     );
 
-    const { schema, MyRPC } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema, MyRPC } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.myMixin.controllers.MyRPC.handlers.postTest.httpMethod, HttpMethod.POST);
     strictEqual(
@@ -283,7 +284,7 @@ await describe('OpenAPI flags', async () => {
         `../dist/index.mjs generate --openapi ${specServer.origin}/spec.json --out ${generatedClientDir} --from ts --openapi-fallback fallback.json`
       );
 
-      const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+      const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
       strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
       const fallback = JSON.parse(await fs.readFile(path.join(artifactsDir, 'fallback.json'), 'utf-8'));
@@ -310,7 +311,7 @@ await describe('OpenAPI flags', async () => {
         `../dist/index.mjs generate --openapi ${specServer.origin}/spec.yaml --out ${generatedClientDir} --from ts --openapi-fallback fallback.yaml`
       );
 
-      const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+      const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
       strictEqual(schema.segments.mixin.controllers.api.handlers.postTest.httpMethod, HttpMethod.POST);
       const fallback = YAML.parse(await fs.readFile(path.join(artifactsDir, 'fallback.yaml'), 'utf-8'));
@@ -480,7 +481,7 @@ await describe('OpenAPI flags', async () => {
       `../dist/index.mjs generate --openapi spec.json --openapi-root-url https://api.example.com/v1 --out ${generatedClientDir} --from ts`
     );
 
-    const { schema } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin.forceApiRoot, 'https://api.example.com/v1');
 
@@ -508,7 +509,7 @@ await describe('OpenAPI flags', async () => {
       `../dist/index.mjs generate --openapi ${artifactsDir}/spec1.json --openapi spec2.yaml --openapi-module-name RPC1 --openapi-get-module-name RPC2 --openapi-mixin-name mixin1 --openapi-mixin-name mixin2 --out ${generatedClientDir} --from ts`
     );
 
-    const { schema, RPC1, RPC2 } = await import(path.join(generatedClientDir, 'index.ts'));
+    const { schema, RPC1, RPC2 } = await import(pathToFileURL(path.join(generatedClientDir, 'index.ts')).href);
 
     strictEqual(schema.segments.mixin1.controllers.RPC1.handlers.postTest1.httpMethod, HttpMethod.POST);
     strictEqual(schema.segments.mixin2.controllers.RPC2.handlers.postTest2.httpMethod, HttpMethod.POST);
@@ -970,7 +971,7 @@ await describe('Mixin and module names', async () => {
       ...['--openapi', 'spec.json', '--openapi', 'spec.json', '--openapi', 'spec.json', '--openapi', 'spec.json'],
       ...['--openapi-mixin-name', 'petstore', '--openapi-mixin-name', 'my-store'],
     ]);
-    const { schema } = await import(path.join(projectDir, 'client/schema.ts'));
+    const { schema } = await import(pathToFileURL(path.join(projectDir, 'client/schema.ts')).href);
     deepStrictEqual(
       ['petstore', 'my-store', 'mixin3', 'mixin4'].map((mixinName) =>
         Object.keys(schema.segments[mixinName].controllers)

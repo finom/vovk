@@ -998,11 +998,15 @@ describe('Client sweep, pure functions', () => {
     });
   });
 
-  // the consumer files sit at the repo root: inside packages/vovk, a declaration names any type by a relative path
+  // the consumer files sit at the repo root: inside packages/vovk, a declaration names any type by a relative path;
+  // TypeScript names files with forward slashes, Windows included, so the host compares them that way
   describe('shipped types', () => {
     it('Type-check the client entry points in a project without Node types or lib esnext', () => {
       // a front-end project: no @types/node, ES2022 and DOM libs, library declarations checked
-      const fileName = fileURLToPath(new URL('../../../../front-end-consumer.mts', import.meta.url));
+      const fileName = fileURLToPath(new URL('../../../../front-end-consumer.mts', import.meta.url)).replaceAll(
+        '\\',
+        '/'
+      );
       const source = [
         "import { createRPC } from 'vovk/create-rpc';",
         "import { createFetcher, fetcher } from 'vovk/fetcher';",
@@ -1036,7 +1040,10 @@ describe('Client sweep, pure functions', () => {
 
     // a bundled client or a library ships declarations, which can name only what the package's entry points export
     const getDeclarationDiagnostics = (source: string) => {
-      const fileName = fileURLToPath(new URL('../../../../declaration-consumer.mts', import.meta.url));
+      const fileName = fileURLToPath(new URL('../../../../declaration-consumer.mts', import.meta.url)).replaceAll(
+        '\\',
+        '/'
+      );
       const options: ts.CompilerOptions = {
         strict: true,
         noEmit: true,
@@ -1129,7 +1136,10 @@ describe('Client sweep, pure functions', () => {
     });
 
     it('Name a procedure by its type in the declarations of its controller', () => {
-      const fileName = fileURLToPath(new URL('../../../../declaration-size-consumer.mts', import.meta.url));
+      const fileName = fileURLToPath(new URL('../../../../declaration-size-consumer.mts', import.meta.url)).replaceAll(
+        '\\',
+        '/'
+      );
       const source = [
         "import { procedure } from 'vovk';",
         "import { z } from 'zod';",

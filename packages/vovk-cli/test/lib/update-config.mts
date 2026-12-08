@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { Node, type ObjectLiteralExpression, Project, SyntaxKind } from 'ts-morph';
 import type { VovkConfig } from 'vovk';
 import { prettify } from '../../src/utils/prettify.mts';
@@ -121,7 +122,7 @@ export default async function updateConfig(
   }
 
   // Import the original config to get the update diff
-  const configImport = await import(configAbsolutePath);
+  const configImport = await import(pathToFileURL(configAbsolutePath).href);
   const originalConfig = (configImport.default ?? configImport) as VovkConfig;
   const updatedConfig = update(originalConfig);
 

@@ -46,7 +46,8 @@ function getSegmentDirs(relPath: string, generatedRelPaths: string[]): string[] 
   const segments = relPath.split(path.sep);
 
   return generatedRelPaths.flatMap((generated) => {
-    const generatedSegments = generated.split(path.sep);
+    // "/" is a separator too, as in allowedDirs
+    const generatedSegments = generated.split('/').join(path.sep).split(path.sep);
     const offset = segments.length - generatedSegments.length;
     const isMatch =
       offset >= 0 &&

@@ -2,6 +2,7 @@ import { deepStrictEqual } from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import type { VovkSchema } from 'vovk';
 import getCLIAssertions from '../../lib/get-cli-assertions.mts';
 import updateConfig from '../../lib/update-config.mts';
@@ -88,7 +89,7 @@ await describe('Composed & Segmented client', async () => {
       files: ['index.ts', 'schema.ts', 'openapi.ts', 'openapi.json'],
     });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'composed-client', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'composed-client', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments).sort(), ['foo', 'bar/baz'].sort());
   });
@@ -108,7 +109,7 @@ await describe('Composed & Segmented client', async () => {
       files: ['index.ts', 'schema.ts', 'openapi.ts', 'openapi.json'],
     });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'composed-client', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'composed-client', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments).sort(), ['foo', 'a/b/c/d/e'].sort());
   });
@@ -122,7 +123,7 @@ await describe('Composed & Segmented client', async () => {
       files: ['index.ts', 'schema.ts', 'openapi.ts', 'openapi.json'],
     });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'composed-client', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'composed-client', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments).sort(), ['foo', 'bar/baz'].sort());
   });
@@ -136,7 +137,7 @@ await describe('Composed & Segmented client', async () => {
       files: ['index.ts', 'schema.ts', 'openapi.ts', 'openapi.json'],
     });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'composed-client', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'composed-client', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments).sort(), ['foo', 'a/b/c/d/e'].sort());
   });
@@ -189,7 +190,7 @@ await describe('Composed & Segmented client', async () => {
       files: ['index.ts', 'schema.ts', 'openapi.ts', 'openapi.json'],
     });
     const { y, z, a, b, c }: { y: number; z: number; a: number; b: number; c: number } = await import(
-      `${path.join(projectDir, 'composed-client', 'index.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'composed-client', 'index.ts')).href}?${Math.random()}`
     );
     deepStrictEqual({ y, z, a, b, c }, { y: 1, z: 2, a: 3, b: 4, c: 5 });
   });
@@ -245,7 +246,7 @@ await describe('Composed & Segmented client', async () => {
     await runAtProjectDir(`../dist/index.mjs generate`);
     await assertDirFileList({ dirPath: './segmented-client', files: ['foo', 'bar'] });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'segmented-client/bar/baz', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/bar/baz', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments), ['bar/baz']);
   });
@@ -264,7 +265,7 @@ await describe('Composed & Segmented client', async () => {
     await runAtProjectDir(`../dist/index.mjs generate`);
     await assertDirFileList({ dirPath: './segmented-client', files: ['foo', 'a'] });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'segmented-client/foo', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/foo', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments), ['foo']);
   });
@@ -281,7 +282,7 @@ await describe('Composed & Segmented client', async () => {
     );
     await assertDirFileList({ dirPath: './segmented-client', files: ['foo', 'bar'] });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'segmented-client/bar/baz', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/bar/baz', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments), ['bar/baz']);
   });
@@ -298,7 +299,7 @@ await describe('Composed & Segmented client', async () => {
     );
     await assertDirFileList({ dirPath: './segmented-client', files: ['foo', 'a'] });
     const { schema }: { schema: VovkSchema } = await import(
-      `${path.join(projectDir, 'segmented-client/foo', 'schema.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/foo', 'schema.ts')).href}?${Math.random()}`
     );
     deepStrictEqual(Object.keys(schema.segments), ['foo']);
   });
@@ -360,15 +361,15 @@ await describe('Composed & Segmented client', async () => {
       files: ['index.ts', 'schema.ts', 'openapi.ts', 'openapi.json'],
     });
     const { y, z, c }: { y: number; z: number; a: number; b: number; c: number } = await import(
-      `${path.join(projectDir, 'segmented-client/root/index.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/root/index.ts')).href}?${Math.random()}`
     );
     deepStrictEqual({ y, z, c }, { y: 1, z: 2, c: 5 });
     const { a }: { a: number } = await import(
-      `${path.join(projectDir, 'segmented-client/foo/index.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/foo/index.ts')).href}?${Math.random()}`
     );
     deepStrictEqual({ a }, { a: 3 });
     const { b }: { b: number } = await import(
-      `${path.join(projectDir, 'segmented-client/a/b/c/d/e/index.ts')}?${Math.random()}`
+      `${pathToFileURL(path.join(projectDir, 'segmented-client/a/b/c/d/e/index.ts')).href}?${Math.random()}`
     );
     deepStrictEqual({ b }, { b: 4 });
   });
@@ -393,7 +394,7 @@ await describe('Composed & Segmented client', async () => {
     await useNodeNextResolution();
 
     await runAtProjectDir(`../dist/index.mjs generate --out ./composed-client-origin-1 --from ts --composed-only`);
-    const { UserRPC } = await import(path.join(projectDir, 'composed-client-origin-1', 'index.ts'));
+    const { UserRPC } = await import(pathToFileURL(path.join(projectDir, 'composed-client-origin-1', 'index.ts')).href);
 
     deepStrictEqual(UserRPC.createUser.apiRoot, 'https://example.com/api');
   });
@@ -410,7 +411,7 @@ await describe('Composed & Segmented client', async () => {
     await runAtProjectDir(
       `../dist/index.mjs generate --out ./composed-client-origin-2 --from ts --composed-only --origin https://example.org/`
     );
-    const { UserRPC } = await import(path.join(projectDir, 'composed-client-origin-2', 'index.ts'));
+    const { UserRPC } = await import(pathToFileURL(path.join(projectDir, 'composed-client-origin-2', 'index.ts')).href);
 
     deepStrictEqual(UserRPC.createUser.apiRoot, 'https://example.org/api');
   });

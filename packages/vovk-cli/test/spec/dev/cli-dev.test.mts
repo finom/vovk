@@ -39,13 +39,17 @@ await describe('CLI dev', async () => {
   const devCommands = {
     Implicit: '../dist/index.mjs dev --next-dev',
     'Implicit with --https': '../dist/index.mjs dev --next-dev --https -- --experimental-https',
-    Explicit: 'npx concurrently "npx next dev" "../dist/index.mjs dev" --kill-others',
+    // concurrently runs each command in cmd.exe on Windows, which can't run a .mjs file by its shebang
+    Explicit: 'npx concurrently "npx next dev" "node ../dist/index.mjs dev" --kill-others',
     'Explicit with --https':
-      'npx concurrently "npx next dev --experimental-https" "../dist/index.mjs dev --https" --kill-others',
+      'npx concurrently "npx next dev --experimental-https" "node ../dist/index.mjs dev --https" --kill-others',
   };
 
   for (const [name, devCommand] of Object.entries(devCommands)) {
-    await it(name, async () => {
+    // next dev --experimental-https runs mkcert -install, which on Windows waits for a click in a dialog
+    // before it trusts the certificate; a CI runner has no one to click it
+    const skip = process.platform === 'win32' && name.includes('--https');
+    await it(name, { skip }, async () => {
       // a port of its own, a next dev left from the previous run can't hold it
       const PORT = await getFreePort();
       await createVovkApp({

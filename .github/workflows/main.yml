@@ -41,9 +41,14 @@ concurrency:
 permissions:
   contents: read
 
+# bash on every OS, Git Bash on Windows
+defaults:
+  run:
+    shell: bash
+
 jobs:
   matrix:
-    # a pull request runs one OS and one Node version; for the full matrix on a branch, run the workflow by hand
+    # a pull request runs Linux and Windows on one Node version; for the full matrix on a branch, run the workflow by hand
     runs-on: ubuntu-24.04
     outputs:
       os: ${{ steps.pick.outputs.os }}
@@ -54,10 +59,10 @@ jobs:
           FULL: ${{ github.event_name != 'pull_request' }}
         run: |
           if [ "$FULL" = true ]; then
-            echo 'os=["ubuntu-24.04","macos-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-24.04","macos-latest","windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'node=[24,26]' >> "$GITHUB_OUTPUT"
           else
-            echo 'os=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+            echo 'os=["ubuntu-24.04","windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'node=[24]' >> "$GITHUB_OUTPUT"
           fi
 
@@ -104,12 +109,32 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
+      # concurrently would take that shell too, but Git Bash runs npm through a shell script and the process
+      # tree breaks there, so --kill-others can't stop the test app; it keeps cmd.exe, its default on Windows
+      - if: runner.os == 'Windows'
+        run: |
+          echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+          echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       # the package unit tests also run here, on every OS and Node version
       - run: npm run test:packages
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
-      - run: npm run unit
+      - if: runner.os != 'Windows'
+        run: npm run unit
+      # what npm run unit does, without concurrently: Git Bash runs npm through a shell script, and the
+      # process tree breaks at that step, so --kill-others can't reach the test app and the job hangs
+      - if: runner.os == 'Windows'
+        env:
+          PORT: 3210
+        run: |
+          npm run serve:unit > "$RUNNER_TEMP/serve-unit.log" 2>&1 &
+          status=0
+          { node scripts/wait-for-test-app.mjs http://localhost:3210 && npm run test:unit; } || status=$?
+          taskkill //F //IM node.exe > /dev/null || true
+          if [ "$status" != 0 ]; then cat "$RUNNER_TEMP/serve-unit.log"; fi
+          exit "$status"
 
   runtimes:
     # the integration suite against a test app served by Bun and Deno; the tests themselves run on Node.js
@@ -145,7 +170,8 @@ jobs:
       - run: npm run unit:${{ matrix.runtime }}
 
   codegen:
-    # the generated Python and Rust clients against the built test app
+    # the generated Python and Rust clients against the built test app; on Windows Python only:
+    # the Rust client is plain generated text, and its crates take over 10 minutes to build there
     needs: [matrix, gate]
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -178,7 +204,7 @@ jobs:
           pip install --require-hashes -r ./packages/vovk-python/requirements-uv.txt
           uv pip compile ./packages/vovk-python/requirements.txt --generate-hashes --python-version 3.9 -o "$RUNNER_TEMP/requirements-py39.txt"
           pip install --require-hashes -r "$RUNNER_TEMP/requirements-py39.txt"
-      - if: matrix.python-version != '3.9'
+      - if: matrix.python-version != '3.9' && runner.os != 'Windows'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: packages/vovk-rust/test_rust
@@ -189,13 +215,20 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/package-lock.json
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
+      # concurrently would take that shell too, but Git Bash runs npm through a shell script and the process
+      # tree breaks there, so --kill-others can't stop the test app; it keeps cmd.exe, its default on Windows
+      - if: runner.os == 'Windows'
+        run: |
+          echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+          echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
       # test:rs also lints the generated crates with clippy
-      - if: matrix.python-version != '3.9'
+      - if: matrix.python-version != '3.9' && runner.os != 'Windows'
         run: rustup component add clippy
-      - if: matrix.python-version != '3.9'
+      - if: matrix.python-version != '3.9' && runner.os != 'Windows'
         run: npm run test:rs
       - run: npm run test:py
 
@@ -240,7 +273,8 @@ jobs:
         os: ${{ fromJSON(needs.matrix.outputs.os) }}
         shard: [init, dev, bundle, rest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # the rest shard takes about 25 minutes on Windows
+    timeout-minutes: ${{ startsWith(matrix.os, 'windows') && 45 || 30 }}
     steps:
       # the init and bundle specs create several Next.js apps, and yarn copies them on every file: install,
       # which overruns the ~14 GB free on stock ubuntu runners
@@ -261,6 +295,20 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
+      # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's.
+      # concurrently would take that shell too, but Git Bash runs npm through a shell script and the process
+      # tree breaks there, so --kill-others can't stop the test app; it keeps cmd.exe, its default on Windows
+      - if: runner.os == 'Windows'
+        run: |
+          echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+          echo "CONCURRENTLY_SHELL=cmd.exe" >> "$GITHUB_ENV"
+      # the Python client spec imports the client with requests and jsonschema; Linux runners have them
+      - if: runner.os == 'Windows' && matrix.shard == 'rest'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Windows' && matrix.shard == 'rest'
+        run: pip install --require-hashes -r ./packages/vovk-python/requirements-ci.txt
       - run: npm ci
       - run: npm run build
       - name: Run the ${{ matrix.shard }} specs

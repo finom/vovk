@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `vovk dev` and `vovk new` take `--config` (or `--config-path`) for a config file at another path, as `generate` and `bundle` do; `vovk dev --next-dev` passes it to the watcher, which watches that file ([#168](https://github.com/finom/vovk/pull/168))
 
+### Fixed
+
+- On Windows, the default client folder (`src/client`) has forward slashes in the resolved config, as on other systems, and pruning old segment folders reads `/` in generated paths too ([#167](https://github.com/finom/vovk/pull/167))
+
 ## 0.3.8 - 2026-12-07
 
 ### Security
