@@ -5,6 +5,7 @@ import { type VovkOpenAPIMixin, VovkSchemaIdEnum, type VovkStrictConfig } from '
 import type { VovkEnv } from '../../types.mjs';
 import { chalkHighlightThing } from '../../utils/chalk-highlight-thing.mjs';
 import { getLogger } from '../../utils/get-logger.mjs';
+import { toPosixPath } from '../../utils/to-import-path.mjs';
 import { getRelativeSrcRoot } from './get-relative-src-root.mjs';
 import { BuiltInTemplateName, getTemplateDefs } from './get-template-defs.mjs';
 import { getUserConfig } from './get-user-config.mjs';
@@ -55,14 +56,14 @@ export async function getConfig({
       ...conf.composedClient,
       enabled: conf.composedClient?.enabled ?? true,
       fromTemplates: conf.composedClient?.fromTemplates ?? [BuiltInTemplateName.ts],
-      outDir: conf.composedClient?.outDir ?? path.join(srcRoot ?? '.', 'client'),
+      outDir: conf.composedClient?.outDir ?? toPosixPath(path.join(srcRoot ?? '.', 'client')),
       prettifyClient: conf.composedClient?.prettifyClient ?? true,
     },
     segmentedClient: {
       ...conf.segmentedClient,
       enabled: conf.segmentedClient?.enabled ?? false,
       fromTemplates: conf.segmentedClient?.fromTemplates ?? ['ts'],
-      outDir: conf.segmentedClient?.outDir ?? path.join(srcRoot ?? '.', 'client'),
+      outDir: conf.segmentedClient?.outDir ?? toPosixPath(path.join(srcRoot ?? '.', 'client')),
       prettifyClient: conf.segmentedClient?.prettifyClient ?? true,
     },
     bundle: {

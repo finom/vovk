@@ -1,4 +1,5 @@
 /* global NodeJS */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -54,6 +55,8 @@ export function runScript(
     envWithPath.Path = env.PATH ?? env.Path ?? process.env.PATH;
     // CI runs the repo's own scripts in Git Bash; a test project runs its npm scripts in cmd.exe, as for a user
     delete envWithPath.npm_config_script_shell;
+    // Git Bash turns an argument such as "/" into a Windows path; the CLI gets what a user types
+    envWithPath.MSYS_NO_PATHCONV = '1';
   }
 
   // bash reads a backslash as an escape, so an absolute Windows path in the line gets forward slashes,
@@ -95,7 +98,19 @@ export function runScript(
   }) as Promise<string> & { kill: () => Promise<void> };
 
   promise.kill = async () => {
-    child.kill('SIGKILL');
+    // on Windows the processes the shell started (next dev, vovk dev) outlive it and lock the project files,
+    // so the whole tree goes, synchronously, before a test that doesn't await kill() removes the folder
+    if (process.platform === 'win32') {
+      try {
+        execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      } catch {
+        // already gone
+      }
+      // node-pty on Windows takes no signal
+      child.kill();
+    } else {
+      child.kill('SIGKILL');
+    }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   };
 

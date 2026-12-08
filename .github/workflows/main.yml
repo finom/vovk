@@ -153,7 +153,8 @@ jobs:
       - run: npm run unit:${{ matrix.runtime }}
 
   codegen:
-    # the generated Python and Rust clients against the built test app
+    # the generated Python and Rust clients against the built test app; on Windows Python only:
+    # the Rust client is plain generated text, and its crates take over 10 minutes to build there
     needs: [matrix, gate]
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -186,7 +187,7 @@ jobs:
           pip install --require-hashes -r ./packages/vovk-python/requirements-uv.txt
           uv pip compile ./packages/vovk-python/requirements.txt --generate-hashes --python-version 3.9 -o "$RUNNER_TEMP/requirements-py39.txt"
           pip install --require-hashes -r "$RUNNER_TEMP/requirements-py39.txt"
-      - if: matrix.python-version != '3.9'
+      - if: matrix.python-version != '3.9' && runner.os != 'Windows'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: packages/vovk-rust/test_rust
@@ -200,13 +201,16 @@ jobs:
       # the repo's own npm scripts are POSIX shell lines; the full path, as a bare bash may be WSL's
       - if: runner.os == 'Windows'
         run: echo "npm_config_script_shell=C:\\Program Files\\Git\\bin\\bash.exe" >> "$GITHUB_ENV"
+      # the tests call python3, which Python on Windows doesn't install
+      - if: runner.os == 'Windows'
+        run: cp "$(which python)" "$(dirname "$(which python)")/python3.exe"
       - run: npm ci && npm --prefix test ci
       - run: npm run build
       - run: npm --prefix test run generate && npm --prefix test run build-other-compiled-sources
       # test:rs also lints the generated crates with clippy
-      - if: matrix.python-version != '3.9'
+      - if: matrix.python-version != '3.9' && runner.os != 'Windows'
         run: rustup component add clippy
-      - if: matrix.python-version != '3.9'
+      - if: matrix.python-version != '3.9' && runner.os != 'Windows'
         run: npm run test:rs
       - run: npm run test:py
 

@@ -67,7 +67,7 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
   async function createNextApp(flags?: string, targetDir?: string) {
     const finalDir = targetDir ?? projectDir;
     const tmpNextjsProjectDir = path.join(cwd, `tmp_nextjs_projects_cache${escapeFlags(flags)}`);
-    await fs.rm(finalDir, { recursive: true, force: true });
+    await fs.rm(finalDir, { recursive: true, force: true, maxRetries: 10 });
     if (!(await getFileSystemEntryType(tmpNextjsProjectDir))) {
       await runScript(
         `npx create-next-app ${tmpNextjsProjectDir} --ts --app --src-dir --no-eslint --no-tailwind --no-react-compiler --no-import-alias ${flags ?? ''}`
@@ -96,7 +96,7 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
       cwd,
       `tmp_vovk_projects_cache${escapeFlags(nextFlags)}${escapeFlags(vovkInitFlags)}${escapeFlags(cacheKey)}`
     );
-    await fs.rm(projectDir, { recursive: true, force: true });
+    await fs.rm(projectDir, { recursive: true, force: true, maxRetries: 10 });
 
     const initVovkApp = async (dir: string) => {
       const vovkInitScript = `../dist/index.mjs init --log-level=debug ${vovkInitFlags ?? ''}`;

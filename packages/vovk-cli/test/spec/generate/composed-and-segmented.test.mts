@@ -2,6 +2,7 @@ import { deepStrictEqual } from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import type { VovkSchema } from 'vovk';
 import getCLIAssertions from '../../lib/get-cli-assertions.mts';
 import updateConfig from '../../lib/update-config.mts';
@@ -393,7 +394,7 @@ await describe('Composed & Segmented client', async () => {
     await useNodeNextResolution();
 
     await runAtProjectDir(`../dist/index.mjs generate --out ./composed-client-origin-1 --from ts --composed-only`);
-    const { UserRPC } = await import(path.join(projectDir, 'composed-client-origin-1', 'index.ts'));
+    const { UserRPC } = await import(pathToFileURL(path.join(projectDir, 'composed-client-origin-1', 'index.ts')).href);
 
     deepStrictEqual(UserRPC.createUser.apiRoot, 'https://example.com/api');
   });
@@ -410,7 +411,7 @@ await describe('Composed & Segmented client', async () => {
     await runAtProjectDir(
       `../dist/index.mjs generate --out ./composed-client-origin-2 --from ts --composed-only --origin https://example.org/`
     );
-    const { UserRPC } = await import(path.join(projectDir, 'composed-client-origin-2', 'index.ts'));
+    const { UserRPC } = await import(pathToFileURL(path.join(projectDir, 'composed-client-origin-2', 'index.ts')).href);
 
     deepStrictEqual(UserRPC.createUser.apiRoot, 'https://example.org/api');
   });

@@ -2,6 +2,7 @@ import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import type { VovkSchema } from 'vovk';
 import { updateConfigFileProperty } from '../../../dist/utils/update-config-property.mjs';
 import getCLIAssertions from '../../lib/get-cli-assertions.mts';
@@ -195,7 +196,7 @@ await describe('TypeScript bundle', async () => {
     }));
 
     await runAtProjectDir(`../dist/index.mjs bundle --log-level debug --out ./dist-origin-1`);
-    const { UserRPC } = await import(path.join(projectDir, 'dist-origin-1', 'index.js'));
+    const { UserRPC } = await import(pathToFileURL(path.join(projectDir, 'dist-origin-1', 'index.js')).href);
 
     strictEqual(UserRPC.createUser.apiRoot, 'https://example.com/api');
   });
@@ -213,7 +214,7 @@ await describe('TypeScript bundle', async () => {
     await runAtProjectDir(
       `../dist/index.mjs bundle --log-level debug --out ./dist-origin-2 --origin https://example.org/`
     );
-    const { UserRPC } = await import(path.join(projectDir, 'dist-origin-2', 'index.js'));
+    const { UserRPC } = await import(pathToFileURL(path.join(projectDir, 'dist-origin-2', 'index.js')).href);
 
     strictEqual(UserRPC.createUser.apiRoot, 'https://example.org/api');
   });
