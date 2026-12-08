@@ -8,6 +8,7 @@ import {
   type VovkParams,
   type VovkQuery,
   type VovkRequest,
+  type VovkTypedResponse,
 } from 'vovk';
 import { createRPC } from 'vovk/create-rpc';
 import { createFetcher } from 'vovk/fetcher';
@@ -178,6 +179,30 @@ export async function responseBodies() {
   json.asPromise;
   const download = await rpc.download();
   download satisfies Response;
+}
+
+class ProcedureResponseController {
+  static nextJson = procedure().handle(async () => NextResponse.json({ hello: 'world' }, { headers: { 'x-a': '1' } }));
+
+  static download = procedure().handle(async () => new Response('a,b'));
+}
+
+export async function procedureResponseBodies() {
+  const rpc = createRPC<typeof ProcedureResponseController>({}, '', 'ProcedureResponseRPC');
+
+  const json = await rpc.nextJson();
+  json.hello satisfies string;
+  // @ts-expect-error the body type, not any
+  json.nope;
+  // the procedure's own type holds no NextResponse, so a client bundle's declarations don't import next
+  const fromFn = await ProcedureResponseController.nextJson.fn();
+  fromFn satisfies VovkTypedResponse<{ hello: string }>;
+  fromFn.headers satisfies Headers;
+  // @ts-expect-error the body type is kept
+  fromFn satisfies VovkTypedResponse<{ hello: number }>;
+  const download = await rpc.download();
+  download satisfies Response;
+  (await ProcedureResponseController.download.fn()) satisfies Response;
 }
 
 // a type from a module that isn't installed is the error type, an any that IsAny can't tell apart in a plain check

@@ -1,5 +1,6 @@
 import { HttpException, withResponseCause } from '../core/http-exception.js';
 import type { JSONLinesResponder } from '../core/json-lines-responder.js';
+import type { WithTypedResponse } from '../types/client.js';
 import type { VovkValidationType } from '../types/core.js';
 import type { VovkOperationObject } from '../types/operation.js';
 import type { VovkRequest } from '../types/request.js';
@@ -182,7 +183,19 @@ export type VovkProcedureBuilder<
   handle: unknown extends CombinedSpec.InferOutput<TOutput>
     ? <THandleFn extends (req: TReq, params: HandlerParams<TParams, TPreferTransformed>) => KnownAny>(
         fn: THandleFn
-      ) => VovkProcedure<TBody, TQuery, TParams, TOutput, TIteration, TContentType, TPreferTransformed, TReq, THandleFn>
+      ) => VovkProcedure<
+        TBody,
+        TQuery,
+        TParams,
+        TOutput,
+        TIteration,
+        TContentType,
+        TPreferTransformed,
+        TReq,
+        // a function type of its own, so the return type is read only when asked for: reading it here would make
+        // inference circular for a handler that calls a service typed via the controller
+        (...args: Parameters<THandleFn>) => WithTypedResponse<ReturnType<THandleFn>>
+      >
     : // the schema validates what the handler returns, so the handler returns its input; fn() gets what is sent
       (
         fn: (

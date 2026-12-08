@@ -68,9 +68,28 @@ export type VovkStreamAsyncIterable<T> = {
 } & { [K in DisposeSymbol | AsyncDisposeSymbol]: () => Promise<void> | void };
 
 // a Next.js response keeps its body type in a symbol-keyed property, read without importing next
-type NextResponseBody<R> = {
+export type NextResponseBody<R> = {
   [K in keyof R]: K extends symbol ? (R[K] extends { cookies: unknown; body?: infer B } ? B : never) : never;
 }[keyof R];
+
+declare const typedResponseBody: unique symbol;
+
+/**
+ * A response that carries its body type. A procedure's type holds it in place of NextResponse, so the declaration
+ * file of a bundled client doesn't import next.
+ */
+export type VovkTypedResponse<TBody> = Response & {
+  readonly [typedResponseBody]: { cookies: unknown; body?: TBody };
+};
+
+type TypedResponseOf<R> = R extends Response
+  ? [NextResponseBody<R>] extends [never]
+    ? R
+    : VovkTypedResponse<NextResponseBody<R>>
+  : R;
+
+/** A handler's return type with each NextResponse in it as a VovkTypedResponse. */
+export type WithTypedResponse<R> = R extends Promise<infer U> ? Promise<TypedResponseOf<U>> : TypedResponseOf<R>;
 
 type ActualReturnType<T extends ControllerStaticMethod> = T extends {
   __handleFn: (...args: KnownAny[]) => infer R;
