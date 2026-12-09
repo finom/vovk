@@ -38,6 +38,15 @@ describe('Client with composed RPC client', () => {
     deepStrictEqual(result satisfies { hello: string }, { hello: 'world' });
   });
 
+  it(`Should handle a procedure that returns NextResponse.json, bundled`, async () => {
+    const result = await BundleClientCommonControllerRPC.getHelloWorldProcedureNextResponse({
+      apiRoot,
+    });
+    // @ts-expect-error Expect error
+    noop(null as typeof result);
+    deepStrictEqual(result satisfies { hello: string }, { hello: 'world' });
+  });
+
   it(`Should handle requests that return NextResponse.json`, async () => {
     const result = await CommonControllerRPC.getHelloWorldResponseObject();
     // @ts-expect-error Expect error

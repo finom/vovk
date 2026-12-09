@@ -38,5 +38,5 @@
     "jsx": "react-jsx",
     "allowJs": true
   },
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "bundle-without-next"]
 }

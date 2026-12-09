@@ -13,6 +13,11 @@
           "path": "get-hello-world-response-object",
           "httpMethod": "GET"
         },
+        "getHelloWorldProcedureNextResponse": {
+          "validation": {},
+          "path": "get-hello-world-procedure-next-response",
+          "httpMethod": "GET"
+        },
         "getHelloWorldObjectLiteral": {
           "path": "get-hello-world-object-literal",
           "httpMethod": "GET"

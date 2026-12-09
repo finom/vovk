@@ -1,0 +1,16 @@
+{
+  "files": ["consumer.ts"],
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true,
+    "module": "NodeNext",
+    "moduleResolution": "nodenext",
+    "target": "ES2022",
+    "lib": ["dom", "esnext"],
+    "skipLibCheck": true,
+    // a project that installed the bundle and has no next: every next import leads to an empty module
+    "paths": {
+      "next/*": ["./no-next.d.ts"]
+    }
+  }
+}

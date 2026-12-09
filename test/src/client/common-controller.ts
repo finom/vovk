@@ -1,6 +1,15 @@
 import { headers } from 'next/headers.js';
 import { NextResponse } from 'next/server.js';
-import { get, HttpException, HttpStatus, type JSONLinesResponder, post, prefix, type VovkRequest } from 'vovk';
+import {
+  get,
+  HttpException,
+  HttpStatus,
+  type JSONLinesResponder,
+  post,
+  prefix,
+  procedure,
+  type VovkRequest,
+} from 'vovk';
 import type { NESTED_QUERY_EXAMPLE } from '../lib.ts';
 
 @prefix('common')
@@ -9,6 +18,11 @@ export default class CommonController {
   static getHelloWorldResponseObject() {
     return NextResponse.json({ hello: 'world' });
   }
+
+  @get.auto()
+  static getHelloWorldProcedureNextResponse = procedure().handle(async () =>
+    NextResponse.json({ hello: 'world' }, { headers: { 'x-procedure': '1' } })
+  );
 
   @get.auto()
   static getHelloWorldObjectLiteral() {
