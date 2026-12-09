@@ -119,7 +119,7 @@ From one function and its schema, Vovk.ts derives:
 
 ## Agent Skills
 
-[15 topic skills](./skills) teach a coding agent how to use Vovk.ts: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when it's relevant: *"scaffold a new tenant"* loads the multitenant skill, and *"stream chat tokens"* loads JSON Lines.
+[16 topic skills](./skills) teach a coding agent how to use Vovk.ts: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when it's relevant: *"scaffold a new tenant"* loads the multitenant skill, and *"stream chat tokens"* loads JSON Lines.
 
 Install in your project:
 

@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 414749
-est_tokens: 103688
+chars: 415057
+est_tokens: 103765
 ---
 
 Page: https://vovk.dev/about
@@ -233,7 +233,7 @@ See [Packages](https://vovk.dev/packages).
 
 ## Agent Skills
 
-15 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
+16 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
 
 Install them in your project, an empty folder or a Next.js app:
 
@@ -241,7 +241,7 @@ Install them in your project, an empty folder or a Next.js app:
 npx skills add finom/vovk
 ```
 
-The [skills](https://www.npmjs.com/package/skills) CLI asks which skills to install (select all 15), finds the agents on your machine and asks whether to install in the project or for your user (`-g`). `npx skills update` brings them up to date.
+The [skills](https://www.npmjs.com/package/skills) CLI asks which skills to install (select all 16), finds the agents on your machine and asks whether to install in the project or for your user (`-g`). `npx skills update` brings them up to date.
 
 Then ask your agent for what you need. The skills load on their own, so the prompt doesn't have to name Vovk.ts:
 
@@ -278,7 +278,7 @@ In Claude Code you can also install the skills as a plugin. Its skill names star
 
 `finom/vovk` points to `.claude-plugin/marketplace.json` in the GitHub repo. The plugin and the marketplace are both named `vovk`: `vovk@vovk` is `<plugin-name>@<marketplace-name>`. For a local checkout (development), use its path: `claude plugin marketplace add /path/to/vovk` (the repo root).
 
-Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 15 skills.
+Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 16 skills.
 
 The plugin installs from the repo's `main` branch. It has its own version in `.claude-plugin/plugin.json`, separate from the npm packages. A new plugin version brings the skill updates: run `claude plugin update vovk@vovk`, or turn on auto-update for the `vovk` marketplace in `/plugin` → **Marketplaces** (it's off by default for third-party marketplaces). The new version loads in your next session, or after `/reload-plugins`.
 
@@ -287,6 +287,7 @@ The plugin installs from the repo's `main` branch. It has its own version in `.c
 With `npx skills`, they carry the names below without the `vovk:` prefix.
 
 - **`vovk:init`**: set up Vovk.ts in a Next.js App Router project, or create a new Next.js app and run `vovk init` in it.
+- **`vovk:migrate`**: move an existing back end to Vovk.ts, whole and working, from plain Next.js `route.ts` files, NestJS (into Next.js, one server for the front end and the API) or any other framework: the order of work, what each kind of code becomes, and the same requests run before and after as proof.
 - **`vovk:base`**: the essentials (what `vovk` exports, the project layout, a complete endpoint, how requests, validation and errors behave, status codes, a custom error format, CORS, and how to get the schema, the typed client and the OpenAPI document).
 - **`vovk:config`**: the `vovk.config.{mjs,cjs,js}` shape, every config key and default (`rootEntry`, `schemaOutDir`, `composedClient`, `segmentedClient`, `clientTemplateDefs`, `outputConfig`, `bundle`, …), and the `tsconfig.json` setup.
 - **`vovk:segment`**: segments (root, named, static), `initSegment`, segment priority, `generateStaticParams`.
