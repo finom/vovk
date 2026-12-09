@@ -8,18 +8,33 @@ const getNestedValue = (obj: Record<string, KnownAny>, path: string): unknown =>
   return path.split('.').reduce((o, key) => (o && typeof o === 'object' ? o[key] : undefined), obj);
 };
 
-export const defaultHandler = async ({ response, schema }: { response: Response; schema: VovkHandlerSchema }) => {
+export type ParseError = (body: KnownAny, response: Response) => unknown;
+
+export const defaultHandler = async ({
+  response,
+  schema,
+  parseError,
+}: {
+  response: Response;
+  schema: VovkHandlerSchema;
+  // the parse function of an error format, it makes the error of a response that is not ok
+  parseError?: ParseError;
+}) => {
   let result: unknown;
+  let text = '';
 
   try {
     // HEAD answers, 204, 205 and 304 have no body, and one sent chunked may have no bytes and no length either
-    const text = response.body === null ? '' : await response.text();
+    text = response.body === null ? '' : await response.text();
     result = text === '' ? null : JSON.parse(text);
   } catch (e) {
+    // an error format reads a body that is no JSON as text
+    if (!response.ok && parseError) throw toParsedError(parseError(text, response), response);
     throw new HttpException(response.status, (e as Error)?.message ?? DEFAULT_ERROR_MESSAGE);
   }
 
   if (!response.ok) {
+    if (parseError) throw toParsedError(parseError(result, response), response);
     const errorKey =
       schema.operationObject && 'x-errorMessageKey' in schema.operationObject
         ? (schema.operationObject['x-errorMessageKey'] as string)
@@ -36,3 +51,7 @@ export const defaultHandler = async ({ response, schema }: { response: Response;
 
   return result;
 };
+
+// a parse function that returns nothing to throw still fails the call
+export const toParsedError = (parsed: unknown, response: Response) =>
+  parsed ?? new HttpException(response.status, DEFAULT_ERROR_MESSAGE);

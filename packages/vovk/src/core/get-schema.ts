@@ -1,5 +1,12 @@
-import type { VovkController, VovkControllerSchema, VovkHandlerSchema, VovkSegmentSchema } from '../types/core.js';
+import type {
+  VovkController,
+  VovkControllerSchema,
+  VovkErrorFormat,
+  VovkHandlerSchema,
+  VovkSegmentSchema,
+} from '../types/core.js';
 import { VovkSchemaIdEnum } from '../types/enums.js';
+import type { VovkJSONSchemaBase } from '../types/json-schema.js';
 import type { StaticClass } from '../types/utils.js';
 import { toSegmentLayers } from './create-decorator.js';
 import { getServedHandlers } from './get-served-handlers.js';
@@ -37,12 +44,43 @@ export async function getControllerSchema(
   };
 }
 
+const VOVK_ERROR_REF = '#/components/schemas/VovkErrorResponse';
+
+// the error responses that @operation.error documents in the default shape take the body schema of the error format
+function withErrorSchema(handlers: VovkControllerSchema['handlers'], errorSchema: VovkJSONSchemaBase) {
+  return Object.fromEntries(
+    Object.entries(handlers).map(([key, handler]) => {
+      const responses = handler.operationObject?.responses as
+        | Record<string, { content?: Record<string, { schema?: { allOf?: { $ref?: string }[] } }> }>
+        | undefined;
+      if (!responses) return [key, handler];
+      let isChanged = false;
+      const described = Object.fromEntries(
+        Object.entries(responses).map(([status, response]) => {
+          const json = response?.content?.['application/json'];
+          if (json?.schema?.allOf?.[0]?.$ref !== VOVK_ERROR_REF) return [status, response];
+          isChanged = true;
+          return [
+            status,
+            { ...response, content: { ...response.content, 'application/json': { ...json, schema: errorSchema } } },
+          ];
+        })
+      );
+      return [
+        key,
+        isChanged ? { ...handler, operationObject: { ...handler.operationObject, responses: described } } : handler,
+      ];
+    })
+  ) as VovkControllerSchema['handlers'];
+}
+
 export async function getSchema(options: {
   emitSchema?: boolean;
   segmentName?: string;
   controllers: Record<string, StaticClass>;
   exposeValidation?: boolean;
   decorators?: unknown[];
+  errorFormat?: Pick<VovkErrorFormat, 'schema'>;
 }) {
   const exposeValidation = options?.exposeValidation ?? true;
   const emitSchema = options.emitSchema ?? true;
@@ -61,11 +99,12 @@ export async function getSchema(options: {
   const segmentLayers = toSegmentLayers(options.decorators);
   for (const [rpcModuleName, controller] of controllerEntries) {
     const { handlers } = getServedHandlers(controller, controllers, segmentLayers);
+    const errorSchema = options.errorFormat?.schema;
     schema.controllers[rpcModuleName] = await getControllerSchema(
       controller,
       rpcModuleName,
       exposeValidation,
-      handlers
+      errorSchema ? withErrorSchema(handlers, errorSchema) : handlers
     );
   }
 

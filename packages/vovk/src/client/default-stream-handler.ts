@@ -2,6 +2,7 @@ import { HttpException } from '../core/http-exception.js';
 import type { VovkStreamAsyncIterable } from '../types/client.js';
 import type { VovkErrorResponse } from '../types/core.js';
 import { HttpStatus } from '../types/enums.js';
+import { type ParseError, toParsedError } from './default-handler.js';
 import '../utils/shim.js';
 
 export const DEFAULT_ERROR_MESSAGE = 'An unknown error at the default stream handler';
@@ -228,18 +229,29 @@ export const readableStreamToAsyncIterable = <T = unknown>({
 export const defaultStreamHandler = ({
   response,
   abortController,
+  parseError,
 }: {
   response: Response;
   abortController: AbortController;
+  // the parse function of an error format, it makes the error of a response that is not ok
+  parseError?: ParseError;
 }): VovkStreamAsyncIterable<unknown> => {
   if (!response.ok) {
-    let cachedError: HttpException | null = null;
+    let cachedError: unknown = null;
     let errorParsed = false;
 
     void response
-      .json()
-      .then((res) => {
-        cachedError = new HttpException(response.status, (res as VovkErrorResponse).message ?? DEFAULT_ERROR_MESSAGE);
+      .text()
+      .then((text) => {
+        let res: unknown = text;
+        try {
+          res = JSON.parse(text);
+        } catch (e) {
+          if (!parseError) throw e;
+        }
+        cachedError = parseError
+          ? toParsedError(parseError(res, response), response)
+          : new HttpException(response.status, (res as VovkErrorResponse).message ?? DEFAULT_ERROR_MESSAGE);
       })
       .catch((e) => {
         cachedError = new HttpException(response.status, (e as Error).message ?? DEFAULT_ERROR_MESSAGE, e);
@@ -248,7 +260,7 @@ export const defaultStreamHandler = ({
         errorParsed = true;
       });
 
-    const getError = async (): Promise<HttpException> => {
+    const getError = async (): Promise<unknown> => {
       while (!errorParsed) {
         await new Promise((resolve) => setTimeout(resolve, 0));
       }

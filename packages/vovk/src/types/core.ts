@@ -1,4 +1,5 @@
 import type { OpenAPIObject } from 'openapi3-ts/oas31';
+import type { HttpException } from '../core/http-exception.js';
 import type { Responder } from '../core/json-lines-responder.js';
 import type { VovkPackageJson, VovkStrictConfig } from './config.js';
 import type { HttpStatus, VovkSchemaIdEnum } from './enums.js';
@@ -80,6 +81,20 @@ export type VovkErrorResponse = {
   statusCode: HttpStatus;
   message: string;
   isError: true;
+};
+
+/**
+ * Another shape for error responses, given to initSegment and, through the `errorFormat` import of the config, to the
+ * client: `format` writes an error on the server, `parse` reads it back on the client.
+ * @see https://vovk.dev/error-format
+ */
+export type VovkErrorFormat<TBody = KnownAny> = {
+  /** Server: the body of the response for an error, sent with the error's status, or a whole Response */
+  format: (error: HttpException, req: VovkRequest) => TBody | Response | Promise<TBody | Response>;
+  /** Client: the error to throw for a response that is not ok; the body is the parsed JSON, or the text if it's none */
+  parse: (body: TBody, response: Response) => unknown;
+  /** JSON Schema of the body, for the error responses in OpenAPI */
+  schema?: VovkJSONSchemaBase;
 };
 
 export type StreamAbortMessage = {

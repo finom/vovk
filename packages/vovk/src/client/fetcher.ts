@@ -1,6 +1,6 @@
 import { HttpException } from '../core/http-exception.js';
 import type { VovkFetcher, VovkFetcherOptions, VovkStreamAsyncIterable } from '../types/client.js';
-import type { VovkHandlerSchema } from '../types/core.js';
+import type { VovkErrorFormat, VovkHandlerSchema } from '../types/core.js';
 import { HttpStatus } from '../types/enums.js';
 import type { VovkValidateOnClient } from '../types/validation.js';
 import { fileNameToDisposition } from '../utils/file-name-to-disposition.js';
@@ -10,6 +10,7 @@ import {
   isJSONMediaType,
   JSON_LINES_MEDIA_TYPES,
 } from '../utils/media-types.js';
+import type { ParseError } from './default-handler.js';
 import { takesNullBody } from './takes-null-body.js';
 
 const DEFAULT_ERROR_MESSAGE = 'Unknown error at default fetcher';
@@ -71,7 +72,14 @@ function anySignal(controller: AbortController, signal: AbortSignal): AbortSigna
 }
 
 // the return type of createFetcher names these, so a module that exports a fetcher can emit declarations
-export type { HttpException, VovkFetcher, VovkFetcherOptions, VovkHandlerSchema, VovkValidateOnClient };
+export type {
+  HttpException,
+  VovkErrorFormat,
+  VovkFetcher,
+  VovkFetcherOptions,
+  VovkHandlerSchema,
+  VovkValidateOnClient,
+};
 
 type CreateFetcherOnSuccess<T> = (
   respData: unknown,
@@ -242,6 +250,10 @@ export function createFetcher<T>({
       } else if (response.status >= 400) {
         // a proxy's error page or a plain text error; a lower non-ok status comes from redirect: 'manual' or no-cors
         const text = await response.text().catch(() => '');
+        // an error format reads a body that is no JSON too
+        const { parseError } = defaultHandler as { parseError?: ParseError };
+        const parsedError = parseError?.(text, response);
+        if (parsedError) throw parsedError;
         throw new HttpException(response.status, text || response.statusText || DEFAULT_ERROR_MESSAGE);
       } else {
         respData = response;
