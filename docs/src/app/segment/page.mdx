@@ -40,6 +40,8 @@ Call `initSegment` in **route.ts** and export the route handlers it returns: `GE
   - `request: VovkRequest`: the incoming request (headers, URL and so on).
 - `onBefore`: a function called with the request before the decorators and the handler run; an error it throws becomes the response.
 - `onSuccess`: a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
+- `decorators`: [custom decorators](/decorator#on-a-class-or-a-segment) that wrap every request of the segment, such as `[authGuard()]`.
+- `errorFormat`: another shape for the error responses. See [Error Format](/response#error-format).
 
 **route.ts** also exports `type Controllers = typeof controllers{:ts}`, which the [RPC client](/typescript) infers its types from.
 

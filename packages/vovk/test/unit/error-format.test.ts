@@ -171,7 +171,7 @@ await describe('Error format on the server', async () => {
     // the format may change the status too
     const wrongMethod = await call(problem, 'POST', 'fail');
     strictEqual(wrongMethod.status, 404);
-    strictEqual(wrongMethod.headers.get('allow'), 'GET, HEAD, OPTIONS');
+    strictEqual(wrongMethod.headers.get('allow'), null);
   });
 
   await it('Falls back to the default shape when the format throws, and tells onError', async () => {

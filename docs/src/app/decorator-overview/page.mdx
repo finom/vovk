@@ -19,6 +19,7 @@ An HTTP method decorator sets the HTTP method and path of a procedure. It is the
 | `@del()` | DELETE |
 | `@head()` | HEAD |
 | `@options()` | OPTIONS |
+| `@query()` | QUERY |
 
 Each takes an optional path and an optional options object:
 
@@ -36,10 +37,13 @@ export default class UserController {
 
 **Options:**
 
+- `status?: number`: the status of the response when the procedure returns data. The default is `201` for `@post` and `200` for the other methods. A returned `Response` keeps its own status.
 - `cors?: boolean`: adds CORS headers and answers OPTIONS, for the methods of that path that set it.
 - `headers?: Record<string, string>`: custom response headers. See [Response Headers](/response#headers) for dynamic headers.
 - `staticParams?: Record<string, string>[]`: for `@get` only, the static params for `generateStaticParams()`. See [Static Segment](/static-segment).
 - `before?: (req: VovkRequest) => unknown`: runs on an HTTP request before the segment's [`onBefore`](/segment#creating-segments), the custom decorators and the handler, with the controller as `this`; an error it throws becomes the response.
+
+`@query()` is for the [QUERY method](https://www.rfc-editor.org/rfc/rfc10008): a safe request with a body, such as a search too large for a URL. Next.js doesn't serve the method yet. When it does, add `QUERY` to the handlers that **route.ts** exports from `initSegment`.
 
 ### Auto-Generated Paths
 

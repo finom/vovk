@@ -57,33 +57,27 @@ export class CatsController {
 ```ts
 // Vovk.ts
 import { del, get, post, prefix, procedure } from 'vovk';
-import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { authGuard, roles } from '../../decorators/auth';
 import CatService from './cat-service';
 import { CreateCat } from './cat-schemas';
 
+@authGuard()
 @prefix('cats')
 export default class CatController {
   @post()
-  @authGuard()
   @roles('admin')
-  static create = procedure({ body: CreateCat }).handle(async ({ vovk }) =>
-    NextResponse.json(await CatService.create(await vovk.body()), { status: 201 }),
-  );
+  static create = procedure({ body: CreateCat }).handle(async ({ vovk }) => CatService.create(await vovk.body()));
 
   @get('{id}')
-  @authGuard()
   static findOne = procedure({
     params: z.object({ id: z.coerce.number().int() }),
     query: z.object({ full: z.stringbool().optional() }),
   }).handle(async ({ vovk }, { id }) => CatService.findOne(id, vovk.query().full ?? false));
 
-  @del('{id}')
-  @authGuard()
+  @del('{id}', { status: 204 })
   static remove = procedure({ params: z.object({ id: z.coerce.number().int() }) }).handle(async (_req, { id }) => {
     await CatService.remove(id);
-    return new Response(null, { status: 204 });
   });
 }
 ```
@@ -96,15 +90,16 @@ export default class CatController {
 | `@Query()`, `@Query('x')` | `query` schema; `req.vovk.query()` |
 | `@Param('id')` | `params` schema; the handler's second argument |
 | `@Headers('x')`, `@Req()`, `@Ip()` | `req.headers.get('x')`, `req`, the `x-forwarded-for` header |
-| `@HttpCode(204)`, `@Header(k, v)`, `@Redirect()` | return a `Response` / `NextResponse` with that status and headers |
+| `@HttpCode(204)` | the `status` option: `@del('{id}', { status: 204 })` |
+| `@Header(k, v)`, `@Redirect()` | the `headers` option of the HTTP decorator; `redirect()` from `next/navigation` or a returned `Response` |
 | `@Res() res` with `res.status().json()` | return a `Response`; there is no response object to write to |
 | `app.setGlobalPrefix('api')` | the segment's path: `/api` for the root segment |
 | URI versioning (`/v1/cats`) | put the version in `@prefix('v1/cats')`, or a named segment `v1` |
 | a method on an instance (`this.catsService`) | a static property; the service is imported |
 
-**POST answers 201 in NestJS by default.** Every `@Post()` without `@HttpCode` must answer 201 after the move too. This is the easiest thing to miss.
+**POST answers 201 in both.** A `@post` route answers 201 when its handler returns data, as `@Post()` does. A `@Post()` with `@HttpCode(200)` becomes `@post('login', { status: 200 })`.
 
-A handler that returned nothing answered 200 (201 for POST) with an empty body. In Vovk.ts a handler that returns nothing answers `null` as JSON. Where the old body was empty, return `new Response(null, { status })`.
+A handler that returned nothing answered 200 (201 for POST) with an empty body. In Vovk.ts a handler that returns nothing answers `null` as JSON. Where the old body was empty, return `new Response(null, { status })`, or set `status: 204` when that was the status.
 
 ## Providers: no container
 
@@ -164,20 +159,20 @@ export const db = (g.db ??= createDb());
 | `@Roles('admin')` + `RolesGuard` with `Reflector` | one decorator with an argument: `@roles('admin')` reads the user from meta, throws 403 |
 | `@CurrentUser()` param decorator | `req.vovk.meta<AuthMeta>().user` in the handler |
 | Passport strategy (JWT, local) | the same check written directly in the auth decorator (verify the token with `jose` or the library the strategy wrapped) |
-| a global guard (`APP_GUARD`) with `@Public()` exceptions | put the decorator on every procedure that needs it; leave public ones without. There is no global decorator |
+| a global guard (`APP_GUARD`) with `@Public()` exceptions | `initSegment({ controllers, decorators: [authGuard()] })`, and `@authGuard.skip()` above each public route or class |
 | `ValidationPipe` + `class-validator` DTOs | Zod schemas on the procedure |
 | `ParseIntPipe`, `ParseBoolPipe`, `ParseUUIDPipe`, `DefaultValuePipe` | `z.coerce.number().int()`, `z.stringbool()`, `z.uuid()`, `.default(...)` |
 | a logging or timing interceptor | a decorator that wraps `next()`; or `onBefore` / `onSuccess` / `onError` in `initSegment` for every request |
-| a response-wrapping interceptor (`{ data: ... }`) | a decorator that wraps what `next()` returns, on each procedure that had it |
+| a response-wrapping interceptor (`{ data: ... }`) | a decorator that wraps what `next()` returns, above the class or in `initSegment({ decorators })` as the interceptor was |
 | `ClassSerializerInterceptor`, `@Exclude()` | an `output` schema without the field, or a mapping function in the service |
-| an exception filter with a custom error body | the error mapping in `route.ts` (`base`, "A different error format") |
-| the app's own error class thrown by services (`ApiError` with a code and details) | make it extend `HttpException` and pass its fields as the `cause`: `super(status, message, { code, details })`. Services keep throwing it; the mapping in `route.ts` builds the old body from `cause` |
+| an exception filter with a custom error body | the `errorFormat` of `initSegment` (`base`, "A different error format") |
+| the app's own error class thrown by services (`ApiError` with a code and details) | make it extend `HttpException`: `super(status, message, details)`, with `code` as its own field. Services keep throwing it; `format` gets the same object and builds the old body |
 | `NotFoundException('x')`, `BadRequestException`, … | `throw new HttpException(HttpStatus.NOT_FOUND, 'x')` |
 | Express middleware (`helmet`, body limits, request ids) | Next.js `middleware.ts` / `proxy.ts`, or headers in `next.config` |
 | `app.enableCors(...)` | none needed on the same origin; otherwise `base`, "CORS" |
 | `ThrottlerGuard` | a decorator with the same limits, or the host's rate limiting |
 
-Put a class-level `@UseGuards` on every procedure of that controller, and a global interceptor or guard (`APP_INTERCEPTOR`, `APP_GUARD`, `app.useGlobal...`) on every procedure of the app: there is nothing global to hang it on.
+A class-level `@UseGuards` or `@UseInterceptors` goes above the class, and a global one (`APP_INTERCEPTOR`, `APP_GUARD`, `app.useGlobal...`) into `initSegment({ decorators: [...] })`. The segment's decorators run first, then the class ones, then the ones on the member. `@guard.skip()` above a member or a class leaves it out.
 
 **Order.** NestJS runs middleware, then guards, then interceptors, then pipes, then the handler. Decorators written higher run first, so write them in that order: guards on top (auth above roles), interceptors below them in their NestJS order, then the HTTP decorator and the procedure. A guard that answers 403 then stops the request before a logging interceptor sees it, as it did in NestJS.
 
@@ -227,8 +222,7 @@ export type CreateCatInput = z.infer<typeof CreateCat>;
 
 On top of the list in `SKILL.md` (which has the trailing slash, the headers and invalid JSON against a guard):
 
-- **The error body.** NestJS answers `{ "statusCode": 404, "message": "x", "error": "Not Found" }`; a validation error has `message` as an array of strings. Vovk.ts has no `error` field and `message` is one string. If any client reads `error` or the array, map it in `route.ts`. If the app had its own exception filter, port that filter's output there.
-- **POST is 201** (above).
+- **The error body.** NestJS answers `{ "statusCode": 404, "message": "x", "error": "Not Found" }`; a validation error has `message` as an array of strings. Vovk.ts has no `error` field and `message` is one string. If any client reads `error` or the array, write an `errorFormat` that answers that way. If the app had its own exception filter, port its output into `format`.
 - **Unknown paths.** NestJS: `{ "statusCode": 404, "message": "Cannot GET /x", "error": "Not Found" }`. Outside the segment's prefix the Next.js app answers with its own 404 page.
 - **Wrong method.** NestJS answered a known path with another method as 404 `Cannot PUT /cats`, the same as an unknown path. Vovk.ts answers 405: map it to that 404 in `route.ts`.
 - **Case.** Express matched `/Cats` and `/cats` alike; Next.js paths are case-sensitive. Report it; don't work around it.

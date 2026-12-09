@@ -52,7 +52,7 @@ Method names → kebab-case. Works with every HTTP decorator (`@get.auto()`, `@p
 
 ## HTTP decorator options
 
-Second arg: response-header + CORS config.
+Second arg: status, response-header + CORS config.
 
 ```ts
 @put('do-something', {
@@ -60,8 +60,12 @@ Second arg: response-header + CORS config.
   cors: true,
 })
 static doSomething = procedure().handle(/* ... */);
+
+@post('search', { status: 200 })     // a POST that creates nothing
+static search = procedure({ body }).handle(/* ... */);
 ```
 
+- `status` — status of the response when the handler returns data. Default: 201 for `@post`, 200 for the other methods. A returned `Response` keeps its own.
 - `headers` — merged into response.
 - `cors: true` — permissive CORS for that route (`access-control-allow-origin: *`, preflight answered). Needs `OPTIONS` in segment's `initSegment()` exports — else Next.js answers the preflight itself (204 with `Allow`, no `Access-Control-*` headers), and the browser blocks the cross-origin call. Exact headers and CORS for every route → **`base`**.
 
@@ -174,6 +178,34 @@ Calls **merge** — consecutive `meta()` accumulate. How decorators pass state t
 
 Clients ship metadata via `x-meta` header. Lives under separate key (`xMetaHeader`) in `meta()` — does **not** overwrite server-set keys. Server-trusted state safe from client spoofing.
 
+## On a class or a segment
+
+Same decorator, three places:
+
+```ts
+@authGuard()                 // every route of the class, before the members' decorators
+@prefix('users')
+export default class UserController {
+  @get()
+  static list = procedure().handle(/* ... */);
+
+  @get('health')
+  @authGuard.skip()          // left out
+  static health = procedure().handle(/* ... */);
+}
+```
+
+```ts
+// route.ts: every HTTP request of the segment, before the class decorators; first in the list runs first
+export const { GET, POST } = initSegment({ controllers, decorators: [authGuard()] });
+```
+
+- Order: segment → class (top first) → member (top first) → handler.
+- `.skip()` above a member or a class (`@authGuard.skip() @prefix('public') class …`) leaves it out of that decorator, set on its class or its segment.
+- Class decorator covers the routes the class serves: its own, the ones cloned with `@cloneControllerMetadata()`, the ones inherited from a parent in the same segment.
+- Schema-only decorators work the same: `@operation.error(HttpStatus.UNAUTHORIZED, 'Unauthorized')` above a class documents 401 on every route.
+- `.fn()` of a controller member runs class + member decorators. Segment decorators wrap HTTP only: tools derived from controllers and SSR calls skip them.
+
 ## Stacking order
 
 Decorators execute **top-to-bottom** — topmost wrapping decorator (furthest from handler) runs first pre-handler. Opposite of TS's bottom-up *application* order: `@C` applied first → ends up innermost wrapper, runtime runs *last* pre-handler.
@@ -240,7 +272,7 @@ A `req.headers` / `req.cookies` read works in HTTP mode only — under `.fn()` b
 
 1. Define `type AuthMeta = { user: User }` in shared module.
 2. Write `authGuard` reading `authorization`, validating, calling `req.vovk.meta<AuthMeta>({ user })`.
-3. Stack at top (outermost): `@get('x') @authGuard() static ...`.
+3. One route: `@get('x') @authGuard() static ...`. Whole controller: `@authGuard()` above the class. Whole segment: `initSegment({ decorators: [authGuard()] })`; `@authGuard.skip()` on public routes.
 4. Read `req.vovk.meta<AuthMeta>()` inside handler — same alias.
 
 ### "Only admins can hit this route"
@@ -249,7 +281,7 @@ Stack `@authGuard() @roleGuard('admin')` — auth at top (runs first, sets `user
 
 ### "Log every request with timing"
 
-Timing decorator wrapping `next()` — record start, await, record end. Apply to class via shared constant + `@` on every method, or lift to Next.js middleware if every route needs it.
+Timing decorator wrapping `next()` — record start, await, record end. One class: put it above the class. Whole API: `initSegment({ decorators: [timing()] })`.
 
 ### "Share state between two decorators"
 

@@ -63,3 +63,31 @@ export default class MyController {
   }
 }
 ```
+
+## On a Class or a Segment
+
+The same decorator works above a controller class. There it wraps every route the class serves, before the decorators of the members; the highest one runs first. `.skip()` leaves a member out.
+
+```ts showLineNumbers copy {1,8}
+@authGuard()
+@prefix('users')
+export default class UserController {
+  @get()
+  static list = procedure().handle(() => UserService.list());
+
+  @get('health')
+  @authGuard.skip()
+  static health = procedure().handle(() => ({ ok: true }));
+}
+```
+
+To wrap every request of a [segment](/segment), pass the decorators to `initSegment`. They run before the decorators of the classes, the first one in the list first. `.skip()` above a member or a class leaves it out.
+
+```ts showLineNumbers copy {3}
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+  controllers,
+  decorators: [authGuard()],
+});
+```
+
+[`fn()`](/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only.

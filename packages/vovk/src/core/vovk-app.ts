@@ -288,7 +288,11 @@ class VovkApp {
           req as VovkRequest
         );
         if (formatted instanceof Response) {
-          return VovkApp.withHeaders(formatted, { ...VovkApp.getHeadersFromDecoratorOptions(options), ...headers });
+          // the headers of the error, as Allow of a 405, belong to its status: a Response with another one goes without
+          return VovkApp.withHeaders(formatted, {
+            ...VovkApp.getHeadersFromDecoratorOptions(options),
+            ...(formatted.status === statusCode ? headers : {}),
+          });
         }
         return this.respond({ req, statusCode, responseBody: formatted, options, headers });
       } catch (formatError) {

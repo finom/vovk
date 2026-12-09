@@ -86,7 +86,7 @@ export type VovkErrorResponse = {
 /**
  * Another shape for error responses, given to initSegment and, through the `errorFormat` import of the config, to the
  * client: `format` writes an error on the server, `parse` reads it back on the client.
- * @see https://vovk.dev/error-format
+ * @see https://vovk.dev/response#error-format
  */
 export type VovkErrorFormat<TBody = KnownAny> = {
   /** Server: the body of the response for an error, sent with the error's status, or a whole Response */

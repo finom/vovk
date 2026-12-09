@@ -97,10 +97,10 @@ describe('QUERY method', () => {
 describe('Error format', () => {
   it('Writes every error of the segment in the shape of the format', async () => {
     const unauthorized = await request('items');
-    deepStrictEqual([unauthorized.status, await unauthorized.json()], [
-      401,
-      { error: { code: 'UNAUTHORIZED', message: 'Unauthorized' } },
-    ]);
+    deepStrictEqual(
+      [unauthorized.status, await unauthorized.json()],
+      [401, { error: { code: 'UNAUTHORIZED', message: 'Unauthorized' } }]
+    );
     const missing = await request('nothing/here');
     strictEqual(missing.status, 404);
     strictEqual((await missing.json()).error.code, 'HTTP_404');
