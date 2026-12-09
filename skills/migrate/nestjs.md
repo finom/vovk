@@ -108,7 +108,7 @@ A handler that returned nothing answered 200 (201 for POST) with an empty body. 
 
 ## Providers: no container
 
-A provider is a class NestJS creates once and hands to whoever asks in a constructor. In Vovk.ts a service is a class with static methods, and whoever needs it imports it.
+NestJS calls its services "providers". The service is the same thing in both frameworks; only the way to reach it differs. NestJS creates one instance and passes it to each constructor that asks for it. In Vovk.ts a service is a class with static methods, and the code that needs it imports it.
 
 ```ts
 // NestJS
@@ -148,15 +148,13 @@ Each thing the container did, and what does it now:
 
 Turning an injected class into a static one is mechanical, and it is the expected change, not a rewrite of the logic: remove `@Injectable()` and the constructor, add `static` to the methods and fields, replace `this.otherService.` with `OtherService.`. `this.ownMethod()` keeps working inside a static method. Don't build a container of instances by hand to avoid it: that keeps the thing the migration removes.
 
-In dev, Next.js reloads modules, so a connection or an in-memory store created in a module is created again on each reload. Keep it on `globalThis`:
+The Next.js dev server reloads a module each time a file it depends on is saved. A database client or an in-memory store created at the top of a module is then created again: one more connection pool per save, or the stored data gone. `globalThis` survives the reload, so keep that one object there. Only connections, stores and caches need this; a production build never reloads.
 
 ```ts
 // src/lib/db.ts
 const g = globalThis as unknown as { db?: Db };
 export const db = (g.db ??= createDb());
 ```
-
-An app that keeps its data in memory (a store service with maps) needs this too, or data disappears between requests in dev.
 
 ## Guards, interceptors, pipes, filters, middleware
 
