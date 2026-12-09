@@ -203,13 +203,11 @@ await describe('Error format on the server', async () => {
   await it('Puts its schema under the error responses @operation.error documents', async () => {
     const formatted = await getSchema(options);
     const plain = await getSchema({ segmentName: 'plain', controllers });
-    const schemaOf = (schema: Awaited<ReturnType<typeof getSchema>>) =>
-      (
-        (schema.controllers.ItemRPC.handlers.documented.operationObject ?? {}).responses as Record<
-          string,
-          { description: string; content: Record<string, { schema: unknown }> }
-        >
-      )[409];
+    type Documented = Record<string, { description: string; content: Record<string, { schema: unknown }> }>;
+    const schemaOf = (schema: Awaited<ReturnType<typeof getSchema>>) => {
+      const { operationObject } = schema.controllers.ItemRPC.handlers.documented;
+      return (operationObject as { responses: Documented }).responses[409];
+    };
     deepStrictEqual(schemaOf(formatted).content['application/json'].schema, errorFormat.schema);
     strictEqual(schemaOf(formatted).description, '409 Conflict');
     ok('allOf' in (schemaOf(plain).content['application/json'].schema as object));
