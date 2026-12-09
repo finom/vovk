@@ -497,6 +497,6 @@ client.session.headers["Authorization"] = "Bearer ..."
 
 The session doesn't keep cookies that responses set, because one client serves every call and thread. A cookie you set by hand, such as `client.session.cookies.set("session", "...")`, goes with every call. To keep the cookies that responses set, call `client.session.cookies.set_policy(http.cookiejar.DefaultCookiePolicy())`.
 
-## Roadmap/bugs
+## Roadmap
 
 - ✨ Generate importable types for named schemas defined in `components/schemas`.

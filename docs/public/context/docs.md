@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 414759
-est_tokens: 103690
+chars: 414749
+est_tokens: 103688
 ---
 
 Page: https://vovk.dev/about
@@ -6246,7 +6246,7 @@ client.session.headers["Authorization"] = "Bearer ..."
 
 The session doesn't keep cookies that responses set, because one client serves every call and thread. A cookie you set by hand, such as `client.session.cookies.set("session", "...")`, goes with every call. To keep the cookies that responses set, call `client.session.cookies.set_policy(http.cookiejar.DefaultCookiePolicy())`.
 
-## Roadmap/bugs
+## Roadmap
 
 - ✨ Generate importable types for named schemas defined in `components/schemas`.
 
@@ -6888,7 +6888,7 @@ pub async fn consume_stream() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Roadmap/bugs
+## Roadmap
 
 - ✨ Generate importable types for named schemas defined in `components/schemas`.
 
