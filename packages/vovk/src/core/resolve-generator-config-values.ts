@@ -110,6 +110,7 @@ export function resolveGeneratorConfigValues({
     {
       fetcher: 'vovk/fetcher',
       validateOnClient: null,
+      errorFormat: null,
       createRPC: 'vovk/create-rpc',
     },
     config?.outputConfig?.imports,

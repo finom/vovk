@@ -36,6 +36,12 @@ const vovkConfig = {
       ],
     },
     segments: {
+      // the client reads the error responses of this segment with the object the segment writes them with
+      guarded: {
+        imports: {
+          errorFormat: './src/lib/error-format.ts',
+        },
+      },
       client2: {
         imports: {
           fetcher: './src/lib/fetcher.ts',
