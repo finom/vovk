@@ -4,12 +4,6 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 4.1.6 - 2026-12-09
-
-### Fixed
-
-- A `procedure().handle()` handler that returns `NextResponse` keeps its body type in a bundled client used without the `next` package: the procedure's type holds the new `VovkTypedResponse<Body>` in place of `NextResponse`, so the bundle's declarations don't import `next`. `.fn()` of such a handler is typed `VovkTypedResponse<Body>`.
-
 ## 4.1.5 - 2026-12-08
 
 ### Fixed

@@ -597,10 +597,6 @@ See the [fetcher docs](/imports#fetcher).
 
 The stream a client method returns for a [JSON Lines](/jsonlines) response: an async iterable of the items, with `status`, `asPromise`, `onIterate`, `abortController` and `abortSilently`. Generated clients use it in their method types, OpenAPI mixins included.
 
-### `VovkTypedResponse`
-
-A `Response` that carries its body type. A procedure whose handler returns `NextResponse.json(body)` holds `VovkTypedResponse<Body>` in its type, so a [bundled](/bundle) client keeps the body type without the `next` package. Its `.fn()` is typed the same way.
-
 ### `VovkValidateOnClient`
 
 The type of the client-side validation function that [createValidateOnClient](#createvalidateonclient) creates. Exported from `vovk/create-validate-on-client`.

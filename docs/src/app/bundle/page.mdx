@@ -350,6 +350,6 @@ const tools = deriveTools({
 
 ## Roadmap/bugs
 
-- 🐞 A handler written as a plain static method, without `procedure()`, keeps `NextResponse` in its type, so the bundle's types need the **next** package (see [proposal](https://github.com/vercel/next.js/discussions/88542)). Wrap the handler in `procedure().handle()`: its types don't need **next**.
+- 🐞 Without the **next** package installed, the types of `NextResponse` outputs can't be inferred (see [proposal](https://github.com/vercel/next.js/discussions/88542)). For dynamic response headers, use the `Response` class instead, with a manual type cast.
 - ✨ Test and document other bundlers, such as **tsup** and **esbuild**.
 - ✨ Segmented bundle: a separate bundle for each segment.

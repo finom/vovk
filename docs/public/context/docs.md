@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 415102
-est_tokens: 103776
+chars: 414759
+est_tokens: 103690
 ---
 
 Page: https://vovk.dev/about
@@ -7807,7 +7807,7 @@ const tools = deriveTools({
 
 ## Roadmap/bugs
 
-- 🐞 A handler written as a plain static method, without `procedure()`, keeps `NextResponse` in its type, so the bundle's types need the **next** package (see [proposal](https://github.com/vercel/next.js/discussions/88542)). Wrap the handler in `procedure().handle()`: its types don't need **next**.
+- 🐞 Without the **next** package installed, the types of `NextResponse` outputs can't be inferred (see [proposal](https://github.com/vercel/next.js/discussions/88542)). For dynamic response headers, use the `Response` class instead, with a manual type cast.
 - ✨ Test and document other bundlers, such as **tsup** and **esbuild**.
 - ✨ Segmented bundle: a separate bundle for each segment.
 
@@ -10616,10 +10616,6 @@ See the [fetcher docs](https://vovk.dev/imports#fetcher).
 ### `VovkStreamAsyncIterable`
 
 The stream a client method returns for a [JSON Lines](https://vovk.dev/jsonlines) response: an async iterable of the items, with `status`, `asPromise`, `onIterate`, `abortController` and `abortSilently`. Generated clients use it in their method types, OpenAPI mixins included.
-
-### `VovkTypedResponse`
-
-A `Response` that carries its body type. A procedure whose handler returns `NextResponse.json(body)` holds `VovkTypedResponse<Body>` in its type, so a [bundled](https://vovk.dev/bundle) client keeps the body type without the `next` package. Its `.fn()` is typed the same way.
 
 ### `VovkValidateOnClient`
 

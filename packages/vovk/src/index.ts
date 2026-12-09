@@ -17,7 +17,7 @@ export { ToModelOutput } from './tools/to-model-output.js';
 export type { DefaultModelOutput as VovkDefaultModelOutput } from './tools/to-model-output-default.js';
 export type { MCPModelOutput as VovkMCPModelOutput } from './tools/to-model-output-mcp.js';
 
-export type { VovkStreamAsyncIterable, VovkTypedResponse } from './types/client.js';
+export type { VovkStreamAsyncIterable } from './types/client.js';
 export type { VovkConfig } from './types/config.js';
 export type { VovkSchema } from './types/core.js';
 export { HttpMethod, HttpStatus } from './types/enums.js';
