@@ -88,7 +88,8 @@ await describe('Response status', async () => {
   });
 
   await it('Keeps the status of the decorator in the schema, and no default', () => {
-    const schemaHandlers = (StatusController as unknown as { _handlers: Record<string, { status?: number }> })._handlers;
+    const schemaHandlers = (StatusController as unknown as { _handlers: Record<string, { status?: number }> })
+      ._handlers;
     strictEqual(schemaHandlers.action.status, 200);
     strictEqual(schemaHandlers.removed.status, 204);
     strictEqual('status' in schemaHandlers.created, false);

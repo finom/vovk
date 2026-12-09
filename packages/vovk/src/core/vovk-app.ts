@@ -10,6 +10,7 @@ import type {
 } from '../types/core.js';
 import { HttpMethod, HttpStatus } from '../types/enums.js';
 import type { VovkRequest } from '../types/request.js';
+import { type DecoratorLayer, getLayers, runLayers } from './create-decorator.js';
 import { getServingClasses } from './get-served-handlers.js';
 import { getResponseCause, HttpException, isHttpException, toResponseStatus } from './http-exception.js';
 import { JSONLinesResponder, Responder, setResponderHooks } from './json-lines-responder.js';
@@ -95,6 +96,7 @@ type SegmentHooks = {
   onError?: VovkControllerInternal['_onError'];
   onSuccess?: VovkControllerInternal['_onSuccess'];
   onBefore?: VovkControllerInternal['_onBefore'];
+  decorators?: DecoratorLayer[];
 };
 
 // the catch-all is the one array param, a dynamic parent folder such as [lang] adds string params
@@ -649,7 +651,15 @@ class VovkApp {
 
       await staticMethod._options?.before?.call(controller, req);
       await onBefore?.(req);
-      const result = await staticMethod.call(controller, req, methodParams);
+      const layers = getLayers(
+        controller,
+        staticMethod._controller ?? controller,
+        staticMethod._propertyKey ?? '',
+        this.#segments.get(segmentName)?.decorators
+      );
+      const result = await (layers
+        ? runLayers(layers, controller, req, () => staticMethod.call(controller, req, methodParams))
+        : staticMethod.call(controller, req, methodParams));
 
       if (result instanceof Response) {
         unsentBody = result.body;

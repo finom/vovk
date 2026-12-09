@@ -5,7 +5,7 @@ import type { KnownAny } from '../types/utils.js';
 import { toKebabCase } from '../utils/to-kebab-case.js';
 import { trimPath } from '../utils/trim-path.js';
 import { applyDecoratorAdapter } from './apply-decorator-adapter.js';
-import { getDecoratedMember } from './create-decorator.js';
+import { getDecoratedMember, getOwnClassLayers, withClassLayers, withLayersInit } from './create-decorator.js';
 import { getOwn } from './get-served-handlers.js';
 import { vovkApp } from './vovk-app.js';
 
@@ -77,7 +77,8 @@ const assignSchema = ({
       member._controller = controller;
       member._sourceMethod = target._sourceMethod ?? target;
       member.definition = target.definition;
-      member.fn = member._sourceMethod._createFn?.(member);
+      // fn() of a member runs the decorators above its class too
+      member.fn = member._sourceMethod._createFn?.(withClassLayers(controller, propertyKey, member));
       member.schema = target.schema;
       controller[propertyKey] = member;
     }
@@ -110,6 +111,8 @@ const assignSchema = ({
     return ((getDecoratedMember(controller, propertyKey) ?? member) as RouteHandler).call(this, req, params);
   } as RouteHandler;
   route._options = options;
+  route._controller = controller;
+  route._propertyKey = propertyKey;
   methods[path] = route;
 
   const handlersMetadata = getOwn(controller, '_handlersMetadata');
@@ -215,7 +218,15 @@ export function cloneControllerMetadata() {
     }
     const parent = Object.getPrototypeOf(c) as VovkController;
     const controller = c as unknown as VovkController;
-    controller._handlers = { ...getOwn(parent, '_handlers'), ...getOwn(controller, '_handlers') };
+    const ownHandlers = getOwn(controller, '_handlers');
+    // a decorator already above the child describes the members the child takes from its parent
+    const clonedHandlers = Object.fromEntries(
+      Object.entries(getOwn(parent, '_handlers') ?? {}).map(([propertyKey, handlerSchema]) => [
+        propertyKey,
+        withLayersInit(controller, getOwnClassLayers(controller, propertyKey), handlerSchema, propertyKey),
+      ])
+    );
+    controller._handlers = { ...clonedHandlers, ...ownHandlers };
     controller._handlersMetadata = {
       ...getOwn(parent, '_handlersMetadata'),
       ...getOwn(controller, '_handlersMetadata'),

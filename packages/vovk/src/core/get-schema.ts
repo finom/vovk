@@ -1,6 +1,7 @@
 import type { VovkController, VovkControllerSchema, VovkHandlerSchema, VovkSegmentSchema } from '../types/core.js';
 import { VovkSchemaIdEnum } from '../types/enums.js';
 import type { StaticClass } from '../types/utils.js';
+import { toSegmentLayers } from './create-decorator.js';
 import { getServedHandlers } from './get-served-handlers.js';
 
 // the body's JSON Schema is built here only for its content types, and one that can't be built gives none
@@ -41,6 +42,7 @@ export async function getSchema(options: {
   segmentName?: string;
   controllers: Record<string, StaticClass>;
   exposeValidation?: boolean;
+  decorators?: unknown[];
 }) {
   const exposeValidation = options?.exposeValidation ?? true;
   const emitSchema = options.emitSchema ?? true;
@@ -56,8 +58,9 @@ export async function getSchema(options: {
 
   const controllerEntries = Object.entries(options.controllers ?? {}) as [string, VovkController][];
   const controllers = new Set(controllerEntries.map(([, controller]) => controller));
+  const segmentLayers = toSegmentLayers(options.decorators);
   for (const [rpcModuleName, controller] of controllerEntries) {
-    const { handlers } = getServedHandlers(controller, controllers);
+    const { handlers } = getServedHandlers(controller, controllers, segmentLayers);
     schema.controllers[rpcModuleName] = await getControllerSchema(
       controller,
       rpcModuleName,

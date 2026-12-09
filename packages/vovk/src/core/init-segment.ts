@@ -1,8 +1,9 @@
 import type { VovkController } from '../types/core.js';
 import type { HttpMethod } from '../types/enums.js';
 import type { VovkRequest } from '../types/request.js';
-import type { StaticClass } from '../types/utils.js';
+import type { KnownAny, StaticClass } from '../types/utils.js';
 import { trimPath } from '../utils/trim-path.js';
+import { toSegmentLayers } from './create-decorator.js';
 import { getSchema } from './get-schema.js';
 import { getCatchAllPath, type VovkRouteParams, vovkApp } from './vovk-app.js';
 
@@ -14,6 +15,12 @@ export const initSegment = (options: {
   onError?: (err: Error, req: VovkRequest) => void | Promise<void>;
   onSuccess?: (resp: unknown, req: VovkRequest) => void | Promise<void>;
   onBefore?: (req: VovkRequest) => void | Promise<void>;
+  /**
+   * Decorators made with createDecorator that wrap every HTTP request of the segment, the first one outermost, before
+   * the decorators of the classes and of the members: `decorators: [authGuard()]`. A member or a class marked with
+   * `authGuard.skip()` is left out.
+   */
+  decorators?: ((target: KnownAny, propertyKeyOrContext?: unknown) => KnownAny)[];
 }) => {
   const segmentName = trimPath(options.segmentName ?? '');
   options.segmentName = segmentName;
@@ -33,6 +40,7 @@ export const initSegment = (options: {
     onError: options.onError,
     onSuccess: options.onSuccess,
     onBefore: options.onBefore,
+    decorators: toSegmentLayers(options.decorators),
   });
 
   async function GET_DEV(req: Request, data: { params: Promise<VovkRouteParams> }) {
