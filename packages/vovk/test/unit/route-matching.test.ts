@@ -1,6 +1,6 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
-import { get, initSegment, post, type VovkRequest } from 'vovk';
+import { del, get, initSegment, post, type VovkRequest } from 'vovk';
 
 type Handlers = ReturnType<typeof initSegment>;
 
@@ -38,6 +38,36 @@ await describe('Route matching', async () => {
     const handlers = segmentWith(['users/{id}', 'users/me']);
     deepStrictEqual((await json(handlers, 'users/me')).body, { name: 'users/me', params: {} });
     deepStrictEqual((await json(handlers, 'users/42')).body, { name: 'users/{id}', params: { id: '42' } });
+  });
+
+  await it('Keeps another method of a literal route away from a route with a param', async () => {
+    class NotificationController {
+      static readAll = echo('readAll');
+      static remove = echo('remove');
+      static list = echo('list');
+    }
+    post('notifications/read-all')(NotificationController, 'readAll');
+    del('notifications/{id}')(NotificationController, 'remove');
+    get('notifications/{id}')(NotificationController, 'list');
+    const handlers = initSegment({
+      segmentName: `routes-${segmentCount++}`,
+      controllers: { NotificationRPC: NotificationController },
+    });
+
+    const wrongMethod = await call(handlers, 'DELETE', 'notifications/read-all');
+    strictEqual(wrongMethod.status, 405);
+    strictEqual(wrongMethod.headers.get('allow'), 'POST');
+    strictEqual((await call(handlers, 'GET', 'notifications/read-all')).status, 405);
+    strictEqual((await call(handlers, 'HEAD', 'notifications/read-all')).status, 405);
+
+    deepStrictEqual((await json(handlers, 'notifications/read-all', 'POST')).body, { name: 'readAll', params: {} });
+    deepStrictEqual((await json(handlers, 'notifications/7', 'DELETE')).body, { name: 'remove', params: { id: '7' } });
+    deepStrictEqual((await json(handlers, 'notifications/7')).body, { name: 'list', params: { id: '7' } });
+    // a decoded "/" is no literal path
+    deepStrictEqual((await json(handlers, 'notifications/read-all%2Fx', 'DELETE')).body, {
+      name: 'remove',
+      params: { id: 'read-all/x' },
+    });
   });
 
   await it('Gives each new path its own params', async () => {

@@ -285,6 +285,7 @@ class VovkApp {
     this.#segments.set(segmentName, segment);
     // a segment initialized again, as on a dev reload, collects its handlers again
     this.#allHandlers.delete(segmentName);
+    this.#literalPaths.delete(segmentName);
   };
 
   // a segment set up without initSegment keeps its hooks on the controller
@@ -384,7 +385,15 @@ class VovkApp {
     return tree;
   };
 
-  #getHandler = ({ handlers, path }: { handlers: Record<string, Route>; path: string[] }) => {
+  #getHandler = ({
+    handlers,
+    path,
+    literalPaths,
+  }: {
+    handlers: Record<string, Route>;
+    path: string[];
+    literalPaths: Set<string>;
+  }) => {
     if (path.length === 0) {
       return { handler: Object.hasOwn(handlers, '') ? handlers[''] : null, methodParams: {} };
     }
@@ -400,6 +409,10 @@ class VovkApp {
         ? pathStr
         : null;
     let methodParams: Record<string, string> = {};
+
+    // a literal path belongs to its literal routes: with none for this method, the request gets 405, and no route
+    // with a param takes it, as DELETE users/{id} would take DELETE users/me
+    if (!methodKey && !hasEncodedSlash && literalPaths.has(pathStr)) return { handler: null, methodParams };
 
     if (!methodKey) {
       const tree = this.#getRouteTree(handlers);
@@ -464,11 +477,29 @@ class VovkApp {
     return segmentHandlers[httpMethod];
   };
 
+  // the paths of a segment's routes without params, of every method
+  #literalPaths = new Map<string, Set<string>>();
+
+  #getLiteralPaths = (segmentName: string) => {
+    let literalPaths = this.#literalPaths.get(segmentName);
+    if (!literalPaths) {
+      literalPaths = new Set();
+      for (const httpMethod of Object.values(HttpMethod)) {
+        for (const route of Object.keys(this.#getHandlers(httpMethod, segmentName))) {
+          if (!this.#getRouteShape(route).paramSegments.size) literalPaths.add(route);
+        }
+      }
+      this.#literalPaths.set(segmentName, literalPaths);
+    }
+    return literalPaths;
+  };
+
   #findRoute = (httpMethod: HttpMethod, segmentName: string, path: string[]) => {
-    let found = this.#getHandler({ handlers: this.#getHandlers(httpMethod, segmentName), path });
+    const literalPaths = this.#getLiteralPaths(segmentName);
+    let found = this.#getHandler({ handlers: this.#getHandlers(httpMethod, segmentName), path, literalPaths });
     // route.ts exports HEAD, so Next.js doesn't derive it from GET: a GET route answers it, HEAD drops the body
     if (!found.handler && httpMethod === HttpMethod.HEAD) {
-      found = this.#getHandler({ handlers: this.#getHandlers(HttpMethod.GET, segmentName), path });
+      found = this.#getHandler({ handlers: this.#getHandlers(HttpMethod.GET, segmentName), path, literalPaths });
     }
 
     const { conflictsWith, controller } = found.handler ?? {};
