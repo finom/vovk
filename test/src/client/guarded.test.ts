@@ -86,6 +86,14 @@ describe('Response status', () => {
   });
 });
 
+describe('QUERY method', () => {
+  it('Has its route in the schema and its URL in the client', () => {
+    const { find } = schema.segments.guarded.controllers.GuardedRPC.handlers;
+    deepStrictEqual([find.httpMethod, find.path], ['QUERY', 'find']);
+    strictEqual(GuardedRPC.find.getURL(), `${apiRoot}/guarded/items/find`);
+  });
+});
+
 describe('Error format', () => {
   it('Writes every error of the segment in the shape of the format', async () => {
     const unauthorized = await request('items');

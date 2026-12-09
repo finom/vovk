@@ -9,7 +9,7 @@ const controllers = {
 
 export type Controllers = typeof controllers;
 
-export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE, QUERY } = initSegment({
   segmentName: 'guarded',
   emitSchema: true,
   controllers,

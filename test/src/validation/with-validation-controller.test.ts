@@ -943,7 +943,7 @@ describe('Content-type validation: wildcard and partial wildcard', () => {
     strictEqual(wrong.status, 415);
 
     const right = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'text/plain' } });
-    strictEqual(right.status, 200);
+    strictEqual(right.status, 201);
     deepStrictEqual(await right.json(), { ok: true });
   });
 
@@ -951,7 +951,7 @@ describe('Content-type validation: wildcard and partial wildcard', () => {
     const endpoint = WithValidationRPC.handleContentTypeDisabled.getURL();
 
     const wrong = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' } });
-    strictEqual(wrong.status, 200);
+    strictEqual(wrong.status, 201);
     deepStrictEqual(await wrong.json(), { ok: true });
   });
 

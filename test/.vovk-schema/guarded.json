@@ -157,6 +157,59 @@
           "httpMethod": "POST",
           "status": 200
         },
+        "find": {
+          "validation": {
+            "body": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "operationObject": {
+            "responses": {
+              "401": {
+                "description": "401 Unauthorized",
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "required": [
+                        "error"
+                      ],
+                      "properties": {
+                        "error": {
+                          "type": "object",
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "properties": {
+                            "code": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "details": {}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "path": "find",
+          "httpMethod": "QUERY"
+        },
         "readAll": {
           "validation": {},
           "operationObject": {
@@ -355,6 +408,11 @@
         "ping": {
           "validation": {},
           "path": "ping",
+          "httpMethod": "GET"
+        },
+        "viaFn": {
+          "validation": {},
+          "path": "via-fn",
           "httpMethod": "GET"
         }
       }

@@ -12,7 +12,7 @@ describe('Input controller', () => {
     const q2 = 'query-2';
     const response = await request.post(`/input/foo/${a}/${b}/bar/${c}?q1=${q1}&q2=${q2}`).send(body);
 
-    strictEqual(response.status, 200);
+    strictEqual(response.status, 201);
 
     deepStrictEqual(response.body, { a, b, c, q1, q2, body });
   });

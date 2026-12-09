@@ -1,4 +1,15 @@
-import { createDecorator, del, get, HttpStatus, operation, post, prefix, procedure, type VovkRequest } from 'vovk';
+import {
+  createDecorator,
+  del,
+  get,
+  HttpStatus,
+  operation,
+  post,
+  prefix,
+  procedure,
+  query,
+  type VovkRequest,
+} from 'vovk';
 import { z } from 'zod';
 import { ApiError } from '../lib/error-format.ts';
 
@@ -42,6 +53,12 @@ export default class GuardedController {
   // a POST that creates nothing
   @post('search', { status: 200 })
   static search = procedure({ body: z.object({ text: z.string() }) }).handle(async (req) => ({
+    found: [(await req.vovk.body()).text],
+  }));
+
+  // a safe request with a body; Next.js has to serve the QUERY method for it to arrive
+  @query('find')
+  static find = procedure({ body: z.object({ text: z.string() }) }).handle(async (req) => ({
     found: [(await req.vovk.body()).text],
   }));
 
