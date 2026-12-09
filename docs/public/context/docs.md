@@ -4,7 +4,7 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 419578
+chars: 419579
 est_tokens: 104895
 ---
 
@@ -2157,7 +2157,7 @@ const config = {
 Every error of the segment then has that shape: a thrown error, failed validation, a missing route, a wrong method. The client throws what `parse` returns, so `catch` gets the same error the server threw.
 
 - `format` gets an `HttpException`. A subclass you threw arrives as itself, with its own fields. It returns the body, or a `Response` when the status or the headers change too.
-- `parse` gets the parsed body, or the text when the body is no JSON, and the `Response`.
+- `parse` gets the parsed body, or the text when the body is not JSON, and the `Response`.
 - `schema`, optional, is the JSON Schema of the body. OpenAPI shows it for the errors that `@operation.error` documents.
 - The file runs on the server and in the browser, so it imports no server-only code.
 - A segment can have its own format: `outputConfig.segments..imports.errorFormat`.
