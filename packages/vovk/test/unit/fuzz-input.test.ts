@@ -96,7 +96,7 @@ await describe('Fuzzing the input boundary', async () => {
             body = new URLSearchParams(fields);
           }
           const response = await call(handlers, 'POST', 'fuzz/form', { body });
-          strictEqual(response.status, 200);
+          strictEqual(response.status, 201);
           deepStrictEqual(await response.json(), JSON.parse(JSON.stringify(expected)));
         }
       ),

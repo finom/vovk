@@ -680,6 +680,8 @@ class VovkApp {
           req,
           ({ headers, readableStream }) =>
             new Response(readableStream, {
+              // a stream is 200 unless the route sets its status
+              status: staticMethod._options?.status,
               headers: { ...headersFromDecoratorOptions, ...headers },
             })
         );
@@ -709,7 +711,10 @@ class VovkApp {
 
       const responseBody = result ?? null;
       await onSuccess?.(responseBody, req);
-      return this.respond({ req, statusCode: 200, responseBody, options: staticMethod._options });
+      // HEAD of a GET route is 200 as GET is
+      const statusCode =
+        staticMethod._options?.status ?? (httpMethod === HttpMethod.POST ? HttpStatus.CREATED : HttpStatus.OK);
+      return this.respond({ req, statusCode, responseBody, options: staticMethod._options });
     } catch (e) {
       unsentBody?.cancel().catch(() => {});
       const { onError } = this.#getHooks(segmentName, route?.controller);

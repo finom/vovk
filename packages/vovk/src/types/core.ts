@@ -21,6 +21,8 @@ export type VovkHandlerSchema = {
     iteration?: VovkJSONSchemaBase;
   };
   operationObject?: VovkOperationObject;
+  // the status option of the HTTP decorator, when it is set
+  status?: number;
   misc?: Record<string, unknown>;
 };
 
@@ -104,6 +106,11 @@ export type VovkController = StaticClass &
   };
 
 export type DecoratorOptions = {
+  /**
+   * The status of the response when the handler returns data. 201 for POST and 200 for the other methods by default.
+   * A returned Response keeps its own status.
+   */
+  status?: number;
   cors?: boolean;
   headers?: Record<string, string>;
   staticParams?: Record<string, string>[];

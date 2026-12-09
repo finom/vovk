@@ -321,7 +321,7 @@ export function vovkSchemaToOpenAPI({
             ...(outputValidation
               ? {
                   responses: {
-                    200: {
+                    [h.status ?? (h.httpMethod === 'POST' ? 201 : 200)]: {
                       description: 'description' in outputValidation ? outputValidation.description : 'Success',
                       content: {
                         'application/json': {
@@ -336,7 +336,7 @@ export function vovkSchemaToOpenAPI({
             ...(iterationValidation
               ? {
                   responses: {
-                    200: {
+                    [h.status ?? 200]: {
                       description:
                         'description' in iterationValidation
                           ? iterationValidation.description

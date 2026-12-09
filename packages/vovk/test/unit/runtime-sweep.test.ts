@@ -1232,7 +1232,7 @@ describe('Runtime sweep', () => {
       post('ping')(PingController, 'ping');
       const handlers = initSegment({ segmentName: 'typed-ping', controllers: { PingController } });
 
-      strictEqual((await call(handlers, 'POST', 'ping')).status, 200);
+      strictEqual((await call(handlers, 'POST', 'ping')).status, 201);
       strictEqual(
         (await call(handlers, 'POST', 'ping', { headers: { 'content-type': 'application/json' }, body: '{}' })).status,
         415
@@ -1456,7 +1456,7 @@ describe('Runtime sweep', () => {
         headers: { 'content-type': 'application/json' },
       });
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), { body: { ownerId: 'me', title: 'Hello' }, text });
       deepStrictEqual(bodiesBefore, [{ ownerId: 'me', title: 'Hello' }]);
     });
@@ -1491,7 +1491,7 @@ describe('Runtime sweep', () => {
         headers: { 'content-type': 'application/json' },
       });
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), {
         result: { title: 'Hello' },
         cloned: text,
@@ -1529,7 +1529,7 @@ describe('Runtime sweep', () => {
 
       const response = await POST(req, { params: Promise.resolve({ vovk: ['create'] }) });
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), { body: { title: 'Hello' }, cloned: text });
     });
 
@@ -1546,7 +1546,7 @@ describe('Runtime sweep', () => {
       const handlers = initSegment({ segmentName: 'drafts', controllers: { DraftController } });
 
       const optional = await call(handlers, 'POST', 'optional');
-      strictEqual(optional.status, 200);
+      strictEqual(optional.status, 201);
       deepStrictEqual(await optional.json(), { body: 'none' });
       deepStrictEqual(await DraftController.optional.fn(), { body: 'none' });
 
@@ -1606,7 +1606,7 @@ describe('Runtime sweep', () => {
         const required = await postEmpty('required', headers);
 
         deepStrictEqual(await optional.json(), { body: 'none' }, JSON.stringify(headers));
-        strictEqual(optional.status, 200);
+        strictEqual(optional.status, 201);
         strictEqual(
           (await required.json()).message,
           'Validation failed. Invalid body: Invalid input: expected object, received undefined',
@@ -2164,7 +2164,7 @@ describe('Runtime sweep', () => {
       });
       const elapsed = Date.now() - started;
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), { name: 'x' });
       // the same byte count with distinct names parses in tens of ms; the quadratic path takes several seconds
       ok(elapsed < 3000, `parsing ${Math.round(body.length / 1024)} KB of repeated keys took ${elapsed} ms`);

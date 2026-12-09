@@ -86,16 +86,19 @@ const assignSchema = ({
   member._sourceMethod ??= member;
   const schema = member._sourceMethod._getSchema?.(controller);
   // a reused member carries what the decorators of its controller added, this controller's own decorators win
-  const { path: _path, httpMethod: _httpMethod, ...carried } = member.schema ?? {};
+  // the status is the route's as the path and the method are
+  const { path: _path, httpMethod: _httpMethod, status: _status, ...carried } = member.schema ?? {};
   const handlers = getOwn(controller, '_handlers');
+  const { status: _ownStatus, ...own } = (handlers?.[propertyKey] ?? {}) as Partial<VovkHandlerSchema>;
   controller._handlers = {
     ...handlers,
     [propertyKey]: {
       ...schema,
       ...carried,
-      ...(handlers?.[propertyKey] as Partial<VovkHandlerSchema>),
+      ...own,
       path,
       httpMethod,
+      ...(options?.status === undefined ? {} : { status: options.status }),
     },
   };
   // the schema of the RPC method, with what the decorators applied before this one added
