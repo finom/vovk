@@ -81,8 +81,11 @@ await describe('QUERY method', async () => {
       segments: { '': segment },
     } as unknown as VovkSchema);
     strictEqual(document.openapi, '3.2.0');
-    const operation = (document.paths?.['/api/search'] as Record<string, { requestBody?: unknown; responses?: object }>)
-      .query;
+    const paths = (document.paths ?? {}) as Record<
+      string,
+      Record<string, { requestBody?: unknown; responses?: object }>
+    >;
+    const operation = paths['/api/search'].query;
     strictEqual(typeof operation.requestBody, 'object');
     deepStrictEqual(Object.keys(operation.responses ?? {}), ['200']);
 
@@ -100,7 +103,8 @@ await describe('QUERY method', async () => {
       apiRoot: 'https://example.com',
       segmentName: 'search',
       getModuleName: () => 'SearchAPI',
-      getMethodName: ({ operationObject }) => String(operationObject.operationId),
+      getMethodName: ({ operationObject }: { operationObject: { operationId?: string } }) =>
+        String(operationObject.operationId),
       source: {
         object: {
           openapi: '3.2.0',
