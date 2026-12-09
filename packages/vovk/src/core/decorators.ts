@@ -269,3 +269,8 @@ export const head = createHTTPDecorator(HttpMethod.HEAD);
  * OPTIONS HTTP method decorator.
  */
 export const options = createHTTPDecorator(HttpMethod.OPTIONS);
+/**
+ * QUERY HTTP method decorator: a safe request with a body (RFC 10008). The route file has to export QUERY too, which
+ * needs a Next.js version that serves the method.
+ */
+export const query = createHTTPDecorator(HttpMethod.QUERY);

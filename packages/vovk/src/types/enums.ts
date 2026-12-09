@@ -9,6 +9,8 @@ export enum HttpMethod {
   DELETE = 'DELETE',
   HEAD = 'HEAD',
   OPTIONS = 'OPTIONS',
+  /** A safe request with a body, RFC 10008 */
+  QUERY = 'QUERY',
 }
 
 /**

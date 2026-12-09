@@ -176,6 +176,7 @@ class VovkApp {
     DELETE: new WeakMap(),
     HEAD: new WeakMap(),
     OPTIONS: new WeakMap(),
+    QUERY: new WeakMap(),
   };
 
   GET = async (req: Request, data: { params: Promise<VovkRouteParams> }, segmentName: string) =>
@@ -199,6 +200,9 @@ class VovkApp {
 
   OPTIONS = async (req: Request, data: { params: Promise<VovkRouteParams> }, segmentName: string) =>
     this.#callMethod({ httpMethod: HttpMethod.OPTIONS, req, params: await data.params, segmentName });
+
+  QUERY = async (req: Request, data: { params: Promise<VovkRouteParams> }, segmentName: string) =>
+    this.#callMethod({ httpMethod: HttpMethod.QUERY, req, params: await data.params, segmentName });
 
   // synchronous, so a body JSON can't serialize throws where the handler's errors are caught
   respond = ({
@@ -552,6 +556,7 @@ class VovkApp {
       HttpMethod.PUT,
       HttpMethod.PATCH,
       HttpMethod.DELETE,
+      HttpMethod.QUERY,
       HttpMethod.OPTIONS,
     ]) {
       const { handler } = this.#findRoute(httpMethod, segmentName, path);

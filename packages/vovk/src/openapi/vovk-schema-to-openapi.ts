@@ -160,6 +160,7 @@ export function vovkSchemaToOpenAPI({
   reExports: VovkOutputConfig['reExports'];
 } {
   const paths: PathsObject = {};
+  let hasQueryOperation = false;
   const {
     openAPIObject,
     samples: samplesConfig,
@@ -275,7 +276,9 @@ export function vovkSchemaToOpenAPI({
             .filter((name) => !pathParameters?.some((parameter) => parameter.name === name))
             .map((name) => ({ name, in: 'path', required: true, schema: { type: 'string' } }));
           paths[path] = paths[path] ?? {};
-          const httpMethod = h.httpMethod.toLowerCase() as Lowercase<HttpMethod>;
+          // the types are OpenAPI 3.1, where a path item has no query operation yet
+          const httpMethod = h.httpMethod.toLowerCase() as Lowercase<Exclude<HttpMethod, HttpMethod.QUERY>>;
+          if (h.httpMethod.toUpperCase() === 'QUERY') hasQueryOperation = true;
           paths[path][httpMethod] ??= {};
           paths[path][httpMethod] = {
             ...h.operationObject,
@@ -404,6 +407,8 @@ export function vovkSchemaToOpenAPI({
     origin,
     openAPIObject: {
       ...openAPIObject,
+      // a path item has a query operation since OpenAPI 3.2
+      ...(hasQueryOperation && /^3\.[01]\./.test(openAPIObject?.openapi ?? '') ? { openapi: '3.2.0' } : {}),
       components: {
         ...openAPIObject?.components,
         schemas: {

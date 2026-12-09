@@ -488,7 +488,7 @@ class ApiClient:
     def make_api_request(
         self,
         url: str,
-        http_method: Literal['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'],
+        http_method: Literal['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD', 'QUERY'],
         body: Optional[Any] = None,
         query: Optional[Any] = None,
         params: Optional[Any] = None,

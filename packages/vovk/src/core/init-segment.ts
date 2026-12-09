@@ -71,5 +71,6 @@ export const initSegment = (options: {
     DELETE: (req, data) => vovkApp.DELETE(req, data, segmentName),
     HEAD: (req, data) => vovkApp.HEAD(req, data, segmentName),
     OPTIONS: (req, data) => vovkApp.OPTIONS(req, data, segmentName),
+    QUERY: (req, data) => vovkApp.QUERY(req, data, segmentName),
   } satisfies Record<HttpMethod, (req: Request, data: { params: Promise<VovkRouteParams> }) => Promise<unknown>>;
 };
