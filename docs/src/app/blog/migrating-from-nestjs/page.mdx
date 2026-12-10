@@ -1,0 +1,112 @@
+---
+title: "Migrating from NestJS to Vovk.ts"
+description: "What moves when a NestJS back end goes into a Next.js app with Vovk.ts, what each part becomes, and what stays behind."
+date: "December 10, 2026"
+---
+
+# Migrating from NestJS to Vovk.ts
+
+A NestJS back end next to a Next.js front end is two servers to deploy, with CORS between them. Each field is written as a `class-validator` rule, again as `@ApiProperty`, and again as a type on the front end. With Vovk.ts the API lives in the Next.js app: one server, and one Zod schema that validates the request, types the client and fills the OpenAPI document.
+
+Vovk.ts 4.2 adds what a NestJS app expects to find on the other side, and a skill that does the move.
+
+## Let your agent do it
+
+```sh copy
+npx skills add finom/vovk
+```
+
+Then ask your coding agent to move the API to Vovk.ts. The migrate skill makes it record what every endpoint answers today, move the app one module at a time, and compare the answers at the end.
+
+We ran it on a NestJS app with 99 endpoints and sent both apps the same 10,296 checks. The NestJS app passed 10,295. The migrated one passed the same 10,295.
+
+## What moves
+
+The whole HTTP API moves, and the URLs, status codes and bodies stay as they are.
+
+| NestJS | Vovk.ts |
+|---|---|
+| Controller | A controller with static methods |
+| Provider (`@Injectable`) | A service: a class with static methods, imported where it is used |
+| Module | A folder |
+| DTO with `class-validator` | A Zod schema on the [procedure](/procedure) |
+| `@UseGuards` on a method or a class | A [decorator](/decorator) on the method or above the class |
+| Global guard with `@Public()` | `initSegment({ decorators })` and `.skip()` |
+| Interceptor | A decorator that wraps `next()` |
+| Exception filter | [`errorFormat`](/response#error-format) |
+| `@HttpCode(204)` | `@del('{id}', { status: 204 })` |
+| `@nestjs/swagger` decorators | The schemas and [`@operation`](/openapi) |
+
+A NestJS controller:
+
+```ts showLineNumbers copy
+@Controller('cats')
+@UseGuards(AuthGuard)
+export class CatsController {
+  constructor(private readonly catsService: CatsService) {}
+
+  @Post()
+  @Roles('admin')
+  create(@Body() dto: CreateCatDto) {
+    return this.catsService.create(dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.catsService.remove(id);
+  }
+}
+```
+
+The same controller in Vovk.ts:
+
+```ts showLineNumbers copy
+@authGuard()
+@prefix('cats')
+export default class CatController {
+  @post()
+  @roles('admin')
+  static create = procedure({ body: CreateCat }).handle(async ({ vovk }) => CatService.create(await vovk.body()));
+
+  @del('{id}', { status: 204 })
+  static remove = procedure({ params: z.object({ id: z.coerce.number().int() }) }).handle(async (_req, { id }) => {
+    await CatService.remove(id);
+  });
+}
+```
+
+POST answers 201, as it does in NestJS.
+
+An app with its own error body keeps it. One object writes the error on the server and reads it in the generated client:
+
+```ts showLineNumbers copy filename="src/lib/error-format.ts"
+import { HttpException, type VovkErrorFormat } from 'vovk';
+
+export const errorFormat = {
+  format: (error) => ({ statusCode: error.statusCode, message: error.message, error: 'Error' }),
+  parse: (body, response) => new HttpException(response.status, body.message),
+} satisfies VovkErrorFormat<{ statusCode: number; message: string; error: string }>;
+```
+
+## What goes away
+
+The dependency injection container, the module files and the second server. The front end stops writing `fetch` calls by hand: it imports a client generated from the controllers.
+
+```ts showLineNumbers copy
+import { CatRPC } from '@/client';
+
+const cat = await CatRPC.create({ body: { name: 'Tom', age: 3 } });
+```
+
+## What stays behind
+
+Next.js route handlers don't hold sockets or run background jobs. WebSocket gateways, queue workers, cron jobs and microservice transports stay in a small worker process that imports the same services. GraphQL resolvers are not covered.
+
+## Update
+
+```sh copy
+npm i vovk@latest vovk-cli@latest
+```
+
+The changes of 4.2 are in the [changelog](https://github.com/finom/vovk/blob/main/packages/vovk/CHANGELOG.md).
