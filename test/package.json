@@ -23,13 +23,13 @@
   },
   "dependencies": {
     "@testing-library/react": "^16.3.3",
-    "@valibot/to-json-schema": "^1.8.0",
-    "arktype": "^2.2.10",
+    "@valibot/to-json-schema": "^1.8.1",
+    "arktype": "^3.0.5",
     "react": "^19",
     "react-dom": "^19",
     "reflect-metadata": "^0.2.2",
-    "tsdown": "^0.23.0",
-    "valibot": "^1.5.0",
+    "tsdown": "^0.23.8",
+    "valibot": "^1.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -42,7 +42,7 @@
     "autoprefixer": "^10",
     "openapi3-ts": "^4.6.2",
     "postcss": "^8",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "standard-tool": "^0.1.1",
     "supertest": "^7.3.2",
     "tailwindcss": "^4"
