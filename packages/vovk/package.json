@@ -74,15 +74,15 @@
   },
   "devDependencies": {
     "@typescript/typescript6": "^6.0.2",
-    "@valibot/to-json-schema": "^1.8.0",
+    "@valibot/to-json-schema": "^1.8.1",
     "ajv": "^8.20.0",
-    "arktype": "^2.2.10",
+    "arktype": "^3.0.5",
     "fast-check": "^4.11.0",
-    "next": "^16.4.6",
+    "next": "^16.5.1",
     "openapi3-ts": "^4.6.2",
     "standard-tool": "^0.1.1",
     "type-fest": "^6.0.3",
-    "valibot": "^1.5.0",
+    "valibot": "^1.6.0",
     "zod": "^4.6.7"
   }
 }
