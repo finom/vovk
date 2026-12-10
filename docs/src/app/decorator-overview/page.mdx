@@ -43,7 +43,7 @@ export default class UserController {
 - `staticParams?: Record<string, string>[]`: for `@get` only, the static params for `generateStaticParams()`. See [Static Segment](/static-segment).
 - `before?: (req: VovkRequest) => unknown`: runs on an HTTP request before the segment's [`onBefore`](/segment#creating-segments), the custom decorators and the handler, with the controller as `this`; an error it throws becomes the response.
 
-`@query()` is for the [QUERY method](https://www.rfc-editor.org/rfc/rfc10008): a safe request with a body, such as a search too large for a URL. Next.js doesn't serve the method yet. When it does, add `QUERY` to the handlers that **route.ts** exports from `initSegment`.
+`@query()` is for the [QUERY method](https://www.rfc-editor.org/rfc/rfc10008): a safe request with a body, such as a search too large for a URL. It needs `QUERY` among the handlers that **route.ts** exports from `initSegment`.
 
 ### Auto-Generated Paths
 
