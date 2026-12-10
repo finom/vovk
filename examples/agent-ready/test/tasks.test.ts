@@ -58,7 +58,7 @@ describe('HTTP', () => {
 
   it('creates and lists tasks for the token owner', async () => {
     const created = await POST(request('POST', 'token-bob', { title: 'Write tests' }), context('tasks'));
-    assert.equal(created.status, 200);
+    assert.equal(created.status, 201);
     const { id } = await created.json();
 
     const bobs = await (await GET(request('GET', 'token-bob'), context('tasks'))).json();

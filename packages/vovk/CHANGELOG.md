@@ -4,6 +4,23 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.2.0 - 2026-12-10
+
+### Added
+
+- A decorator made with `createDecorator` works above a class and in `initSegment({ decorators })`; its `.skip()` leaves a member or a class out ([#172](https://github.com/finom/vovk/pull/172))
+- The `status` option of the HTTP decorators sets the status of a plain answer: `@del('{id}', { status: 204 })`; the OpenAPI document lists the response under it ([#172](https://github.com/finom/vovk/pull/172))
+- `errorFormat` of `initSegment`: `format` shapes the error answers on the server, `parse` reads them in the client, which loads it through `outputConfig.imports.errorFormat` ([#172](https://github.com/finom/vovk/pull/172))
+- `@query()` and `HttpMethod.QUERY` for the QUERY method (RFC 10008); Next.js doesn't serve the method yet ([#172](https://github.com/finom/vovk/pull/172))
+
+### Changed
+
+- POST answers 201 for plain data, 200 before; `@post('x', { status: 200 })` keeps 200 ([#172](https://github.com/finom/vovk/pull/172))
+
+### Fixed
+
+- A literal path with no route for the request's method answers 405 with `Allow`, where a route with a param at the same place took the request ([#172](https://github.com/finom/vovk/pull/172))
+
 ## 4.1.5 - 2026-12-08
 
 ### Fixed
