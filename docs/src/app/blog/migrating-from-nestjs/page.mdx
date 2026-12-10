@@ -18,8 +18,6 @@ npx skills add finom/vovk
 
 Then ask your coding agent to move the API to Vovk.ts. The migrate skill makes it record what every endpoint answers today, move the app one module at a time, and compare the answers at the end.
 
-We ran it on a NestJS app with 99 endpoints and sent both apps the same 10,296 checks. The NestJS app passed 10,295. The migrated one passed the same 10,295.
-
 ## What moves
 
 The whole HTTP API moves, and the URLs, status codes and bodies stay as they are.
