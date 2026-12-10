@@ -66,7 +66,7 @@
     "vovk": "^4.2.0",
     "vovk-ajv": "^0.2.1",
     "vovk-python": "^0.0.6",
-    "vovk-rust": "^0.0.6",
+    "vovk-rust": "^0.0.7",
     "yaml": "^2.9.1",
     "zod": "^4.6.7",
     "zod-from-json-schema": "^0.5.6",
