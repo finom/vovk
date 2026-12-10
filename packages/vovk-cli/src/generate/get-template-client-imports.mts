@@ -7,6 +7,7 @@ import { toImportPath } from '../utils/to-import-path.mjs';
 export type ClientImports = {
   fetcher: string;
   validateOnClient: string | null;
+  errorFormat: string | null;
   createRPC: string;
 };
 
@@ -51,6 +52,7 @@ export function getTemplateClientImports({
   const imports = {
     fetcher: configImports?.fetcher ?? 'vovk/fetcher',
     validateOnClient: configImports?.validateOnClient ?? null,
+    errorFormat: configImports?.errorFormat ?? null,
     createRPC: configImports?.createRPC ?? 'vovk/create-rpc',
   };
 
@@ -71,6 +73,7 @@ export function getTemplateClientImports({
       fetcher: getImportPath(imports.fetcher),
       createRPC: getImportPath(imports.createRPC),
       validateOnClient: imports.validateOnClient ? getImportPath(imports.validateOnClient) : null,
+      errorFormat: imports.errorFormat ? getImportPath(imports.errorFormat) : null,
     },
     segmentedClient: Object.fromEntries(
       Object.values(fullSchema.segments).map((segment) => [
@@ -80,6 +83,9 @@ export function getTemplateClientImports({
           createRPC: getImportPath(imports.createRPC, segment.segmentName || ROOT_SEGMENT_FILE_NAME),
           validateOnClient: imports.validateOnClient
             ? getImportPath(imports.validateOnClient, segment.segmentName || ROOT_SEGMENT_FILE_NAME)
+            : null,
+          errorFormat: imports.errorFormat
+            ? getImportPath(imports.errorFormat, segment.segmentName || ROOT_SEGMENT_FILE_NAME)
             : null,
         },
       ])

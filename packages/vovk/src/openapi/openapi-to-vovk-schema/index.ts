@@ -23,7 +23,8 @@ import { normalizeSwagger2 } from './normalize-swagger-2.js';
 import { pruneComponentsSchemas } from './prune-components-schemas.js';
 
 // the Path Item fields that hold an operation; fetch refuses TRACE, so it has no client method
-const OPERATION_METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch']);
+// query is the QUERY method of OpenAPI 3.2
+const OPERATION_METHODS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'query']);
 
 const BODY_CONTENT_TYPES: ContentType[] = [
   'application/json',

@@ -7,11 +7,11 @@ description: Vovk.ts essentials — ALWAYS load first for any Vovk.ts task, incl
 
 What a typical API build needs. Every fact here matches vovk 4.1's code: don't read `node_modules/vovk*` to check it (version, exports, CLI), and don't `WebFetch` vovk.dev. If something is missing, say so. The installed version is the `vovk` entry in `package.json` (`require('vovk/package.json')` throws: the file isn't exported); the `vovk` bin is in `node_modules/.bin`.
 
-Deeper topics, one skill each: `procedure` (`.fn()`, content types, uploads, downloads, server actions), `decorators` (auth, `meta`, stacking), `segment` (several or static segments), `rpc` (client options, fetcher), `openapi` (`@operation`, Scalar), `jsonlines` (streaming), `tools` (AI tools, MCP), `config`, `init`, `bundle`, `mixins`, `multitenant`, `python`, `rust`.
+Deeper topics, one skill each: `procedure` (`.fn()`, content types, uploads, downloads, server actions), `decorators` (auth, `meta`, stacking), `segment` (several or static segments), `rpc` (client options, fetcher), `openapi` (`@operation`, Scalar), `jsonlines` (streaming), `tools` (AI tools, MCP), `config`, `init`, `migrate` (moving an existing API to Vovk.ts: route handlers, NestJS, any framework), `bundle`, `mixins`, `multitenant`, `python`, `rust`.
 
 ## What `vovk` exports
 
-- Values: `procedure`, `initSegment`, `get`, `post`, `put`, `patch`, `del`, `head`, `options`, `prefix`, `operation`, `createDecorator`, `HttpException`, `HttpStatus`, `HttpMethod`, `JSONLinesResponder`, `progressive`, `toDownloadResponse`, `controllersToStaticParams`, `multitenant`, `deriveTools`, `ToModelOutput`, `cloneControllerMetadata`.
+- Values: `procedure`, `initSegment`, `get`, `post`, `put`, `patch`, `del`, `head`, `options`, `query`, `prefix`, `operation`, `createDecorator`, `HttpException`, `HttpStatus`, `HttpMethod`, `JSONLinesResponder`, `progressive`, `toDownloadResponse`, `controllersToStaticParams`, `multitenant`, `deriveTools`, `ToModelOutput`, `cloneControllerMetadata`.
 - Types: `VovkRequest`, `VovkBody`, `VovkQuery`, `VovkParams`, `VovkInput`, `VovkOutput`, `VovkIteration`, `VovkReturnType`, `VovkYieldType`, `VovkConfig`, `VovkSchema`, and a few more for tools and streams.
 - Other entry points: `vovk/fetcher` (`fetcher`, `createFetcher`), `vovk/create-rpc`, `vovk/create-validate-on-client`.
 
@@ -43,7 +43,6 @@ export const { GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS } = initSegment({ co
 ```ts
 // src/modules/article/article-controller.ts
 import { get, post, prefix, procedure, operation, HttpException, HttpStatus } from 'vovk';
-import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import ArticleService from './article-service';
 
@@ -73,7 +72,7 @@ export default class ArticleController {
   @post()                                   // POST /api/articles, 201
   static create = procedure({
     body: z.object({ title: z.string().min(1) }),
-  }).handle(async ({ vovk }) => NextResponse.json(ArticleService.create(await vovk.body()), { status: 201 }));
+  }).handle(async ({ vovk }) => ArticleService.create(await vovk.body()));
 }
 ```
 
@@ -92,21 +91,9 @@ A path equal to a route with no params gets that route, whatever the order (`use
 
 ## Responses
 
-- A returned value is sent as JSON with status 200. `undefined` and `null` send `null`.
-- A returned `Response` is sent as it is: `NextResponse.json(data, { status: 201 })` (from `next/server`, so the client keeps the body type), `new Response(null, { status: 204 })`, or with headers.
-- With an `output` schema, return the data instead: the output check runs on the returned value, so a `Response` fails it with a 500. Set the status in a decorator, which gets the data after the check:
-
-```ts
-import { createDecorator } from 'vovk';
-
-export const status = createDecorator(async (_req, next, code: number) => {
-  const data = await next();
-  return code === 204 ? new Response(null, { status: 204 }) : Response.json(data, { status: code });
-});
-
-// @post() @status(201) static create = procedure({ body, output }).handle(...)
-```
-
+- A returned value is sent as JSON with status 200, or 201 from a `@post` route. `undefined` and `null` send `null`.
+- The `status` option of the HTTP decorator sets another status: `@post('search', { status: 200 })` for a POST that creates nothing, `@del('{id}', { status: 204 })` (no body is sent with 204). It works with an `output` schema too.
+- A returned `Response` is sent as it is, with its own status: `NextResponse.json(data, { status: 202 })` (from `next/server`, so the client keeps the body type), or one with headers. With an `output` schema return the data instead: the output check runs on the returned value, so a `Response` fails it with a 500.
 - HEAD gets the GET route's status and headers, without a body.
 
 ## Errors
@@ -138,52 +125,51 @@ Order: `onBefore`, the decorators, then the procedure's checks (content type, bo
 
 ### A different error format
 
-The body above is vovk's format, and the client relies on it. When a spec requires another error body, map it in `route.ts`. Every error, including 404 and 405, passes through there:
+The body above is vovk's format. When a spec requires another error body, write one object: `format` makes the body on the server, `parse` reads it in the generated client.
 
 ```ts
-// src/app/api/[[...vovk]]/route.ts
-const handlers = initSegment({ controllers });
+// src/lib/error-format.ts: loaded by the server and the browser, so no server-only imports
+import { HttpException, type VovkErrorFormat } from 'vovk';
 
-type VovkError = { statusCode: number; message: string; cause?: { issues?: { message: string; path?: (string | number)[] }[] } };
-
-// your format: status and body from vovk's error
-function toApiError(err: VovkError) {
-  return { status: err.statusCode, body: { error: { message: err.message } } };
-}
-
-const withApiErrors =
-  <T extends (...args: never[]) => Promise<Response>>(handler: T) =>
-  (async (...args: Parameters<T>) => {
-    const res = await handler(...args);
-    if (res.ok || !res.headers.get('content-type')?.includes('application/json')) return res;
-    const err = await res.clone().json().catch(() => null);
-    if (!err?.isError) return res; // a Response a handler built itself
-    const { status, body } = toApiError(err);
-    const headers = new Headers(res.headers);
-    headers.delete('content-length');
-    return Response.json(body, { status, headers });
-  }) as T;
-
-export const GET = withApiErrors(handlers.GET);
-export const POST = withApiErrors(handlers.POST);
-// PUT, PATCH, DELETE, HEAD, OPTIONS the same way
+export const errorFormat = {
+  format: (error) => ({ error: { code: error.statusCode, message: error.message, details: error.cause } }),
+  parse: ({ error }, response) => new HttpException(response.status, error.message, error.details),
+} satisfies VovkErrorFormat<{ error: { code: number; message: string; details?: unknown } }>;
 ```
+
+```ts
+// route.ts
+export const { GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS } = initSegment({ controllers, errorFormat });
+```
+
+```js
+// vovk.config.mjs: the generated client imports the same file
+outputConfig: { imports: { errorFormat: './src/lib/error-format.ts' } }
+```
+
+- Every error of the segment gets that body with the error's status: thrown errors, validation (`error.cause.issues`), 404 for no route, 405.
+- `format` gets an `HttpException`; a subclass you threw (`class ApiError extends HttpException` with a `code` field) arrives as itself. Return a `Response` to change the status or the headers too.
+- `parse` gets the parsed JSON body (the text, when it isn't JSON) and the `Response`; the client throws what it returns, so `catch` gets the same class the server threw.
+- An optional `schema` (JSON Schema of the body) replaces vovk's error schema in OpenAPI for the errors `@operation.error` documents.
+- One segment only: `outputConfig.segments.<name>.imports.errorFormat`.
 
 A decorator can also catch errors for its own procedures: `next()` throws the `HttpException` (a validation error's `cause.issues` holds the library's own issues), and the decorator returns any `Response`. It doesn't see 404, 405 or errors from other decorators above it.
 
-With another error body, the client still throws `HttpException` with the HTTP status. It takes the message from the body's `message`, or from the dot path in `@operation({ 'x-errorMessageKey': 'error.message' })`.
+A client without `parse` still throws `HttpException` with the HTTP status and takes the message from the body's `message`. For an [OpenAPI mixin](https://vovk.dev/mixins) set the path of the message with `errorMessageKey` in the mixin's config.
 
 ## CORS
 
-`@get('x', { cors: true })` adds `access-control-allow-origin: *` and `access-control-allow-headers: content-type, authorization, x-meta` to that route's responses, errors included, and answers its preflight (200, with `access-control-allow-methods`). `route.ts` must export `OPTIONS`. A 404 for an unknown path gets no CORS headers. For every route at once, export your own `OPTIONS` and add the headers in the `route.ts` wrapper above, or in Next.js middleware.
+`@get('x', { cors: true })` adds `access-control-allow-origin: *` and `access-control-allow-headers: content-type, authorization, x-meta` to that route's responses, errors included, and answers its preflight (200, with `access-control-allow-methods`). `route.ts` must export `OPTIONS`. A 404 for an unknown path gets no CORS headers. For every route at once, add the headers in Next.js middleware (`proxy.ts`).
 
 ## Decorators
 
-`createDecorator(handler)` returns a decorator factory: `const auth = createDecorator(async (req, next, role?: string) => …)`, applied as `@auth()` or `@auth('admin')` (always called). `req` is a `VovkRequest`, `next: () => Promise<unknown>`, and the extra parameters are what the factory takes, type-checked at the call site. An optional second argument, `initHandler`, adds to the procedure's schema (as `@operation` does) and runs no code per request. `next()` returns the handler's value, after the `output` check, or throws. What the decorator returns is the response: a value is sent as JSON with 200, a `Response` as it is. Decorators written higher run first; the HTTP decorator's position among them doesn't matter. Request state: `req.vovk.meta<T>(value?: T | null): T` merges `value` into the request's meta and returns it; `req.vovk.meta<T>()` reads it, `null` clears it. A helper that takes the request types it `VovkRequest` (from `vovk`). Auth patterns: `decorators` skill.
+`createDecorator(handler)` returns a decorator factory: `const auth = createDecorator(async (req, next, role?: string) => …)`, applied as `@auth()` or `@auth('admin')` (always called). `req` is a `VovkRequest`, `next: () => Promise<unknown>`, and the extra parameters are what the factory takes, type-checked at the call site. An optional second argument, `initHandler`, adds to the procedure's schema (as `@operation` does) and runs no code per request. `next()` returns the handler's value, after the `output` check, or throws. What the decorator returns is the response: a value is sent as JSON with the route's status, a `Response` as it is. Decorators written higher run first; the HTTP decorator's position among them doesn't matter.
+
+The same decorator goes above a controller class, where it wraps every route of the class before the members' decorators (`@auth() @prefix('users') export default class …`), or into `initSegment({ controllers, decorators: [auth()] })`, where it wraps every HTTP request of the segment before the class ones. `@auth.skip()` above a member or a class leaves it out. `fn()` of a controller member runs the decorators of its class and its own, not the segment's. Request state: `req.vovk.meta<T>(value?: T | null): T` merges `value` into the request's meta and returns it; `req.vovk.meta<T>()` reads it, `null` clears it. A helper that takes the request types it `VovkRequest` (from `vovk`). Auth patterns: `decorators` skill.
 
 ## Schema, client and OpenAPI
 
 - `.vovk-schema/` comes from the running dev server. After changing controllers, run `PORT=<port> npx vovk dev --next-dev --exit`: it starts Next.js, writes `.vovk-schema/` and the client, stops, and exits with 1 on failure. `npx vovk generate` only rebuilds the client from the existing `.vovk-schema/`; `npm run build` runs it first (`prebuild`).
 - The client is in `src/client`, imported as `@/client`: `await ArticleRPC.get({ params: { slug } })`, with `body` and `query` the same way. Its `apiRoot` is `/api`; outside a browser pass a full URL: `ArticleRPC.get({ params, apiRoot: 'http://localhost:3000/api' })`, or `ArticleRPC.withDefaults({ apiRoot })`.
 - A plain Node script can't load the client (TypeScript with extensionless imports); run it with `tsx`: `npx tsx scripts/smoke.ts`. Use `.ts` with an `async function main()`, not `.mts`: the project isn't `"type": "module"`, so in an `.mts` file a default import of a project file (a controller) arrives as `{ default }`. A script can call a procedure without a server: `await UserController.getUser.fn({ params })`. tsx loads no `.env` file: `npx tsx --env-file=.env.local scripts/smoke.ts`. Next.js never overrides a variable already set in the shell, so a shell `DATABASE_URL` wins over `.env.local`. In such a script, check an error's `statusCode`: `instanceof HttpException` can fail there, since tsx may load vovk twice.
-- The OpenAPI document: `import { openapi } from '@/client/openapi'` (also `src/client/openapi.json`). It lists only procedures with an `@operation` decorator. The `output` schema becomes `responses.200`; add other responses with `@operation({ responses: { 201: { description: 'Created' } } })`, merged over it. Serve it from a procedure that returns `openapi`.
+- The OpenAPI document: `import { openapi } from '@/client/openapi'` (also `src/client/openapi.json`). It lists only procedures with an `@operation` decorator. The `output` schema becomes the response under the route's status (`200`, `201` for `@post`, or the `status` option); add other responses with `@operation({ responses: { 201: { description: 'Created' } } })`, merged over it. Serve it from a procedure that returns `openapi`.

@@ -1,4 +1,5 @@
 import type { OpenAPIObject } from 'openapi3-ts/oas31';
+import type { HttpException } from '../core/http-exception.js';
 import type { Responder } from '../core/json-lines-responder.js';
 import type { VovkPackageJson, VovkStrictConfig } from './config.js';
 import type { HttpStatus, VovkSchemaIdEnum } from './enums.js';
@@ -21,6 +22,8 @@ export type VovkHandlerSchema = {
     iteration?: VovkJSONSchemaBase;
   };
   operationObject?: VovkOperationObject;
+  // the status option of the HTTP decorator, when it is set
+  status?: number;
   misc?: Record<string, unknown>;
 };
 
@@ -80,6 +83,20 @@ export type VovkErrorResponse = {
   isError: true;
 };
 
+/**
+ * Another shape for error responses, given to initSegment and, through the `errorFormat` import of the config, to the
+ * client: `format` writes an error on the server, `parse` reads it back on the client.
+ * @see https://vovk.dev/response#error-format
+ */
+export type VovkErrorFormat<TBody = KnownAny> = {
+  /** Server: the body of the response for an error, sent with the error's status, or a whole Response */
+  format: (error: HttpException, req: VovkRequest) => TBody | Response | Promise<TBody | Response>;
+  /** Client: the error to throw for a response that is not ok; the body is the parsed JSON, or the text if it's none */
+  parse: (body: TBody, response: Response) => unknown;
+  /** JSON Schema of the body, for the error responses in OpenAPI */
+  schema?: VovkJSONSchemaBase;
+};
+
 export type StreamAbortMessage = {
   isError: true;
   reason: KnownAny;
@@ -104,6 +121,11 @@ export type VovkController = StaticClass &
   };
 
 export type DecoratorOptions = {
+  /**
+   * The status of the response when the handler returns data. 201 for POST and 200 for the other methods by default.
+   * A returned Response keeps its own status.
+   */
+  status?: number;
   cors?: boolean;
   headers?: Record<string, string>;
   staticParams?: Record<string, string>[];
@@ -115,6 +137,9 @@ export type RouteHandler = ((
   params: Record<string, string>
 ) => Response | Promise<Response> | Responder | Promise<Responder> | Iterable<unknown> | AsyncIterable<unknown>) & {
   _options?: DecoratorOptions;
+  // the class whose HTTP decorator made the route, and its member
+  _controller?: VovkController;
+  _propertyKey?: string;
 };
 
 export type ControllerStaticMethod<

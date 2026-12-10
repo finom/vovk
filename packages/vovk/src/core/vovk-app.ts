@@ -6,10 +6,12 @@ import type {
   RouteHandler,
   VovkController,
   VovkControllerInternal,
+  VovkErrorFormat,
   VovkErrorResponse,
 } from '../types/core.js';
 import { HttpMethod, HttpStatus } from '../types/enums.js';
 import type { VovkRequest } from '../types/request.js';
+import { type DecoratorLayer, getLayers, runLayers } from './create-decorator.js';
 import { getServingClasses } from './get-served-handlers.js';
 import { getResponseCause, HttpException, isHttpException, toResponseStatus } from './http-exception.js';
 import { JSONLinesResponder, Responder, setResponderHooks } from './json-lines-responder.js';
@@ -95,6 +97,8 @@ type SegmentHooks = {
   onError?: VovkControllerInternal['_onError'];
   onSuccess?: VovkControllerInternal['_onSuccess'];
   onBefore?: VovkControllerInternal['_onBefore'];
+  decorators?: DecoratorLayer[];
+  errorFormat?: VovkErrorFormat;
 };
 
 // the catch-all is the one array param, a dynamic parent folder such as [lang] adds string params
@@ -172,6 +176,7 @@ class VovkApp {
     DELETE: new WeakMap(),
     HEAD: new WeakMap(),
     OPTIONS: new WeakMap(),
+    QUERY: new WeakMap(),
   };
 
   GET = async (req: Request, data: { params: Promise<VovkRouteParams> }, segmentName: string) =>
@@ -195,6 +200,9 @@ class VovkApp {
 
   OPTIONS = async (req: Request, data: { params: Promise<VovkRouteParams> }, segmentName: string) =>
     this.#callMethod({ httpMethod: HttpMethod.OPTIONS, req, params: await data.params, segmentName });
+
+  QUERY = async (req: Request, data: { params: Promise<VovkRouteParams> }, segmentName: string) =>
+    this.#callMethod({ httpMethod: HttpMethod.QUERY, req, params: await data.params, segmentName });
 
   // synchronous, so a body JSON can't serialize throws where the handler's errors are caught
   respond = ({
@@ -227,10 +235,15 @@ class VovkApp {
     // status 0 is what a client throws for a call that got no response, its message and cause hold the URL and the
     // input, so in production it is internal too
     if (isHttpException(e) && !(e.statusCode === HttpStatus.NULL && process.env.NODE_ENV === 'production')) {
+      const statusCode = toResponseStatus(e.statusCode);
+      const cause = getResponseCause(e);
       return {
-        statusCode: toResponseStatus(e.statusCode),
+        statusCode,
         message: e.message,
-        cause: getResponseCause(e),
+        cause,
+        // an error format gets the thrown exception, a subclass with its own fields too, when what it holds is what
+        // the response may say
+        ...(statusCode === e.statusCode && cause === e.cause ? { error: e } : {}),
       };
     }
 
@@ -248,13 +261,15 @@ class VovkApp {
     };
   }
 
-  #respondWithError = ({
+  #respondWithError = async ({
     req,
     statusCode,
     message,
     options,
     cause,
     headers,
+    error,
+    segmentName,
   }: {
     req: Request;
     statusCode: HttpStatus;
@@ -262,7 +277,29 @@ class VovkApp {
     options?: DecoratorOptions;
     cause?: unknown;
     headers?: Record<string, string>;
+    error?: HttpException;
+    segmentName: string;
   }) => {
+    const segment = this.#segments.get(segmentName);
+    if (segment?.errorFormat) {
+      try {
+        const formatted = await segment.errorFormat.format(
+          error ?? new HttpException(statusCode, message, cause),
+          req as VovkRequest
+        );
+        if (formatted instanceof Response) {
+          // the headers of the error, as Allow of a 405, belong to its status: a Response with another one goes without
+          return VovkApp.withHeaders(formatted, {
+            ...VovkApp.getHeadersFromDecoratorOptions(options),
+            ...(formatted.status === statusCode ? headers : {}),
+          });
+        }
+        return this.respond({ req, statusCode, responseBody: formatted, options, headers });
+      } catch (formatError) {
+        // a format that throws, or returns what JSON can't hold, leaves the error in the default shape
+        await VovkApp.callOnError(segment.onError, formatError, req as VovkRequest);
+      }
+    }
     return this.respond({
       req,
       statusCode,
@@ -285,6 +322,7 @@ class VovkApp {
     this.#segments.set(segmentName, segment);
     // a segment initialized again, as on a dev reload, collects its handlers again
     this.#allHandlers.delete(segmentName);
+    this.#literalPaths.delete(segmentName);
   };
 
   // a segment set up without initSegment keeps its hooks on the controller
@@ -384,7 +422,15 @@ class VovkApp {
     return tree;
   };
 
-  #getHandler = ({ handlers, path }: { handlers: Record<string, Route>; path: string[] }) => {
+  #getHandler = ({
+    handlers,
+    path,
+    literalPaths,
+  }: {
+    handlers: Record<string, Route>;
+    path: string[];
+    literalPaths: Set<string>;
+  }) => {
     if (path.length === 0) {
       return { handler: Object.hasOwn(handlers, '') ? handlers[''] : null, methodParams: {} };
     }
@@ -400,6 +446,10 @@ class VovkApp {
         ? pathStr
         : null;
     let methodParams: Record<string, string> = {};
+
+    // a literal path belongs to its literal routes: with none for this method, the request gets 405, and no route
+    // with a param takes it, as DELETE users/{id} would take DELETE users/me
+    if (!methodKey && !hasEncodedSlash && literalPaths.has(pathStr)) return { handler: null, methodParams };
 
     if (!methodKey) {
       const tree = this.#getRouteTree(handlers);
@@ -464,11 +514,29 @@ class VovkApp {
     return segmentHandlers[httpMethod];
   };
 
+  // the paths of a segment's routes without params, of every method
+  #literalPaths = new Map<string, Set<string>>();
+
+  #getLiteralPaths = (segmentName: string) => {
+    let literalPaths = this.#literalPaths.get(segmentName);
+    if (!literalPaths) {
+      literalPaths = new Set();
+      for (const httpMethod of Object.values(HttpMethod)) {
+        for (const route of Object.keys(this.#getHandlers(httpMethod, segmentName))) {
+          if (!this.#getRouteShape(route).paramSegments.size) literalPaths.add(route);
+        }
+      }
+      this.#literalPaths.set(segmentName, literalPaths);
+    }
+    return literalPaths;
+  };
+
   #findRoute = (httpMethod: HttpMethod, segmentName: string, path: string[]) => {
-    let found = this.#getHandler({ handlers: this.#getHandlers(httpMethod, segmentName), path });
+    const literalPaths = this.#getLiteralPaths(segmentName);
+    let found = this.#getHandler({ handlers: this.#getHandlers(httpMethod, segmentName), path, literalPaths });
     // route.ts exports HEAD, so Next.js doesn't derive it from GET: a GET route answers it, HEAD drops the body
     if (!found.handler && httpMethod === HttpMethod.HEAD) {
-      found = this.#getHandler({ handlers: this.#getHandlers(HttpMethod.GET, segmentName), path });
+      found = this.#getHandler({ handlers: this.#getHandlers(HttpMethod.GET, segmentName), path, literalPaths });
     }
 
     const { conflictsWith, controller } = found.handler ?? {};
@@ -492,6 +560,7 @@ class VovkApp {
       HttpMethod.PUT,
       HttpMethod.PATCH,
       HttpMethod.DELETE,
+      HttpMethod.QUERY,
       HttpMethod.OPTIONS,
     ]) {
       const { handler } = this.#findRoute(httpMethod, segmentName, path);
@@ -559,6 +628,7 @@ class VovkApp {
       } catch {
         return this.#respondWithError({
           req,
+          segmentName,
           statusCode: HttpStatus.BAD_REQUEST,
           message: 'Invalid x-meta request header',
         });
@@ -584,8 +654,9 @@ class VovkApp {
 
         const at = segmentName === '' ? 'the root segment' : `segment '${segmentName}'`;
         if (!routes.size) {
-          return this.#respondWithError({
+          return await this.#respondWithError({
             req,
+            segmentName,
             statusCode: HttpStatus.NOT_FOUND,
             message: `Route '${path.join('/')}' is not found for ${httpMethod} method at ${at}`,
           });
@@ -595,8 +666,9 @@ class VovkApp {
         // a cors route answers the preflight
         const hasCors = [...routes.values()].some(({ staticMethod }) => staticMethod._options?.cors);
         if (hasCors && !routes.has(HttpMethod.OPTIONS)) allowedMethods.push(HttpMethod.OPTIONS);
-        return this.#respondWithError({
+        return await this.#respondWithError({
           req,
+          segmentName,
           statusCode: HttpStatus.METHOD_NOT_ALLOWED,
           message: `Method ${httpMethod} is not allowed for route '${path.join('/')}' at ${at}`,
           headers: { allow: allowedMethods.join(', ') },
@@ -618,7 +690,15 @@ class VovkApp {
 
       await staticMethod._options?.before?.call(controller, req);
       await onBefore?.(req);
-      const result = await staticMethod.call(controller, req, methodParams);
+      const layers = getLayers(
+        controller,
+        staticMethod._controller ?? controller,
+        staticMethod._propertyKey ?? '',
+        this.#segments.get(segmentName)?.decorators
+      );
+      const result = await (layers
+        ? runLayers(layers, controller, req, () => staticMethod.call(controller, req, methodParams))
+        : staticMethod.call(controller, req, methodParams));
 
       if (result instanceof Response) {
         unsentBody = result.body;
@@ -649,6 +729,8 @@ class VovkApp {
           req,
           ({ headers, readableStream }) =>
             new Response(readableStream, {
+              // a stream is 200 unless the route sets its status
+              status: staticMethod._options?.status,
               headers: { ...headersFromDecoratorOptions, ...headers },
             })
         );
@@ -678,7 +760,10 @@ class VovkApp {
 
       const responseBody = result ?? null;
       await onSuccess?.(responseBody, req);
-      return this.respond({ req, statusCode: 200, responseBody, options: staticMethod._options });
+      // HEAD of a GET route is 200 as GET is
+      const statusCode =
+        staticMethod._options?.status ?? (httpMethod === HttpMethod.POST ? HttpStatus.CREATED : HttpStatus.OK);
+      return this.respond({ req, statusCode, responseBody, options: staticMethod._options });
     } catch (e) {
       unsentBody?.cancel().catch(() => {});
       const { onError } = this.#getHooks(segmentName, route?.controller);
@@ -689,11 +774,16 @@ class VovkApp {
       const options = route?.staticMethod._options;
 
       try {
-        return this.#respondWithError({ req, options, ...VovkApp.toErrorResponse(e) });
+        return await this.#respondWithError({ req, options, segmentName, ...VovkApp.toErrorResponse(e) });
       } catch (serializationError) {
         // a cause JSON can't serialize, as a cycle or a BigInt, gives a plain 500
         await VovkApp.callOnError(onError, serializationError, req);
-        return this.#respondWithError({ req, options, ...VovkApp.toErrorResponse(serializationError) });
+        return this.#respondWithError({
+          req,
+          options,
+          segmentName,
+          ...VovkApp.toErrorResponse(serializationError),
+        });
       }
     }
   };

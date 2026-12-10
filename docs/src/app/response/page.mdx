@@ -215,6 +215,42 @@ throw new HttpException(HttpStatus.BAD_REQUEST, 'Something went wrong', { hello:
 
 An error from a vovk client that a handler calls, such as an [OpenAPI mixin](/mixins) or another segment, is an `HttpException` with the upstream status. It reaches the handler's caller with the upstream status, message and body, in production too. Catch it if the caller shouldn't see that.
 
+## Error Format
+
+An error response is `{ statusCode, message, cause, isError: true }`. To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
+
+```ts showLineNumbers copy filename="src/lib/error-format.ts"
+import { HttpException, type VovkErrorFormat } from 'vovk';
+
+export const errorFormat = {
+  format: (error) => ({ error: { code: error.statusCode, message: error.message } }),
+  parse: ({ error }, response) => new HttpException(response.status, error.message),
+} satisfies VovkErrorFormat<{ error: { code: number; message: string } }>;
+```
+
+Give it to the segment, and name the file in the config so the generated client imports it:
+
+```ts showLineNumbers copy filename="route.ts"
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({ controllers, errorFormat });
+```
+
+```js showLineNumbers copy filename="vovk.config.mjs"
+const config = {
+  outputConfig: {
+    imports: { errorFormat: './src/lib/error-format.ts' },
+  },
+};
+```
+
+Every error of the segment then has that shape: a thrown error, failed validation, a missing route, a wrong method. The client throws what `parse` returns, so `catch` gets the same error the server threw.
+
+- `format` gets an `HttpException`. A subclass you threw arrives as itself, with its own fields. It returns the body, or a `Response` when the status or the headers change too.
+- `parse` gets the parsed body, or the text when the body is not JSON, and the `Response`.
+- `schema`, optional, is the JSON Schema of the body. OpenAPI shows it for the errors that `@operation.error` documents.
+- The file runs on the server and in the browser, so it imports no server-only code.
+- A segment can have its own format: `outputConfig.segments.<name>.imports.errorFormat`.
+- The Python and Rust clients don't run `parse`.
+
 ## HttpStatus Enum
 
 The values of the `HttpStatus` enum:

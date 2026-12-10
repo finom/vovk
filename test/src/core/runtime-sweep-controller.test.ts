@@ -22,7 +22,7 @@ describe('Runtime sweep over HTTP', () => {
         .set('content-type', 'Application/JSON')
         .send(JSON.stringify({ to: 'friend', amount: 1 }));
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(response.body, { executed: { to: 'friend', amount: 1 } });
     });
 
@@ -30,7 +30,7 @@ describe('Runtime sweep over HTTP', () => {
       const lines = '{"a":1}\n{"a":2}\n';
       const response = await request.post('/runtime-sweep/lines').set('content-type', 'application/jsonl').send(lines);
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(response.body, { body: lines });
     });
 
@@ -41,14 +41,14 @@ describe('Runtime sweep over HTTP', () => {
         .set('content-type', 'application/geo+json-seq')
         .send(sequence);
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(response.body, { body: sequence });
     });
 
     it('Skips the declared content type of a procedure without a body schema for a request without a body', async () => {
       const response = await fetch(`${apiUrl}/runtime-sweep/typed-without-body`, { method: 'POST' });
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), { ok: true });
 
       const wrong = await fetch(`${apiUrl}/runtime-sweep/typed-without-body`, {
@@ -107,7 +107,7 @@ describe('Runtime sweep over HTTP', () => {
         body: JSON.stringify({ title: 'Hello' }),
       });
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), { cloned: { title: 'Hello' } });
     });
   });

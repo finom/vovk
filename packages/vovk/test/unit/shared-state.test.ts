@@ -551,7 +551,7 @@ describe('Shared state', () => {
         headers: { 'content-type': 'application/json' },
       });
 
-      strictEqual(response.status, 200);
+      strictEqual(response.status, 201);
       deepStrictEqual(await response.json(), { body: { name: 'ann!' }, query: { n: 5 } });
     });
 

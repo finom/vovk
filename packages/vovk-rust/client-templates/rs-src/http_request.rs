@@ -622,6 +622,7 @@ where
         "PATCH" => Method::PATCH,
         "OPTIONS" => Method::OPTIONS,
         "HEAD" => Method::HEAD,
+        "QUERY" => Method::from_bytes(b"QUERY").map_err(|e| e.to_string())?,
         _ => return Err("Invalid HTTP method".into()),
     };
 

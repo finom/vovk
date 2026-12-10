@@ -9,7 +9,8 @@ describe('All decorators', () => {
     it(`Should handle ${name} requests`, async () => {
       const response = await request[name](`/all-decorators`);
 
-      strictEqual(response.status, 200);
+      // POST answers 201, the other methods 200
+      strictEqual(response.status, name === 'post' ? 201 : 200);
     });
   }
 

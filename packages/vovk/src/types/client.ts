@@ -4,6 +4,7 @@ import type { JSONLinesResponder } from '../core/json-lines-responder.js';
 import type {
   ControllerStaticMethod,
   VovkControllerSchema,
+  VovkErrorFormat,
   VovkHandlerSchema,
   VovkSchema,
   VovkSegmentSchema,
@@ -251,6 +252,8 @@ export type VovkFetcherOptions<T> = T & {
   apiRoot?: string;
   disableClientValidation?: boolean;
   validateOnClient?: VovkValidateOnClient<T> | Promise<{ validateOnClient: VovkValidateOnClient<T> }>;
+  /** Its `parse` makes the error of a response that is not ok; a module promise gives its `errorFormat` export */
+  errorFormat?: Pick<VovkErrorFormat, 'parse'> | Promise<{ errorFormat: Pick<VovkErrorFormat, 'parse'> }>;
   interpretAs?: string;
   init?: RequestInit;
 };

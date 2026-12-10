@@ -14,6 +14,7 @@ export const VERB_MAP: Record<HttpMethod, VerbMapEntry> = {
   DELETE: { default: 'delete' },
   HEAD: { default: 'head' },
   OPTIONS: { default: 'options' },
+  QUERY: { default: 'query' },
 };
 
 export function capitalize(str: string): string {

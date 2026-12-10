@@ -19,6 +19,8 @@ It takes:
 - `onError?: (err: Error, req: VovkRequest) => void | Promise<void>{:ts}`: called when a controller throws, for example to log the error. The second argument is the request, with its URL, authorization data and other details.
 - `onBefore?: (req: VovkRequest) => void | Promise<void>{:ts}`: called with the request after the route's `before` and before the custom decorators and the handler run. An error it throws becomes the response.
 - `onSuccess?: (result: unknown, req: VovkRequest) => void | Promise<void>{:ts}`: called with the handler's result and the request once the handler returns. For a stream, that is when the stream starts, not when it ends.
+- `decorators?: Decorator[]{:ts}`: [custom decorators](/decorator#on-a-class-or-a-segment) that wrap every HTTP request of the segment, as in `[authGuard()]`.
+- `errorFormat?: VovkErrorFormat{:ts}`: another shape for the error responses of the segment. See [Error Format](/response#error-format).
 
 ### `JSONLinesResponder`
 
@@ -76,12 +78,13 @@ export default class MediaController {
 
 ## Decorators
 
-### `@get`, `@post`, `@put`, `@patch`, `@del`, `@head`, `@options`
+### `@get`, `@post`, `@put`, `@patch`, `@del`, `@head`, `@options`, `@query`
 
 These decorators set the HTTP method of a handler. A `HEAD` request to a path without a `@head` route gets the response of the `GET` route: its status and headers, without the body. A request to a path that has routes only for other methods gets `405` and an `Allow` header that lists those methods. The decorators take two optional arguments:
 
 - `path? = ''`: the path of the route.
-- `opts?: { cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
+- `opts?: { status?: number, cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
+  - `status` is the status of the response when the handler returns data: `201` for `@post` and `200` for the other methods by default. A returned `Response` keeps its own status.
   - `cors: true` adds CORS headers to the response and answers the `OPTIONS` preflight. The preflight allows and lists only the methods whose route on that path has `cors`, so a browser can't call a route without it from another origin. The preflight skips the decorator's `before` and the segment's `onBefore` hooks.
   - `headers` are added to the response.
   - `staticParams` (`@get` only) is an array of path parameter values, for example `[{ id: '123' }]`.
@@ -178,6 +181,8 @@ export default class UserControllerV2 extends UserController {}
 - Other arguments: the values passed to the decorator.
 
 The optional second argument changes the procedure schema based on the decorator arguments.
+
+The decorator goes above a static member, above a controller class (it then wraps every route of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
 
 ```ts showLineNumbers copy {8-10}
 import { createDecorator, get } from 'vovk';

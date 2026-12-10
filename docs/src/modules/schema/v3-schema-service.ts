@@ -75,7 +75,11 @@ export default class V3SchemaService {
                     httpMethod: {
                       type: 'string',
                       description: 'HTTP method',
-                      enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'],
+                      enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD', 'QUERY'],
+                    },
+                    status: {
+                      type: 'integer',
+                      description: 'Status of the response, when the HTTP decorator sets it',
                     },
                     validation: {
                       type: 'object',

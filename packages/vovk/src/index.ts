@@ -2,7 +2,18 @@ export { progressive } from './client/progressive.js';
 
 export { controllersToStaticParams } from './core/controllers-to-static-params.js';
 export { createDecorator } from './core/create-decorator.js';
-export { cloneControllerMetadata, del, get, head, options, patch, post, prefix, put } from './core/decorators.js';
+export {
+  cloneControllerMetadata,
+  del,
+  get,
+  head,
+  options,
+  patch,
+  post,
+  prefix,
+  put,
+  query,
+} from './core/decorators.js';
 export { HttpException } from './core/http-exception.js';
 export { initSegment } from './core/init-segment.js';
 export { JSONLinesResponder } from './core/json-lines-responder.js';
@@ -19,7 +30,7 @@ export type { MCPModelOutput as VovkMCPModelOutput } from './tools/to-model-outp
 
 export type { VovkStreamAsyncIterable } from './types/client.js';
 export type { VovkConfig } from './types/config.js';
-export type { VovkSchema } from './types/core.js';
+export type { VovkErrorFormat, VovkSchema } from './types/core.js';
 export { HttpMethod, HttpStatus } from './types/enums.js';
 export type {
   VovkBody,

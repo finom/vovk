@@ -1,6 +1,6 @@
 import { HttpException } from '../core/http-exception.js';
 import type { ClientMethod, VovkFetcher, VovkFetcherOptions, VovkRPCModule } from '../types/client.js';
-import type { ControllerStaticMethod, VovkHandlerSchema, VovkSchema } from '../types/core.js';
+import type { ControllerStaticMethod, VovkErrorFormat, VovkHandlerSchema, VovkSchema } from '../types/core.js';
 import { type HttpMethod, HttpStatus } from '../types/enums.js';
 import type { VovkControllerParams } from '../types/inference.js';
 import type { VovkRequest } from '../types/request.js';
@@ -14,7 +14,7 @@ import { encodeURIComponentWellFormed, serializeQuery } from './serialize-query.
 import { fromJSON, getStyledSerializers } from './serialize-styled.js';
 import { takesNullBody } from './takes-null-body.js';
 
-export type { CombinedSpec, VovkHandlerSchema, VovkRequest, VovkRPCModule, VovkValidateOnClient };
+export type { CombinedSpec, VovkErrorFormat, VovkHandlerSchema, VovkRequest, VovkRPCModule, VovkValidateOnClient };
 
 const trimPath = (path: string) => path.trim().replace(/^\/|\/$/g, '');
 
@@ -98,6 +98,11 @@ const resolveValidateOnClient = async <OPTS>(
   validateOnClient: VovkValidateOnClient<OPTS> | Promise<{ validateOnClient: VovkValidateOnClient<OPTS> }> | undefined
 ): Promise<VovkValidateOnClient<OPTS> | undefined> =>
   validateOnClient instanceof Promise ? (await validateOnClient)?.validateOnClient : validateOnClient;
+
+// a module promise, as from import('./error-format'), gives its errorFormat export
+const resolveErrorFormat = async (
+  errorFormat: Pick<VovkErrorFormat, 'parse'> | Promise<{ errorFormat: Pick<VovkErrorFormat, 'parse'> }> | undefined
+) => (errorFormat instanceof Promise ? (await errorFormat)?.errorFormat : errorFormat);
 
 // deep merge, as per-call options and chained defaults merge; the headers of every layer, an object, a Headers
 // instance or entries, merge by name with the later layer winning
@@ -185,6 +190,8 @@ export const createRPC = <T, OPTS extends Record<string, KnownAny> = VovkFetcher
     ) => {
       const optionsResolvedValidateOnClient = await resolveValidateOnClient(options?.validateOnClient);
       const inputResolvedValidateOnClient = await resolveValidateOnClient(input.validateOnClient);
+      const errorFormat = await resolveErrorFormat(input.errorFormat ?? options?.errorFormat);
+      const parseError = typeof errorFormat?.parse === 'function' ? errorFormat.parse : undefined;
       const fetcher =
         input.fetcher ??
         (givenFetcher instanceof Promise
@@ -238,13 +245,28 @@ export const createRPC = <T, OPTS extends Record<string, KnownAny> = VovkFetcher
         httpMethod: httpMethod as HttpMethod,
         getURL,
         validate,
-        defaultHandler,
-        defaultStreamHandler,
+        // an error format reads the error responses; parseError is there for a fetcher that reads one itself
+        defaultHandler: parseError
+          ? Object.assign(
+              ((handlerInput) => defaultHandler({ ...handlerInput, parseError })) as typeof defaultHandler,
+              { parseError }
+            )
+          : defaultHandler,
+        defaultStreamHandler: parseError
+          ? (handlerInput) => defaultStreamHandler({ ...handlerInput, parseError })
+          : defaultStreamHandler,
         schema: handlerSchema,
       };
 
       const internalInput = {
-        ...mergeOptions<OPTS>(options, { validateOnClient: optionsResolvedValidateOnClient }, input),
+        ...mergeOptions<OPTS>(
+          options,
+          {
+            validateOnClient: optionsResolvedValidateOnClient,
+            errorFormat: await resolveErrorFormat(options?.errorFormat),
+          },
+          input
+        ),
         // undefined is no body; null is left only for a body schema that takes it
         body,
         query: input.query ?? {},

@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 414749
-est_tokens: 103688
+chars: 419535
+est_tokens: 104884
 ---
 
 Page: https://vovk.dev/about
@@ -233,7 +233,7 @@ See [Packages](https://vovk.dev/packages).
 
 ## Agent Skills
 
-15 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
+16 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
 
 Install them in your project, an empty folder or a Next.js app:
 
@@ -241,7 +241,7 @@ Install them in your project, an empty folder or a Next.js app:
 npx skills add finom/vovk
 ```
 
-The [skills](https://www.npmjs.com/package/skills) CLI asks which skills to install (select all 15), finds the agents on your machine and asks whether to install in the project or for your user (`-g`). `npx skills update` brings them up to date.
+The [skills](https://www.npmjs.com/package/skills) CLI asks which skills to install (select all 16), finds the agents on your machine and asks whether to install in the project or for your user (`-g`). `npx skills update` brings them up to date.
 
 Then ask your agent for what you need. The skills load on their own, so the prompt doesn't have to name Vovk.ts:
 
@@ -278,7 +278,7 @@ In Claude Code you can also install the skills as a plugin. Its skill names star
 
 `finom/vovk` points to `.claude-plugin/marketplace.json` in the GitHub repo. The plugin and the marketplace are both named `vovk`: `vovk@vovk` is `<plugin-name>@<marketplace-name>`. For a local checkout (development), use its path: `claude plugin marketplace add /path/to/vovk` (the repo root).
 
-Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 15 skills.
+Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 16 skills.
 
 The plugin installs from the repo's `main` branch. It has its own version in `.claude-plugin/plugin.json`, separate from the npm packages. A new plugin version brings the skill updates: run `claude plugin update vovk@vovk`, or turn on auto-update for the `vovk` marketplace in `/plugin` → **Marketplaces** (it's off by default for third-party marketplaces). The new version loads in your next session, or after `/reload-plugins`.
 
@@ -287,6 +287,7 @@ The plugin installs from the repo's `main` branch. It has its own version in `.c
 With `npx skills`, they carry the names below without the `vovk:` prefix.
 
 - **`vovk:init`**: set up Vovk.ts in a Next.js App Router project, or create a new Next.js app and run `vovk init` in it.
+- **`vovk:migrate`**: move an existing back end to Vovk.ts, whole and working, from plain Next.js `route.ts` files, NestJS (into Next.js, one server for the front end and the API) or any other framework: the order of work, what each kind of code becomes, and the same requests run before and after as proof.
 - **`vovk:base`**: the essentials (what `vovk` exports, the project layout, a complete endpoint, how requests, validation and errors behave, status codes, a custom error format, CORS, and how to get the schema, the typed client and the OpenAPI document).
 - **`vovk:config`**: the `vovk.config.{mjs,cjs,js}` shape, every config key and default (`rootEntry`, `schemaOutDir`, `composedClient`, `segmentedClient`, `clientTemplateDefs`, `outputConfig`, `bundle`, …), and the `tsconfig.json` setup.
 - **`vovk:segment`**: segments (root, named, static), `initSegment`, segment priority, `generateStaticParams`.
@@ -959,6 +960,8 @@ Call `initSegment` in **route.ts** and export the route handlers it returns: `GE
   - `request: VovkRequest`: the incoming request (headers, URL and so on).
 - `onBefore`: a function called with the request before the decorators and the handler run; an error it throws becomes the response.
 - `onSuccess`: a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
+- `decorators`: [custom decorators](https://vovk.dev/decorator#on-a-class-or-a-segment) that wrap every request of the segment, such as `[authGuard()]`.
+- `errorFormat`: another shape for the error responses. See [Error Format](https://vovk.dev/response#error-format).
 
 **route.ts** also exports `type Controllers = typeof controllers{:ts}`, which the [RPC client](https://vovk.dev/typescript) infers its types from.
 
@@ -2124,6 +2127,42 @@ throw new HttpException(HttpStatus.BAD_REQUEST, 'Something went wrong', { hello:
 
 An error from a vovk client that a handler calls, such as an [OpenAPI mixin](https://vovk.dev/mixins) or another segment, is an `HttpException` with the upstream status. It reaches the handler's caller with the upstream status, message and body, in production too. Catch it if the caller shouldn't see that.
 
+## Error Format
+
+An error response is `{ statusCode, message, cause, isError: true }`. To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
+
+```ts showLineNumbers copy filename="src/lib/error-format.ts"
+import { HttpException, type VovkErrorFormat } from 'vovk';
+
+export const errorFormat = {
+  format: (error) => ({ error: { code: error.statusCode, message: error.message } }),
+  parse: ({ error }, response) => new HttpException(response.status, error.message),
+} satisfies VovkErrorFormat<{ error: { code: number; message: string } }>;
+```
+
+Give it to the segment, and name the file in the config so the generated client imports it:
+
+```ts showLineNumbers copy filename="route.ts"
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({ controllers, errorFormat });
+```
+
+```js showLineNumbers copy filename="vovk.config.mjs"
+const config = {
+  outputConfig: {
+    imports: { errorFormat: './src/lib/error-format.ts' },
+  },
+};
+```
+
+Every error of the segment then has that shape: a thrown error, failed validation, a missing route, a wrong method. The client throws what `parse` returns, so `catch` gets the same error the server threw.
+
+- `format` gets an `HttpException`. A subclass you threw arrives as itself, with its own fields. It returns the body, or a `Response` when the status or the headers change too.
+- `parse` gets the parsed body, or the text when the body is not JSON, and the `Response`.
+- `schema`, optional, is the JSON Schema of the body. OpenAPI shows it for the errors that `@operation.error` documents.
+- The file runs on the server and in the browser, so it imports no server-only code.
+- A segment can have its own format: `outputConfig.segments..imports.errorFormat`.
+- The Python and Rust clients don't run `parse`.
+
 ## HttpStatus Enum
 
 The values of the `HttpStatus` enum:
@@ -3164,7 +3203,7 @@ The validation models of a [procedure](https://vovk.dev/procedure) map to the op
 - `params` → `parameters` with `in: "path"`, each one required. A `{name}` in the path that no `params` model describes is a string parameter.
 - `query` → `parameters` with `in: "query"`. An object parameter gets `style: "deepObject"`, since the server reads `filter[status]=sold`. An array parameter keeps the default style, `form` (`tags=a&tags=b`), and the server reads a single `tags=a` as a one-item array. OpenAPI has no style for an array of objects; the server reads `items[0][a]=x`, the form that Vovk.ts clients send.
 - `body` → `requestBody` with the `application/json` (or custom `contentType`) content type.
-- `output` → `responses` with status `200` and the `application/json` content type.
+- `output` → `responses` with status `200`, `201` for `@post` or the `status` of the HTTP decorator, and the `application/json` content type.
 - `iteration` → `responses` with status `200` and the `application/jsonl` content type, with an example of three lines. The server sends `text/plain` unless the `Accept` header includes `application/jsonl`.
 
 A schema with an id, such as a Zod schema with `.meta({ id })`, goes to `components.schemas`. In a name, each character OpenAPI doesn't allow becomes `_`: `User Profile` becomes `User_Profile`. When another schema already has the name, including one in `openAPIObject.components`, the RPC module, procedure and slot names go in front of it: `UserRPCCreateUserBodyUser`.
@@ -3921,6 +3960,7 @@ An HTTP method decorator sets the HTTP method and path of a procedure. It is the
 | `@del()` | DELETE |
 | `@head()` | HEAD |
 | `@options()` | OPTIONS |
+| `@query()` | QUERY |
 
 Each takes an optional path and an optional options object:
 
@@ -3938,10 +3978,13 @@ export default class UserController {
 
 **Options:**
 
+- `status?: number`: the status of the response when the procedure returns data. The default is `201` for `@post` and `200` for the other methods. A returned `Response` keeps its own status.
 - `cors?: boolean`: adds CORS headers and answers OPTIONS, for the methods of that path that set it.
 - `headers?: Record<string, string>`: custom response headers. See [Response Headers](https://vovk.dev/response#headers) for dynamic headers.
 - `staticParams?: Record<string, string>[]`: for `@get` only, the static params for `generateStaticParams()`. See [Static Segment](https://vovk.dev/static-segment).
 - `before?: (req: VovkRequest) => unknown`: runs on an HTTP request before the segment's [`onBefore`](https://vovk.dev/segment#creating-segments), the custom decorators and the handler, with the controller as `this`; an error it throws becomes the response.
+
+`@query()` is for the [QUERY method](https://www.rfc-editor.org/rfc/rfc10008): a safe request with a body, such as a search too large for a URL. It needs `QUERY` among the handlers that **route.ts** exports from `initSegment`.
 
 ### Auto-Generated Paths
 
@@ -4093,6 +4136,34 @@ export default class MyController {
   }
 }
 ```
+
+## On a Class or a Segment
+
+The same decorator works above a controller class. There it wraps every route the class serves, before the decorators of the members; the highest one runs first. `.skip()` leaves a member out.
+
+```ts showLineNumbers copy {1,8}
+@authGuard()
+@prefix('users')
+export default class UserController {
+  @get()
+  static list = procedure().handle(() => UserService.list());
+
+  @get('health')
+  @authGuard.skip()
+  static health = procedure().handle(() => ({ ok: true }));
+}
+```
+
+To wrap every request of a [segment](https://vovk.dev/segment), pass the decorators to `initSegment`. They run before the decorators of the classes, the first one in the list first. `.skip()` above a member or a class leaves it out.
+
+```ts showLineNumbers copy {3}
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+  controllers,
+  decorators: [authGuard()],
+});
+```
+
+[`fn()`](https://vovk.dev/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only.
 
 ---
 
@@ -10039,6 +10110,8 @@ It takes:
 - `onError?: (err: Error, req: VovkRequest) => void | Promise{:ts}`: called when a controller throws, for example to log the error. The second argument is the request, with its URL, authorization data and other details.
 - `onBefore?: (req: VovkRequest) => void | Promise{:ts}`: called with the request after the route's `before` and before the custom decorators and the handler run. An error it throws becomes the response.
 - `onSuccess?: (result: unknown, req: VovkRequest) => void | Promise{:ts}`: called with the handler's result and the request once the handler returns. For a stream, that is when the stream starts, not when it ends.
+- `decorators?: Decorator[]{:ts}`: [custom decorators](https://vovk.dev/decorator#on-a-class-or-a-segment) that wrap every HTTP request of the segment, as in `[authGuard()]`.
+- `errorFormat?: VovkErrorFormat{:ts}`: another shape for the error responses of the segment. See [Error Format](https://vovk.dev/response#error-format).
 
 ### `JSONLinesResponder`
 
@@ -10096,12 +10169,13 @@ export default class MediaController {
 
 ## Decorators
 
-### `@get`, `@post`, `@put`, `@patch`, `@del`, `@head`, `@options`
+### `@get`, `@post`, `@put`, `@patch`, `@del`, `@head`, `@options`, `@query`
 
 These decorators set the HTTP method of a handler. A `HEAD` request to a path without a `@head` route gets the response of the `GET` route: its status and headers, without the body. A request to a path that has routes only for other methods gets `405` and an `Allow` header that lists those methods. The decorators take two optional arguments:
 
 - `path? = ''`: the path of the route.
-- `opts?: { cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
+- `opts?: { status?: number, cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
+  - `status` is the status of the response when the handler returns data: `201` for `@post` and `200` for the other methods by default. A returned `Response` keeps its own status.
   - `cors: true` adds CORS headers to the response and answers the `OPTIONS` preflight. The preflight allows and lists only the methods whose route on that path has `cors`, so a browser can't call a route without it from another origin. The preflight skips the decorator's `before` and the segment's `onBefore` hooks.
   - `headers` are added to the response.
   - `staticParams` (`@get` only) is an array of path parameter values, for example `[{ id: '123' }]`.
@@ -10198,6 +10272,8 @@ export default class UserControllerV2 extends UserController {}
 - Other arguments: the values passed to the decorator.
 
 The optional second argument changes the procedure schema based on the decorator arguments.
+
+The decorator goes above a static member, above a controller class (it then wraps every route of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
 
 ```ts showLineNumbers copy {8-10}
 import { createDecorator, get } from 'vovk';

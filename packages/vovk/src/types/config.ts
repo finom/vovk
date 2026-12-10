@@ -54,12 +54,15 @@ export type VovkBundleConfig = {
 type GeneratorConfigImports = {
   fetcher?: string;
   validateOnClient?: string | null;
+  /** The module that exports `errorFormat`, the object the segments get in initSegment */
+  errorFormat?: string | null;
   createRPC?: string;
 };
 
 type SegmentConfigImports = {
   fetcher?: string;
   validateOnClient?: string | null;
+  errorFormat?: string | null;
 };
 
 export interface VovkOutputConfig<TImports extends GeneratorConfigImports = GeneratorConfigImports> {
