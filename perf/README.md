@@ -18,7 +18,7 @@
 
 ---
 
-## Overhead Performance Measurements for Vovk.ts
+## Overhead performance measurements for Vovk.ts
 
 This folder holds the tests that measure the overhead [Vovk.ts](https://vovk.dev/) adds as a back-end framework for [Next.js](https://nextjs.org/) apps. For details, see the [performance testing article](https://vovk.dev/performance).
 
