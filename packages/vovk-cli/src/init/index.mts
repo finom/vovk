@@ -11,7 +11,9 @@ import { getLogger } from '../utils/get-logger.mjs';
 import { checkTSConfigForExperimentalDecorators } from './check-tsconfig-for-experimental-decorators.mjs';
 import { createConfig } from './create-config.mjs';
 import { getPackageManager, installDependencies } from './install-dependencies.mjs';
+import { installSkills, SKILLS_COMMAND_LINE } from './install-skills.mjs';
 import { logUpdateDependenciesError } from './log-update-dependencies-error.mjs';
+import { updateAgentsMd } from './update-agents-md.mjs';
 import { updateDependenciesWithoutInstalling } from './update-dependencies-without-installing.mjs';
 import { updateGitignore } from './update-gitignore.mjs';
 import { getDevScript, getDevScriptMode, isYarnBerry, updateNPMScripts } from './update-npm-scripts.mjs';
@@ -56,6 +58,7 @@ export class Init {
       lang,
       dryRun,
       channel,
+      skills,
     }: Omit<InitOptions, 'yes' | 'logLevel'>
   ) {
     const { log, root } = this;
@@ -187,6 +190,33 @@ export class Init {
       }
     }
 
+    if (skills) {
+      if (dryRun) {
+        log.info(
+          `Dry run: would install the agent skills with ${chalkHighlightThing(SKILLS_COMMAND_LINE)} and update AGENTS.md`
+        );
+      } else {
+        log.info('Installing the Vovk.ts agent skills...');
+        try {
+          await installSkills({ cwd: root });
+          log.info(
+            `Installed the agent skills to ${chalkHighlightThing('.agents/skills')} and ${chalkHighlightThing('.claude/skills')}`
+          );
+        } catch (error) {
+          log.warn(
+            `Failed to install the agent skills. ${(error as Error).message}\nInstall them later with ${chalkHighlightThing(SKILLS_COMMAND_LINE)}`
+          );
+        }
+        try {
+          for (const file of await updateAgentsMd(root)) {
+            log.info(`Added the Vovk.ts rules to ${chalkHighlightThing(file)}`);
+          }
+        } catch (error) {
+          log.error(`Failed to update AGENTS.md: ${(error as Error).message}`);
+        }
+      }
+    }
+
     try {
       if (!dryRun) {
         for (const entry of await updateGitignore(root, lang)) {
@@ -250,6 +280,7 @@ export class Init {
     lang,
     dryRun,
     channel,
+    skills,
   }: InitOptions) {
     const cwd = process.cwd();
     const root = path.resolve(cwd, prefix ?? '.');
@@ -299,6 +330,7 @@ export class Init {
         dryRun: dryRun ?? false,
         channel: channel ?? 'latest',
         lang: lang ?? [],
+        skills: skills ?? true,
       } satisfies Required<Omit<InitOptions, 'yes' | 'logLevel'>>);
     }
 
@@ -403,6 +435,11 @@ export class Init {
       ],
     });
 
+    skills ??= await confirm({
+      message: 'Install the Vovk.ts skills for AI agents and add the Vovk.ts rules to AGENTS.md (recommended)?',
+      default: true,
+    });
+
     await this.#init(
       { configPaths, pkgJson, cwd },
       {
@@ -418,6 +455,7 @@ export class Init {
         lang,
         dryRun,
         channel,
+        skills,
       }
     );
   }

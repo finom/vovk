@@ -2,7 +2,7 @@ import assert from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
-import { createProject, getFreePort, runCLI, startRegistry } from '../../lib/minimal-project.mts';
+import { createProject, fakeNpx, getFreePort, pathKey, runCLI, startRegistry } from '../../lib/minimal-project.mts';
 
 const projectDir = path.join(process.cwd(), 'tmp_init_without_next');
 const read = (file: string) => fs.readFile(path.join(projectDir, file), 'utf-8');
@@ -12,11 +12,13 @@ after(async () => {
 });
 
 // test runs add the vovk packages of this repo, so these need no registry
-const init = () =>
-  runCLI(['init', '--yes', '--skip-install', '--validation-library=none'], {
+const init = (flags: string[] = [], env: NodeJS.ProcessEnv = {}) =>
+  runCLI(['init', '--yes', '--skip-install', '--validation-library=none', ...flags], {
     cwd: projectDir,
-    env: { NODE_ENV: 'test' },
+    env: { NODE_ENV: 'test', ...env },
   });
+
+const SKILLS_CALL = '-y skills@1 add finom/vovk --skill * --agent universal --agent claude-code --yes';
 
 await describe('vovk init in a project without Next.js', async () => {
   await it('Keeps a customized config as a backup', async () => {
@@ -28,7 +30,7 @@ await describe('vovk init in a project without Next.js', async () => {
       'vovk.config.mjs': customConfig,
     });
 
-    const { stdout, stderr } = await init();
+    const { stdout, stderr } = await init(['--no-skills']);
 
     assert.strictEqual(await read('vovk.config.mjs.bak'), customConfig);
     assert.match(await read('vovk.config.mjs'), /moduleTemplates/);
@@ -36,7 +38,7 @@ await describe('vovk init in a project without Next.js', async () => {
 
     // the config init wrote itself needs no backup
     const config = await read('vovk.config.mjs');
-    await init();
+    await init(['--no-skills']);
     assert.strictEqual(await read('vovk.config.mjs'), config);
     await assert.rejects(fs.stat(path.join(projectDir, 'vovk.config.mjs.bak.1')), { code: 'ENOENT' });
   });
@@ -53,7 +55,7 @@ await describe('vovk init in a project without Next.js', async () => {
     });
 
     try {
-      await runCLI(['init', '--yes', '--skip-install', '--validation-library=none'], {
+      await runCLI(['init', '--yes', '--skip-install', '--validation-library=none', '--no-skills'], {
         cwd: projectDir,
         env: { NODE_ENV: 'test', npm_config_registry: registry.url },
       });
@@ -80,7 +82,7 @@ await describe('vovk init in a project without Next.js', async () => {
     const registry = `http://127.0.0.1:${await getFreePort()}/`;
 
     await assert.rejects(
-      runCLI(['init', '--yes', '--skip-install'], {
+      runCLI(['init', '--yes', '--skip-install', '--no-skills'], {
         cwd: projectDir,
         env: { NODE_ENV: 'test', npm_config_registry: registry },
       }),
@@ -94,5 +96,83 @@ await describe('vovk init in a project without Next.js', async () => {
     // the other steps still run
     assert.match(await read('vovk.config.mjs'), /moduleTemplates/);
     assert.strictEqual(JSON.parse(await read('package.json')).dependencies, undefined);
+  });
+
+  await it('Installs the agent skills and adds the rules to AGENTS.md with --yes', async () => {
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', scripts: { dev: 'next dev' } },
+      'tsconfig.json': { compilerOptions: {} },
+    });
+    const npx = await fakeNpx(projectDir);
+
+    const { stdout, stderr } = await init([], { [pathKey]: npx.PATH });
+
+    assert.deepStrictEqual(await npx.calls(), [SKILLS_CALL]);
+    assert.match(stdout + stderr, /Installed the agent skills/);
+    const agentsMd = await read('AGENTS.md');
+    assert.match(agentsMd, /^<!-- BEGIN:vovk-agent-rules -->\n\n## This app is built with Vovk\.ts\n/);
+    assert.match(agentsMd, /load the skill `base`/);
+    assert.match(agentsMd, /<!-- END:vovk-agent-rules -->\n$/);
+  });
+
+  await it('Leaves the skills and AGENTS.md alone with --no-skills', async () => {
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', scripts: { dev: 'next dev' } },
+      'tsconfig.json': { compilerOptions: {} },
+    });
+    const npx = await fakeNpx(projectDir);
+
+    await init(['--no-skills'], { [pathKey]: npx.PATH });
+
+    assert.deepStrictEqual(await npx.calls(), []);
+    await assert.rejects(fs.stat(path.join(projectDir, 'AGENTS.md')), { code: 'ENOENT' });
+  });
+
+  await it('Only prints the skills command with --dry-run', async () => {
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', scripts: { dev: 'next dev' } },
+      'tsconfig.json': { compilerOptions: {} },
+    });
+    const npx = await fakeNpx(projectDir);
+
+    const { stdout, stderr } = await init(['--skills', '--dry-run'], { [pathKey]: npx.PATH });
+
+    assert.deepStrictEqual(await npx.calls(), []);
+    assert.match(stdout + stderr, /Dry run: would install the agent skills with .*npx -y skills@1 add finom\/vovk/);
+    await assert.rejects(fs.stat(path.join(projectDir, 'AGENTS.md')), { code: 'ENOENT' });
+  });
+
+  await it('Succeeds and prints the command when the skills installer fails', async () => {
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', scripts: { dev: 'next dev' } },
+      'tsconfig.json': { compilerOptions: {} },
+      'AGENTS.md': '# Rules\n\nKeep this.\n',
+    });
+    const npx = await fakeNpx(projectDir, 1);
+
+    const { stdout, stderr } = await init(['--skills'], { [pathKey]: npx.PATH });
+
+    assert.deepStrictEqual(await npx.calls(), [SKILLS_CALL]);
+    assert.match(stdout + stderr, /Failed to install the agent skills\. npx exited with code 1/);
+    assert.match(stdout + stderr, /Install them later with .*npx -y skills@1 add finom\/vovk --skill "\*"/);
+    // the rules are still added, and init goes on
+    assert.match(await read('AGENTS.md'), /^# Rules\n\nKeep this\.\n\n<!-- BEGIN:vovk-agent-rules -->/);
+    assert.match(await read('vovk.config.mjs'), /moduleTemplates/);
+  });
+
+  await it('Succeeds when npx is missing', async () => {
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', scripts: { dev: 'next dev' } },
+      'tsconfig.json': { compilerOptions: {} },
+    });
+    const emptyDir = path.join(projectDir, 'empty');
+    await fs.mkdir(emptyDir, { recursive: true });
+
+    const { stdout, stderr } = await init([], { [pathKey]: emptyDir });
+
+    // ENOENT, or on Windows the shell's exit code
+    assert.match(stdout + stderr, /Failed to install the agent skills\. .*(ENOENT|exited with code)/);
+    assert.match(stdout + stderr, /Install them later with/);
+    assert.match(await read('AGENTS.md'), /BEGIN:vovk-agent-rules/);
   });
 });
