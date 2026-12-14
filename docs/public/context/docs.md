@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 419538
-est_tokens: 104885
+chars: 420397
+est_tokens: 105100
 ---
 
 Page: https://vovk.dev/about
@@ -233,7 +233,7 @@ See [Packages](https://vovk.dev/packages).
 
 ## Agent Skills
 
-16 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
+17 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
 
 Install them in your project, an empty folder or a Next.js app:
 
@@ -278,7 +278,7 @@ In Claude Code you can also install the skills as a plugin. Its skill names star
 
 `finom/vovk` points to `.claude-plugin/marketplace.json` in the GitHub repo. The plugin and the marketplace are both named `vovk`: `vovk@vovk` is `<plugin-name>@<marketplace-name>`. For a local checkout (development), use its path: `claude plugin marketplace add /path/to/vovk` (the repo root).
 
-Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 16 skills.
+Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 17 skills.
 
 The plugin installs from the repo's `main` branch. It has its own version in `.claude-plugin/plugin.json`, separate from the npm packages. A new plugin version brings the skill updates: run `claude plugin update vovk@vovk`, or turn on auto-update for the `vovk` marketplace in `/plugin` → **Marketplaces** (it's off by default for third-party marketplaces). The new version loads in your next session, or after `/reload-plugins`.
 
@@ -294,6 +294,7 @@ With `npx skills`, they carry the names below without the `vovk:` prefix.
 - **`vovk:multitenant`**: routing tenants by subdomain (the `multitenant()` proxy, the `overrides` shape, per-tenant segments and front-end pages, wildcard DNS).
 - **`vovk:procedure`**: procedures, validation (Zod / Valibot / ArkType), controllers, HTTP decorators, `req.vovk`, error handling, content types, `.fn()` for SSR / server components / server actions.
 - **`vovk:decorators`**: built-in and custom decorators (`createDecorator`), authorization patterns, `req.vovk.meta()`, stacking order.
+- **`vovk:authorization`**: who may call a procedure (one `authGuard` decorator with a `Permission` enum, 401 vs 403, a row loaded once by its check, lists filtered by the person, a page calling a guarded procedure with `.fn()`).
 - **`vovk:rpc`**: the generated RPC client (`@/client`), composed vs segmented clients, call shape, `createFetcher`, error rethrow, type inference from client methods.
 - **`vovk:jsonlines`**: JSON Lines streaming (generator handlers, `JSONLinesResponder`, `progressive()`, client async iteration, `using`, `asPromise`, abort).
 - **`vovk:openapi`**: OpenAPI 3.x generation (`@operation` metadata, `outputConfig.openAPIObject`, per-segment overrides, serving the spec, Scalar docs).
@@ -4261,11 +4262,11 @@ export default class SecureController {
 
 The `authGuard` decorator below:
 
-- Checks that the user is authorized, and otherwise responds with the `Unauthorized` status.
+- Identifies the user, and responds with the `Unauthorized` (401) status when nobody is signed in.
 - Adds `currentUser` to the request metadata, typed by the `AuthMeta` interface.
-- Checks the role with the `Permission` enum.
+- Checks the permission with the `Permission` enum, and responds with the `Forbidden` (403) status when it is missing.
 
-`identifyUserAndCheckPermissions` stands for your code that finds the user from the request (for example, from a JWT or a session) and checks that they have the permission.
+`identifyUser` stands for your code that finds the user from the request (for example, from a JWT or a session). `checks` holds one function per permission.
 
 ```ts showLineNumbers copy filename="src/decorators/auth-guard.ts"
 import { createDecorator, HttpException, HttpStatus, type VovkRequest } from 'vovk';
@@ -4281,37 +4282,38 @@ export interface AuthMeta {
   currentUser: User;
 }
 
-// identify the user, check the permission and set the request metadata
-const checkAuth = async (req: VovkRequest, permission: Permission) => {
-  const currentUser = identifyUserAndCheckPermissions(req, permission);
+// one check per permission
+const checks: Record<Permission, (req: VovkRequest, user: User) => boolean | Promise<boolean>> = {
+  [Permission.CAN_DO_THIS]: (req, user) => user.canDoThis,
+  [Permission.CAN_DO_THAT]: (req, user) => user.canDoThat,
+};
+
+// Create the decorator; an array of permissions means any one of them is enough
+const authGuard = createDecorator(async (req, next, permission: Permission | Permission[]) => {
+  // a guard above may have identified the user already
+  const currentUser = req.vovk.meta<AuthMeta>().currentUser ?? (await identifyUser(req));
 
   if (!currentUser) {
-    return false;
+    throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unauthorized');
   }
 
   // Add currentUser to the request metadata
   req.vovk.meta<AuthMeta>({ currentUser });
 
-  return true;
-};
-
-// Create the decorator
-const authGuard = createDecorator(async (req, next, permission: Permission) => {
-  const isAuthorized = await checkAuth(req, permission);
-
-  if (!isAuthorized) {
-    throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unauthorized');
+  for (const p of Array.isArray(permission) ? permission : [permission]) {
+    // allowed: call the next decorator or the handler
+    if (await checks[p](req, currentUser)) return next();
   }
-  // authorized, with the metadata set: call the next decorator or the handler
-  return next();
+
+  throw new HttpException(HttpStatus.FORBIDDEN, 'Forbidden');
 });
 
 export default authGuard;
 ```
 
-Import `authGuard` with `Permission` and `AuthMeta`, then apply it to procedures below the HTTP decorator.
+Import `authGuard` with `Permission` and `AuthMeta`, then apply it to procedures below the HTTP decorator. When several permissions are all required, put one `@authGuard` line for each.
 
-```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {8,10}
+```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {8,10,15,16}
 import { get, prefix, type VovkRequest } from 'vovk';
 import authGuard, { Permission, type AuthMeta } from '../../decorators/auth-guard';
 
@@ -4319,9 +4321,16 @@ import authGuard, { Permission, type AuthMeta } from '../../decorators/auth-guar
 export default class UserController {
   // ...
   @get('something')
-  @authGuard(Permission.CAN_DO_THIS)
+  @authGuard([Permission.CAN_DO_THIS, Permission.CAN_DO_THAT])
   static async getSomething(req: VovkRequest) {
     const { currentUser } = req.vovk.meta<AuthMeta>();
+    // ...
+  }
+
+  @get('something-else')
+  @authGuard(Permission.CAN_DO_THIS)
+  @authGuard(Permission.CAN_DO_THAT)
+  static async getSomethingElse(req: VovkRequest) {
     // ...
   }
 
