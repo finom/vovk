@@ -14,6 +14,8 @@ description: Vovk.ts procedures in depth (`base` already has a complete endpoint
 
 Opposite of most frameworks: procedures first, HTTP opt-in.
 
+**Rule of thumb:** procedure = everything needing guard and/or validation. Service = general-purpose server-side function. Page / server action / route handler never touches database or checks access itself — calls procedure via `.fn()`. No loose server logic in `src/lib`.
+
 ## Procedure, minimally
 
 ```ts
