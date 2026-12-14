@@ -1,4 +1,4 @@
-import { deepStrictEqual, rejects } from 'node:assert';
+import { deepStrictEqual, doesNotMatch, rejects } from 'node:assert';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -6,13 +6,14 @@ import NPMCliPackageJson from '@npmcli/package-json';
 import omit from 'lodash/omit.js';
 import type { PackageJson } from 'type-fest';
 import getCLIAssertions from '../../lib/get-cli-assertions.mts';
+import { fakeNpx } from '../../lib/minimal-project.mts';
 import { DOWN, ENTER, runScript, SPACE } from '../../lib/run-script.mts';
 
 // yarn, bun and pnpm installs take minutes over the network, so pull requests run the npm cases only
 const skipOtherPackageManagers = process.env.VOVK_TEST_ALL_PACKAGE_MANAGERS !== '1';
 
 const combos = {
-  // answers in prompt order: validationLibrary, updateTsConfig, bundle, updateScripts, langs
+  // answers in prompt order: validationLibrary, updateTsConfig, bundle, updateScripts, langs, skills
   NO_VALIDATION: [
     // Validation library: None
     'N',
@@ -24,6 +25,8 @@ const combos = {
     // Update scripts: Yes
     ENTER,
     // Languages: None
+    ENTER,
+    // Skills: Yes (default)
     ENTER,
   ],
   NO_TS_CONFIG_UPDATE: [
@@ -38,9 +41,11 @@ const combos = {
     ENTER,
     // Languages: None
     ENTER,
+    // Skills: Yes (default)
+    ENTER,
   ],
-  ONE_FLAG_PASSED: [ENTER, ENTER, ENTER, ENTER],
-  YES: [ENTER, ENTER, ENTER, ENTER, ENTER],
+  ONE_FLAG_PASSED: [ENTER, ENTER, ENTER, ENTER, ENTER],
+  YES: [ENTER, ENTER, ENTER, ENTER, ENTER, ENTER],
   RUST: [
     // Validation library: Zod
     ENTER,
@@ -53,6 +58,8 @@ const combos = {
     // Languages: Rust
     DOWN,
     SPACE,
+    ENTER,
+    // Skills: Yes (default)
     ENTER,
   ],
   PYTHON_AND_RUST: [
@@ -69,6 +76,8 @@ const combos = {
     DOWN,
     SPACE,
     ENTER,
+    // Skills: Yes (default)
+    ENTER,
   ],
   YES_BUNDLE: [
     // Validation library: Zod
@@ -81,6 +90,8 @@ const combos = {
     // Update scripts: Yes
     ENTER,
     // Languages: None
+    ENTER,
+    // Skills: Yes (default)
     ENTER,
   ],
   VALIBOT: [
@@ -97,6 +108,8 @@ const combos = {
     ENTER,
     // Languages: None
     ENTER,
+    // Skills: Yes (default)
+    ENTER,
   ],
   ARKTYPE: [
     // Validation library: Arktype
@@ -110,6 +123,23 @@ const combos = {
     // Update scripts: Yes
     ENTER,
     // Languages: None
+    ENTER,
+    // Skills: Yes (default)
+    ENTER,
+  ],
+  NO_SKILLS: [
+    // Validation library: Zod
+    ENTER,
+    // Update tsconfig.json: Yes
+    ENTER,
+    // Bundle setup: No (default)
+    ENTER,
+    // Update scripts: Yes
+    ENTER,
+    // Languages: None
+    ENTER,
+    // Skills: No
+    'N',
     ENTER,
   ],
 };
@@ -132,10 +162,16 @@ await describe('CLI init', async () => {
     createNextApp,
   } = getCLIAssertions({ cwd, dir });
 
+  // the skills installer is a stand-in, so no test downloads the skills
+  const npx = await fakeNpx(path.join(cwd, 'tmp_fake_npx_init'));
+  const SKILLS_CALL = '-y skills@1 add finom/vovk --skill * --agent universal --agent claude-code --yes';
+
   async function vovkInit(flags?: string, options?: Omit<Parameters<typeof runScript>[1], 'cwd'>) {
     const script = `./dist/index.mjs init --prefix ${dir} --log-level=debug ${flags}`;
+    await npx.reset();
     return runScript(script, {
       ...options,
+      env: { PATH: npx.PATH },
       cwd,
     });
   }
@@ -364,6 +400,22 @@ await describe('CLI init', async () => {
     });
 
     await assertTsConfig();
+  });
+
+  await it('Installs the agent skills with prompting', async () => {
+    await createNextApp();
+    await vovkInit('--skip-install', { combo: combos.YES });
+    deepStrictEqual(await npx.calls(), [SKILLS_CALL]);
+    await assertFile('AGENTS.md', /<!-- BEGIN:vovk-agent-rules -->/);
+  });
+
+  await it('Skips the agent skills when the answer is no', async () => {
+    await createNextApp();
+    await vovkInit('--skip-install', { combo: combos.NO_SKILLS });
+    await assertConfig(['vovk.config.mjs'], assertConfig.makeConfig('zod'));
+    deepStrictEqual(await npx.calls(), []);
+    // create-next-app may write its own AGENTS.md
+    doesNotMatch(await fs.readFile(path.join(projectDir, 'AGENTS.md'), 'utf-8').catch(() => ''), /vovk-agent-rules/);
   });
 
   await it('Works with prompting and no TSConfig update', async () => {

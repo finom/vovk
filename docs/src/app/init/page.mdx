@@ -28,6 +28,8 @@ Options:
                                   supported)
   --validation-library <library>  validation library to use ("zod", "valibot", "arktype"); set to "none" to skip
   --channel <channel>             channel to use for fetching packages (default: "latest")
+  --skills                        install the Vovk.ts agent skills and add the Vovk.ts rules to AGENTS.md
+  --no-skills                     leave the agent skills and AGENTS.md as they are
   --dry-run                       do not write files to disk
   -h, --help                      display help for command
 ```
@@ -101,6 +103,24 @@ Sets the channel: the npm tag the Vovk.ts packages are installed from. The chann
 - `beta` for beta releases, when there is one.
 
 Run the CLI from the same channel, as `vovk-cli@beta` for `beta`. A Vovk.ts package with no release on the channel, such as **vovk-ajv** without a beta, is added at its `latest` version.
+
+### `--skills`
+
+Installs the Vovk.ts [agent skills](/about#agent-skills) into the project without asking, and adds the Vovk.ts rules to **AGENTS.md**, so AI coding agents follow the Vovk.ts layout. With `--yes`, this is the default.
+
+`init` runs the [skills](https://github.com/vercel-labs/skills) CLI:
+
+```sh
+npx -y skills@1 add finom/vovk --skill "*" --agent universal --agent claude-code --yes
+```
+
+It puts the skills in **.agents/skills**, which Codex, Cursor, GitHub Copilot and most other agents read, links them to **.claude/skills** for Claude Code, and records them in **skills-lock.json**. Commit these files. If the install fails, for example with no network, `init` still finishes and prints the command to run later.
+
+The rules go between `<!-- BEGIN:vovk-agent-rules -->` and `<!-- END:vovk-agent-rules -->` in **AGENTS.md**, which `init` creates if it is missing. A second run replaces only that block. A **CLAUDE.md** that doesn't import **AGENTS.md** gets the block too, because Claude Code reads **AGENTS.md** only when there is no **CLAUDE.md**.
+
+### `--no-skills`
+
+Leaves the skills and **AGENTS.md** as they are, also with `--yes`.
 
 ### `--dry-run`
 

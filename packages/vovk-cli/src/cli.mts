@@ -270,6 +270,8 @@ program
     'validation library to use ("zod", "valibot", "arktype"); set to "none" to skip'
   )
   .option('--channel <channel>', 'channel to use for fetching packages', 'latest')
+  .option('--skills', 'install the Vovk.ts agent skills and add the Vovk.ts rules to AGENTS.md')
+  .option('--no-skills', 'leave the agent skills and AGENTS.md as they are')
   .option('--dry-run', 'do not write files to disk')
   .action(async (options: InitOptions) => {
     const { Init } = await import('./init/index.mjs');

@@ -78,6 +78,7 @@ export interface InitOptions {
   dryRun?: boolean;
   lang?: string[];
   channel?: 'latest' | 'beta';
+  skills?: boolean;
   logLevel?: LogLevelNames;
 }
 
