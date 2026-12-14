@@ -1,6 +1,6 @@
 ---
 name: base
-description: Vovk.ts essentials — ALWAYS load first for any Vovk.ts task, including building a back end or API in a project that has vovk.config.* or .vovk-schema/. Holds what a typical build needs, checked against vovk 4's code - project layout, a complete endpoint, how requests, validation and errors behave, status codes, a custom error format, CORS, and how to get the schema, the typed client and the OpenAPI document. The other vovk:* skills go deeper on one topic each; load them only for that topic.
+description: Vovk.ts essentials — ALWAYS load first for any Vovk.ts task, including a page that loads data, a server action, a form, a back end or an API in a project that has vovk.config.* or .vovk-schema/. Holds what a typical build needs, checked against vovk 4's code - project layout, a complete endpoint, how requests, validation and errors behave, status codes, a custom error format, CORS, and how to get the schema, the typed client and the OpenAPI document. The other vovk:* skills go deeper on one topic each; load them only for that topic.
 ---
 
 # Vovk.ts essentials
@@ -24,8 +24,15 @@ Deeper topics, one skill each: `procedure` (`.fn()`, content types, uploads, dow
 
 - **Segment**: `src/app/api/[[...vovk]]/route.ts` serves `/api/*`. Create it once with `npx vovk new segment`.
 - **Module**: `src/modules/<name>/<name>-controller.ts` and `<name>-service.ts`. `npx vovk new controller service <name> --empty` writes both and adds the controller to `route.ts`; writing them yourself and adding the controller to `controllers` works the same. `<name>` is camelCase (`userProfile`).
-- **Controller**: static procedures with HTTP decorators. A procedure reads the validated input and calls the service.
-- **Service**: business logic and data, plain typed arguments, never `req`.
+- **Controller**: static procedures. A procedure reads the validated input and calls the service. An HTTP decorator makes it an endpoint; without one it is a typed server function.
+- **Service**: general-purpose server-side functions: business logic and data, plain typed arguments, never `req`.
+
+## Where server code goes
+
+- Everything that needs a guard (auth, access) or validation is a **procedure**, endpoint or not.
+- Everything else on the server is a **service** function, called by procedures.
+- A page, a layout, a server action or any other server code calls a procedure with `.fn()`, never the database: `await ArticleController.list.fn({ query: { q } })`. A server action is a `'use server'` shell around one `.fn()` call. Its guards and validation run the same as over HTTP. Details: `procedure`.
+- No loose server files: a function that reads data, checks access or checks input does not go to `src/lib` or next to a page. `src/lib` holds set-up (a database client) and code the browser loads too.
 
 ```ts
 // src/app/api/[[...vovk]]/route.ts
