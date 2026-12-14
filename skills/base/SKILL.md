@@ -32,6 +32,7 @@ Deeper topics, one skill each: `procedure` (`.fn()`, content types, uploads, dow
 - Everything that needs a guard (auth, access) or validation is a **procedure**, endpoint or not.
 - Everything else on the server is a **service** function, called by procedures.
 - A page, a layout, a server action or any other server code calls a procedure with `.fn()`, never the database: `await ArticleController.list.fn({ query: { q } })`. A server action is a `'use server'` shell around one `.fn()` call. Its guards and validation run the same as over HTTP. Details: `procedure`.
+- Don't repeat a guard in the page: call `.fn()` and handle its 401.
 - No loose server files: a function that reads data, checks access or checks input does not go to `src/lib` or next to a page. `src/lib` holds set-up (a database client) and code the browser loads too.
 
 ```ts
