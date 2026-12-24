@@ -1,6 +1,6 @@
 ---
 name: decorators
-description: Vovk.ts decorators — built-in (`@prefix`, `@operation`, `@get/@post/@put/@patch/@del`, `.auto()`) and custom via `createDecorator`. Covers authorization / auth decorators, middleware-style wrapping (pre-handler + post-handler logic), `req.vovk.meta()` for cross-decorator state, stacking order, and the local (`.fn()`) vs HTTP context distinction. Use whenever the user asks to "write a custom decorator", "add auth middleware", "protect an endpoint", "build an authorization decorator", "createDecorator", "stack decorators", "share data between decorator and handler", "prefix all routes", "@auto", "decorator execution order". Does NOT cover procedure authoring → hand off to `procedure` skill. Does NOT cover `@operation` for OpenAPI beyond auth-related fields → hand off to `openapi` skill. Does NOT cover `@operation.x-tool` for tool derivation → hand off to `tools` skill. Does NOT cover permissions per procedure (`authGuard(Permission)`, row checks, lists by the person) → hand off to `authorization` skill.
+description: Vovk.ts decorators — built-in (`@prefix`, `@operation`, `@get/@post/@put/@patch/@del`, `.auto()`) and custom via `createDecorator`. Covers authorization / auth decorators, middleware-style wrapping (pre-handler + post-handler logic), `req.vovk.meta()` for cross-decorator state, `{ schema, serverMeta }` (public schema additions and server-only meta), stacking order, and the local (`.fn()`) vs HTTP context distinction. Use whenever the user asks to "write a custom decorator", "add auth middleware", "protect an endpoint", "build an authorization decorator", "createDecorator", "stack decorators", "share data between decorator and handler", "prefix all routes", "@auto", "decorator execution order". Does NOT cover procedure authoring → hand off to `procedure` skill. Does NOT cover `@operation` for OpenAPI beyond auth-related fields → hand off to `openapi` skill. Does NOT cover `@operation.x-tool` for tool derivation → hand off to `tools` skill. Does NOT cover permissions per procedure (`authGuard(Permission)`, row checks, lists by the person) → hand off to `authorization` skill.
 ---
 
 # Vovk.ts decorators
@@ -178,6 +178,30 @@ Calls **merge** — consecutive `meta()` accumulate. How decorators pass state t
 
 Clients ship metadata via `x-meta` header. Lives under separate key (`xMetaHeader`) in `meta()` — does **not** overwrite server-set keys. Server-trusted state safe from client spoofing.
 
+## `{ schema, serverMeta }`: data about the procedure
+
+Optional second argument of `createDecorator`. Both functions are optional, get the decorator's arguments, and run no code per request:
+
+```ts
+export const authGuard = createDecorator(
+  async (req, next, permission: Permission) => { /* check */ return next(); },
+  {
+    // PUBLIC: goes to .vovk-schema, the client and OpenAPI
+    schema: (permission) => (handlerSchema) => ({
+      ...handlerSchema,
+      misc: { ...handlerSchema?.misc, needsAuth: true },
+    }),
+    // server only
+    serverMeta: (permission) => ({ permissions: [permission] }),
+  }
+);
+```
+
+- `schema` returns `{ validation?, operationObject?, misc? }`, or a function that gets the current handler schema and returns them.
+- `serverMeta` returns the keys to add, or `null`. Pieces of all decorators merge like `req.vovk.meta(piece)`; on a shared key the higher decorator wins, so two stacked `@authGuard(...)` leave only the upper one's `permissions`.
+- Read it as `tool.serverMeta` from `deriveTools` on controllers (**`tools`** skill). `req.vovk.meta()` doesn't contain it. `initSegment({ decorators })` doesn't add to it.
+- Permissions and other secrets go to `serverMeta`, never to `schema` or `x-tool.meta`.
+
 ## On a class or a segment
 
 Same decorator, three places:
@@ -227,7 +251,7 @@ Auth: put authentication **at top** (outermost) → populates `meta()` before do
 Not every decorator uses `req`. Placement rule depends on what decorator does:
 
 - **Wrapping decorators** — read `req` / call `next()` (auth, logging, timing, any `createDecorator(handler, …)` with non-null handler). Run on HTTP and `.fn()` calls on either side of `@get`/`@post`/etc.: dispatcher calls latest wrapper, so one applied after HTTP decorator (written above it) still sees `req`. Order stays top-to-bottom. Convention: stack them **below** HTTP decorator.
-- **Schema-only decorators** — `@operation`, anything written as `createDecorator(null, initHandler)`. Only mutate handler schema (OpenAPI, tool derivation, etc.), pass through at runtime. Placement doesn't change behavior; convention puts them **on top** (above `@get`) for readability — metadata reads naturally before HTTP verb line.
+- **Schema-only decorators** — `@operation`, anything written as `createDecorator(null, { schema })`. Only mutate handler schema (OpenAPI, tool derivation, etc.), pass through at runtime. Placement doesn't change behavior; convention puts them **on top** (above `@get`) for readability — metadata reads naturally before HTTP verb line.
 
 ```ts
 @operation({ summary: 'List users' })  // schema-only — on top, reads like a doc comment

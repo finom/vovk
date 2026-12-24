@@ -1,6 +1,6 @@
 ---
 name: tools
-description: Building LLM tools with Vovk.ts — `deriveTools()` (procedures → tools) returning a `StandardToolV0[]` array, standalone tools via the `standard-tool` package, `@operation.tool({ name, title, description, hidden, meta })` decorator, `x-tool` metadata, `ToModelOutput` formatters (`DEFAULT`, `MCP`, `RAW`), the merged `inputSchema`, the `meta` option for passing context to procedures, `withDefaults` for baking auth into third-party API tools, and the `pick` / `omit` pattern for selecting specific procedures. Use whenever the user asks to expose an API to an LLM, wire up tool calling, build an MCP server, "let Claude / GPT call this", "turn my controllers into tools", "function calling with Vercel AI SDK", "standalone tool", "hide a procedure from the LLM", "tool that wraps a third-party SDK", or any variation. Does NOT cover procedure authoring → `procedure` skill. Does NOT cover the OpenAPI spec beyond `@operation`/`x-tool` → `openapi` skill. Does NOT cover third-party OpenAPI mixin setup → `mixins` skill.
+description: Building LLM tools with Vovk.ts — `deriveTools()` (procedures → tools) returning a `StandardToolV0[]` array, standalone tools via the `standard-tool` package, `@operation.tool({ name, title, description, hidden, meta })` decorator, `x-tool` metadata, `tool.serverMeta` for filtering tools by permission, `ToModelOutput` formatters (`DEFAULT`, `MCP`, `RAW`), the merged `inputSchema`, the `meta` option for passing context to procedures, `withDefaults` for baking auth into third-party API tools, and the `pick` / `omit` pattern for selecting specific procedures. Use whenever the user asks to expose an API to an LLM, wire up tool calling, build an MCP server, "let Claude / GPT call this", "turn my controllers into tools", "function calling with Vercel AI SDK", "standalone tool", "hide a procedure from the LLM", "tool that wraps a third-party SDK", or any variation. Does NOT cover procedure authoring → `procedure` skill. Does NOT cover the OpenAPI spec beyond `@operation`/`x-tool` → `openapi` skill. Does NOT cover third-party OpenAPI mixin setup → `mixins` skill.
 ---
 
 # Vovk.ts LLM tools
@@ -56,10 +56,12 @@ type StandardToolV0 = {
   description: string;                  // x-tool.description, OR `${summary}\n${description}`, OR handlerName fallback
   inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1;   // merged body/query/params, see below
   outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1;  // procedure's output schema if declared
-  meta?: Record<string, unknown>;       // verbatim from x-tool.meta — static data for consumers
+  meta?: Record<string, unknown>;       // verbatim from x-tool.meta — static data for consumers, PUBLIC (in the schema)
   execute: (input, context?) => Promise<unknown>; // HTTP for RPC/mixins, .fn() for controllers
 };
 ```
+
+Derived tools have one more field, `serverMeta?: Record<string, unknown>`: what the decorators of the procedure returned from `createDecorator(handler, { serverMeta })`. Server only, never in the schema; `undefined` for RPC modules and mixins. See "Only the tools a person may call" below.
 
 **`inputSchema` is one merged schema, nested not flat.** Each slot sits under its own key:
 
@@ -144,6 +146,23 @@ const tools = deriveTools({
   },
 });
 ```
+
+## Only the tools a person may call
+
+The guard puts its permission into `serverMeta` (**`decorators`** skill), the tool list is filtered by it:
+
+```ts
+// authGuard: createDecorator(handler, { serverMeta: (permission) => ({ permissions: [permission] }) })
+const tools = deriveTools({ modules: { UserController } }).filter(({ serverMeta }) => {
+  const permissions = (serverMeta?.permissions ?? []) as Permission[];
+  return permissions.every((permission) => user.permissions.includes(permission));
+});
+```
+
+- Derive from controllers: tools from RPC modules have no `serverMeta`.
+- The guard still checks each call; the filter only shortens the list.
+- Never send a whole tool object to a browser: it has `serverMeta` in it. Pick the fields.
+- Don't put permissions into `x-tool.meta`: it's public.
 
 ## `meta` — pass context into procedures
 

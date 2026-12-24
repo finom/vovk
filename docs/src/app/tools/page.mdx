@@ -35,7 +35,8 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
 - `description: string{:ts}`: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
 - `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
 - `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: the procedure's `output` schema, when there is one.
-- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
+- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it. It's a part of the schema, so it's public.
+- `serverMeta?: Record<string, unknown>{:ts}`: what the decorators of the procedure returned from [`serverMeta`](/decorator#server-meta). It's never in the schema, so tools from RPC modules and mixins have none. This field is an addition to `StandardToolV0`.
 - `execute: (input: unknown) => Promise<unknown>{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
 
 > `inputSchema` validates the `{ body, query, params }` envelope itself, and leaves each slot's value to your original library schema (Zod, Valibot, ArkType). For RPC modules and OpenAPI mixins, it's rebuilt from the generated JSON Schemas, so it checks only the envelope, and the values are validated when the tool runs.
@@ -136,6 +137,24 @@ const tools = deriveTools({
 ```
 
 The resulting `tools` include `createPost` and `getPost` from `PostRPC`, and all methods of `UserController` except `deleteUser`.
+
+### Filtering Tools by Server Meta
+
+A person's assistant should get only the tools that person may call. With an `authGuard` that puts its permission into [`serverMeta`](/decorator#server-meta), filter the tools by it:
+
+```ts showLineNumbers copy filename="src/lib/get-user-tools.ts" {7,8}
+import { deriveTools } from 'vovk';
+import UserController from '@/modules/user/user-controller';
+import type { Permission, User } from '@/types';
+
+export const getUserTools = (user: User) =>
+  deriveTools({ modules: { UserController } }).filter(({ serverMeta }) => {
+    const permissions = (serverMeta?.permissions ?? []) as Permission[];
+    return permissions.every((permission) => user.permissions.includes(permission));
+  });
+```
+
+The guard still checks each call. Pick the fields to send when you pass tools to a browser, because a whole tool object has `serverMeta` in it.
 
 ### Authorizing API Calls
 

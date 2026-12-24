@@ -3,16 +3,18 @@ import type { VovkOperationObject } from '../types/operation.js';
 import { error } from './error.js';
 import { tool } from './tool.js';
 
-export const operationDecorator = createDecorator(null, (openAPIOperationObject: VovkOperationObject = {}) => {
-  return (handlerSchema) => {
-    return {
-      ...handlerSchema,
-      operationObject: {
-        ...handlerSchema?.operationObject,
-        ...openAPIOperationObject,
-      },
+export const operationDecorator = createDecorator(null, {
+  schema: (openAPIOperationObject: VovkOperationObject = {}) => {
+    return (handlerSchema) => {
+      return {
+        ...handlerSchema,
+        operationObject: {
+          ...handlerSchema?.operationObject,
+          ...openAPIOperationObject,
+        },
+      };
     };
-  };
+  },
 });
 
 /**

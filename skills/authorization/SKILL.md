@@ -1,6 +1,6 @@
 ---
 name: authorization
-description: Vovk.ts authorization — who may call a procedure. Covers the `authGuard(permission)` decorator (one permission, an array where any one is enough, stacked calls where all must pass), the `Permission` enum and its table of checks, 401 vs 403, `currentUser` in `req.vovk.meta<AuthMeta>()`, handing a row loaded by a check to the handler through `meta`, lists filtered by the person, one service method behind several guarded endpoints, and a page calling a guarded procedure with `.fn()`. Use whenever the user asks to "protect an endpoint", "only the author can edit", "admin only", "check ownership", "permissions", "access control", "who can see this", "guard a page". Does NOT cover how decorators work (`createDecorator`, stacking order) → hand off to `decorators` skill. Does NOT cover writing procedures, validation, `.fn()` details → hand off to `procedure` skill.
+description: Vovk.ts authorization — who may call a procedure. Covers the `authGuard(permission)` decorator (one permission, an array where any one is enough, stacked calls where all must pass), the `Permission` enum and its table of checks, 401 vs 403, `currentUser` in `req.vovk.meta<AuthMeta>()`, handing a row loaded by a check to the handler through `meta`, lists filtered by the person, one service method behind several guarded endpoints, a page calling a guarded procedure with `.fn()`, and giving an AI assistant only the tools the person may call. Use whenever the user asks to "protect an endpoint", "only the author can edit", "admin only", "check ownership", "permissions", "access control", "who can see this", "guard a page". Does NOT cover how decorators work (`createDecorator`, stacking order) → hand off to `decorators` skill. Does NOT cover writing procedures, validation, `.fn()` details → hand off to `procedure` skill.
 ---
 
 # Vovk.ts authorization
@@ -109,6 +109,32 @@ Here the person must be a member, and also the author or an admin. The second gu
 @authGuard(Permission.IS_AUTHOR)
 static remove = procedure({ params }).handle((req) => PageService.remove(req.vovk.meta<AuthMeta>().page!));
 ```
+
+## Tools for an assistant
+
+`deriveTools` can give a person's assistant only the tools that person may call. The guard puts its permissions into `serverMeta`, which stays on the server:
+
+```ts
+const authGuard = createDecorator(
+  async (req, next, permission: Permission | Permission[]) => { /* as above */ },
+  { serverMeta: (permission) => ({ permissions: [permission].flat() }) }
+);
+```
+
+```ts
+// a permission about one row is decided at the call, when the row is known
+const possible = [Permission.IS_MEMBER, Permission.IS_AUTHOR, Permission.IS_VIEWER];
+if (user.isAdmin) possible.push(Permission.IS_ADMIN);
+
+const tools = deriveTools({ modules: { PageController } }).filter(({ serverMeta }) => {
+  const permissions = serverMeta?.permissions as Permission[] | undefined;
+  return !permissions || permissions.some((p) => possible.includes(p));
+});
+```
+
+- With stacked guards `permissions` holds the ones of the upper guard only. For an admin-only guard to hide the tool, put it on top.
+- The guard still checks each call.
+- Permissions never go to the decorator's `schema` or to `x-tool.meta`: both are public. Don't send a whole tool object to a browser, it has `serverMeta` in it.
 
 ## Lists
 

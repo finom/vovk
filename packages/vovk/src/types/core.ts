@@ -109,7 +109,8 @@ export type VovkControllerInternal = {
   _rpcModuleName?: VovkControllerSchema['rpcModuleName'];
   _prefix?: string;
   _handlers: VovkControllerSchema['handlers'];
-  _handlersMetadata?: Record<string, { staticParams?: Record<string, string>[] }>;
+  // server only, never a part of the schema
+  _handlersMetadata?: Record<string, { staticParams?: Record<string, string>[]; serverMeta?: Record<string, unknown> }>;
   _onError?: (err: Error, req: VovkRequest) => void | Promise<void>;
   _onSuccess?: (resp: unknown, req: VovkRequest) => void | Promise<void>;
   _onBefore?: (req: VovkRequest) => void | Promise<void>;

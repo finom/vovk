@@ -1,5 +1,5 @@
 ---
-description: "Write custom decorators with createDecorator: a middleware that calls next(), stores request metadata and adds validation or schema data when applied."
+description: "Write custom decorators with createDecorator: a middleware that calls next(), stores request metadata, adds to the public schema and keeps server-only meta."
 ---
 
 # Custom Decorators
@@ -12,9 +12,14 @@ A decorator adds behavior to a procedure. Use decorators for concerns that many 
 - `next`, a function that calls the next decorator or the route handler. Call it and return its result. To retry, call it again: each call validates the input as the client sent it.
 - The arguments passed to the decorator factory.
 
-The optional second argument is an init handler. It runs each time the decorator is applied, and it can add validation or custom data to **.vovk-schema/\*.json**. It returns an object with the optional keys `"validation"`, `"operationObject"` and `"misc"` (custom metadata) to merge into the handler schema. Or it returns a function that gets the current handler schema and returns that object, so you merge them yourself.
+The optional second argument is an object with two functions, both optional. Each one gets the arguments passed to the decorator factory:
 
-```ts showLineNumbers copy {28}
+- `schema` runs each time the decorator is applied, and it can add validation or custom data to **.vovk-schema/\*.json**. It returns an object with the optional keys `"validation"`, `"operationObject"` and `"misc"` (custom metadata) to merge into the handler schema. Or it returns a function that gets the current handler schema and returns that object, so you merge them yourself.
+- `serverMeta` returns an object to keep on the server, see [Server Meta](#server-meta).
+
+A function as the second argument does the same as `schema`; it still works and is deprecated.
+
+```ts showLineNumbers copy {29}
 import { createDecorator, get, HttpException, HttpStatus, type VovkRequest } from 'vovk';
 
 export interface ReqMeta {
@@ -42,14 +47,16 @@ const myDecorator = createDecorator(
     // call the next decorator or the route handler
     return next();
   },
-  (a: string, b: number) => {
-    console.info('Decorator is initialized with', a, b);
-    return {
-      validation: {
-        /* ... */
-      },
-      misc: { a, b }, // adds `a` and `b` to the handler schema
-    };
+  {
+    schema: (a, b) => {
+      console.info('Decorator is initialized with', a, b);
+      return {
+        validation: {
+          /* ... */
+        },
+        misc: { a, b }, // adds `a` and `b` to the handler schema
+      };
+    },
   }
 );
 
@@ -63,6 +70,27 @@ export default class MyController {
   }
 }
 ```
+
+## Server Meta
+
+Everything in the handler schema is public, `x-tool.meta` included: it goes to **.vovk-schema** and to the browser. Data that has to stay on the server, such as the permission a procedure needs, goes to `serverMeta`:
+
+```ts showLineNumbers copy filename="src/decorators/auth-guard.ts" {9}
+import { createDecorator } from 'vovk';
+import type { Permission } from '@/types';
+
+export const authGuard = createDecorator(
+  async (req, next, permission: Permission) => {
+    // check the permission of the user, throw if it is missing
+    return next();
+  },
+  { serverMeta: (permission) => ({ permissions: [permission] }) }
+);
+```
+
+`serverMeta` returns the keys to add, or `null` for nothing. The objects of all decorators of a procedure are merged as [`req.vovk.meta()`](/req-vovk#meta) merges them. When two decorators return the same key, the higher one replaces the value of the lower one. So with two `@authGuard` lines above a procedure, `permissions` holds only the permission of the higher line. Both guards still run on each call.
+
+[`deriveTools`](/tools#filtering-tools-by-server-meta) gives the result as `tool.serverMeta`. Handlers don't get it: `req.vovk.meta()` holds only the metadata of the request.
 
 ## On a Class or a Segment
 
@@ -90,4 +118,4 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 });
 ```
 
-[`fn()`](/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only.
+[`fn()`](/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only, and their `serverMeta` doesn't reach the derived tools.

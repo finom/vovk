@@ -180,11 +180,14 @@ export default class UserControllerV2 extends UserController {}
 - `next: () => Promise<any>`: calls the next middleware or the handler.
 - Other arguments: the values passed to the decorator.
 
-The optional second argument changes the procedure schema based on the decorator arguments.
+The optional second argument is an object. Both of its functions get the decorator arguments:
+
+- `schema`: adds to the procedure schema, which is public.
+- `serverMeta`: returns an object to keep on the server. [`deriveTools`](#derivetools) gives it as `tool.serverMeta`. The objects of several decorators are merged; on a shared key the higher decorator wins.
 
 The decorator goes above a static member, above a controller class (it then wraps every route of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
 
-```ts showLineNumbers copy {8-10}
+```ts showLineNumbers copy {8-13}
 import { createDecorator, get } from 'vovk';
 
 const myDecorator = createDecorator(
@@ -192,8 +195,11 @@ const myDecorator = createDecorator(
     // do something with the request
     return next();
   },
-  (a: string, b: number) => {
-    // change the schema here
+  {
+    schema: (a, b) => ({
+      misc: { a, b }, // public, in .vovk-schema
+    }),
+    serverMeta: (a) => ({ a }), // server only
   }
 );
 
@@ -343,6 +349,8 @@ const tools = deriveTools({
   onError: (e) => console.error('Error', e),
 });
 ```
+
+Besides the standard fields, each tool has `serverMeta?: Record<string, unknown>{:ts}`: what the [decorators](#createdecorator) of a controller procedure returned from `serverMeta`. It's `undefined` for tools from RPC modules and mixins. Don't send it to the browser.
 
 See the [Deriving AI Tools](/tools) guide.
 
