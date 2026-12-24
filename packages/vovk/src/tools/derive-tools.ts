@@ -5,7 +5,7 @@ import { JSONLinesResponder } from '../core/json-lines-responder.js';
 import type { VovkController, VovkHandlerSchema, VovkSegmentSchema } from '../types/core.js';
 import type { VovkRequest } from '../types/request.js';
 import type { StandardToolV0 } from '../types/standard-tool.js';
-import type { ToModelOutputFn } from '../types/tools.js';
+import type { ToModelOutputFn, VovkDerivedTool } from '../types/tools.js';
 import type { CombinedSpec } from '../types/validation.js';
 import {
   jsonSchemasObjectToSingleJSONSchemaOnlySpec,
@@ -21,6 +21,7 @@ type Handler = ((...args: unknown[]) => unknown) & {
   fn?: (input: unknown) => [unknown, Pick<VovkRequest, 'vovk'> | null];
   isRPC?: boolean;
   schema?: VovkHandlerSchema;
+  _serverMeta?: Record<string, unknown>;
   segmentSchema?: Pick<VovkSegmentSchema, 'segmentType'>;
   definition?: Parameters<typeof procedure>[0];
 };
@@ -74,6 +75,12 @@ const isCallable = (handler: Handler | undefined) => !!handler?.isRPC || typeof 
 // a controller keeps the schema of each member in its own record, as another controller may hold the same function
 const getHandlerSchema = (module: object, handlerName: string, handler: Handler) =>
   getOwn(module as VovkController, '_handlers')?.[handlerName] ?? handler.schema;
+
+// taken from where the schema is taken
+const getServerMeta = (module: object, handlerName: string, handler: Handler) =>
+  getOwn(module as VovkController, '_handlers')?.[handlerName]
+    ? getOwn(module as VovkController, '_handlersMetadata')?.[handlerName]?.serverMeta
+    : handler._serverMeta;
 
 async function caller<TOutput, TFormattedOutput>(
   { handler, handlerName, body, query, params, meta, toModelOutput }: CallerInput<TOutput, TFormattedOutput>,
@@ -154,7 +161,7 @@ const makeTool = <TOutput, TFormattedOutput>({
     tool: StandardToolV0<unknown, TOutput, TFormattedOutput>,
     req: Pick<VovkRequest, 'vovk'> | null
   ) => void;
-}): StandardToolV0<unknown, TOutput, TFormattedOutput> => {
+}): VovkDerivedTool<TOutput, TFormattedOutput> => {
   if (!module) {
     throw new Error(`Module "${moduleName}" not found.`);
   }
@@ -218,7 +225,7 @@ const makeTool = <TOutput, TFormattedOutput>({
 
     return result;
   };
-  const tool: StandardToolV0<unknown, TOutput, TFormattedOutput> = {
+  const tool: VovkDerivedTool<TOutput, TFormattedOutput> = {
     execute,
     name,
     inputSchema,
@@ -226,6 +233,8 @@ const makeTool = <TOutput, TFormattedOutput>({
     title: schema?.operationObject?.['x-tool']?.title ?? schema?.operationObject?.summary,
     // static tool data from @operation.tool({ meta }), not the runtime `meta` handed to handlers
     meta: schema?.operationObject?.['x-tool']?.meta,
+    // from the serverMeta of createDecorator, never in the schema
+    serverMeta: getServerMeta(module, handlerName, handler),
     description:
       schema?.operationObject?.['x-tool']?.description ??
       ([schema?.operationObject?.summary ?? '', schema?.operationObject?.description ?? '']
@@ -276,13 +285,13 @@ export function deriveTools<TOutput = unknown, TFormattedOutput = DefaultModelOu
   options: DeriveToolsBaseOptions & {
     toModelOutput?: never;
   }
-): StandardToolV0<unknown, TOutput, TFormattedOutput>[];
+): VovkDerivedTool<TOutput, TFormattedOutput>[];
 
 export function deriveTools<TOutput = unknown, TFormattedOutput = unknown>(
   options: DeriveToolsBaseOptions & {
     toModelOutput: ToModelOutputFn<unknown, TOutput, TFormattedOutput>;
   }
-): StandardToolV0<unknown, TOutput, TFormattedOutput>[];
+): VovkDerivedTool<TOutput, TFormattedOutput>[];
 
 export function deriveTools<TOutput = unknown, TFormattedOutput = unknown>(options: {
   modules: Record<string, object>;
@@ -298,7 +307,7 @@ export function deriveTools<TOutput = unknown, TFormattedOutput = unknown>(optio
     tool: StandardToolV0<unknown, TOutput, TFormattedOutput>,
     req: Pick<VovkRequest, 'vovk'> | null
   ) => void;
-}): StandardToolV0<unknown, TOutput, TFormattedOutput>[] {
+}): VovkDerivedTool<TOutput, TFormattedOutput>[] {
   const {
     modules,
     meta,

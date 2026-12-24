@@ -4,6 +4,17 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.3.0 - 2026-12-24
+
+### Added
+
+- The second argument of `createDecorator` is an object, `{ schema, serverMeta }`: `schema` adds to the public schema of the procedure, `serverMeta` returns data that stays on the server ([#192](https://github.com/finom/vovk/pull/192))
+- `deriveTools` gives the merged server meta of a controller procedure as `tool.serverMeta` ([#192](https://github.com/finom/vovk/pull/192))
+
+### Deprecated
+
+- A function as the second argument of `createDecorator`: pass it as `{ schema }` ([#192](https://github.com/finom/vovk/pull/192))
+
 ## 4.2.0 - 2026-12-10
 
 ### Added

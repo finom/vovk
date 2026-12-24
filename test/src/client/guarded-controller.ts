@@ -24,14 +24,17 @@ export const step = createDecorator((req: VovkRequest, next, name: string) => {
   return next();
 });
 
-export const authGuard = createDecorator((req: VovkRequest, next) => {
-  // fn() has no headers
-  if (req.headers && req.headers.get('authorization') !== 'Bearer test') {
-    throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
-  }
-  req.vovk.meta<GuardMeta>({ user: 'ann' });
-  return next();
-});
+export const authGuard = createDecorator(
+  (req: VovkRequest, next) => {
+    // fn() has no headers
+    if (req.headers && req.headers.get('authorization') !== 'Bearer test') {
+      throw new ApiError(HttpStatus.UNAUTHORIZED, 'UNAUTHORIZED', 'Unauthorized');
+    }
+    req.vovk.meta<GuardMeta>({ user: 'ann' });
+    return next();
+  },
+  { serverMeta: () => ({ guard: 'SERVER_ONLY' }) }
+);
 
 // a class decorator covers every route below, the segment's decorator runs before it
 @authGuard()

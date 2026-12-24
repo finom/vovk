@@ -52,47 +52,49 @@ const statusDisplayText = {
   [HttpStatus.GATEWAY_TIMEOUT]: 'Gateway Timeout',
   [HttpStatus.HTTP_VERSION_NOT_SUPPORTED]: 'HTTP Version Not Supported',
 };
-export const error = createDecorator(null, (status: HttpStatus, message: string) => {
-  return (handlerSchema) => {
-    return {
-      ...handlerSchema,
-      operationObject: {
-        ...handlerSchema?.operationObject,
-        responses: {
-          ...handlerSchema?.operationObject?.responses,
-          [status]: {
-            description: `${status} ${statusDisplayText[status]}`,
-            content: {
-              'application/json': {
-                schema: {
-                  allOf: [
-                    {
-                      $ref: '#/components/schemas/VovkErrorResponse',
-                    },
-                    {
-                      type: 'object',
-                      properties: {
-                        message: {
-                          type: 'string',
-                          enum: [
-                            message,
-                            ...(handlerSchema?.operationObject?.responses?.[status]?.content?.['application/json']
-                              ?.schema?.allOf?.[1]?.properties?.message?.enum ?? []),
-                          ],
-                        },
-                        statusCode: {
-                          type: 'integer',
-                          enum: [status],
+export const error = createDecorator(null, {
+  schema: (status: HttpStatus, message: string) => {
+    return (handlerSchema) => {
+      return {
+        ...handlerSchema,
+        operationObject: {
+          ...handlerSchema?.operationObject,
+          responses: {
+            ...handlerSchema?.operationObject?.responses,
+            [status]: {
+              description: `${status} ${statusDisplayText[status]}`,
+              content: {
+                'application/json': {
+                  schema: {
+                    allOf: [
+                      {
+                        $ref: '#/components/schemas/VovkErrorResponse',
+                      },
+                      {
+                        type: 'object',
+                        properties: {
+                          message: {
+                            type: 'string',
+                            enum: [
+                              message,
+                              ...(handlerSchema?.operationObject?.responses?.[status]?.content?.['application/json']
+                                ?.schema?.allOf?.[1]?.properties?.message?.enum ?? []),
+                            ],
+                          },
+                          statusCode: {
+                            type: 'integer',
+                            enum: [status],
+                          },
                         },
                       },
-                    },
-                  ],
+                    ],
+                  },
                 },
               },
             },
           },
         },
-      },
+      };
     };
-  };
+  },
 });

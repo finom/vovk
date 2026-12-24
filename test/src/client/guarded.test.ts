@@ -46,6 +46,16 @@ describe('Decorators above a class and in initSegment', () => {
       strictEqual(responses[401].description, '401 Unauthorized', name);
     }
   });
+
+  it('Keeps the server meta of the decorators out of the _schema_ answer and of the client', async () => {
+    const response = await request('_schema_');
+    strictEqual(response.status, 200);
+    const text = await response.text();
+    ok(text.includes('GuardedRPC'));
+    for (const emitted of [text, JSON.stringify(schema)]) {
+      strictEqual(/SERVER_ONLY|serverMeta/.test(emitted), false);
+    }
+  });
 });
 
 describe('Response status', () => {

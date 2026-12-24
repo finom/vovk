@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 420397
-est_tokens: 105100
+chars: 423830
+est_tokens: 105958
 ---
 
 Page: https://vovk.dev/about
@@ -3392,7 +3392,8 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
 - `description: string{:ts}`: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
 - `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
 - `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: the procedure's `output` schema, when there is one.
-- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
+- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it. It's a part of the schema, so it's public.
+- `serverMeta?: Record<string, unknown>{:ts}`: what the decorators of the procedure returned from [`serverMeta`](https://vovk.dev/decorator#server-meta). It's never in the schema, so tools from RPC modules and mixins have none. This field is an addition to `StandardToolV0`.
 - `execute: (input: unknown) => Promise{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](https://vovk.dev/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
 
 > `inputSchema` validates the `{ body, query, params }` envelope itself, and leaves each slot's value to your original library schema (Zod, Valibot, ArkType). For RPC modules and OpenAPI mixins, it's rebuilt from the generated JSON Schemas, so it checks only the envelope, and the values are validated when the tool runs.
@@ -3493,6 +3494,24 @@ const tools = deriveTools({
 ```
 
 The resulting `tools` include `createPost` and `getPost` from `PostRPC`, and all methods of `UserController` except `deleteUser`.
+
+### Filtering Tools by Server Meta
+
+A person's assistant should get only the tools that person may call. With an `authGuard` that puts its permission into [`serverMeta`](https://vovk.dev/decorator#server-meta), filter the tools by it:
+
+```ts showLineNumbers copy filename="src/lib/get-user-tools.ts" {7,8}
+import { deriveTools } from 'vovk';
+import UserController from '@/modules/user/user-controller';
+import type { Permission, User } from '@/types';
+
+export const getUserTools = (user: User) =>
+  deriveTools({ modules: { UserController } }).filter(({ serverMeta }) => {
+    const permissions = (serverMeta?.permissions ?? []) as Permission[];
+    return permissions.every((permission) => user.permissions.includes(permission));
+  });
+```
+
+The guard still checks each call. Pick the fields to send when you pass tools to a browser, because a whole tool object has `serverMeta` in it.
 
 ### Authorizing API Calls
 
@@ -4086,9 +4105,14 @@ A decorator adds behavior to a procedure. Use decorators for concerns that many 
 - `next`, a function that calls the next decorator or the route handler. Call it and return its result. To retry, call it again: each call validates the input as the client sent it.
 - The arguments passed to the decorator factory.
 
-The optional second argument is an init handler. It runs each time the decorator is applied, and it can add validation or custom data to **.vovk-schema/\*.json**. It returns an object with the optional keys `"validation"`, `"operationObject"` and `"misc"` (custom metadata) to merge into the handler schema. Or it returns a function that gets the current handler schema and returns that object, so you merge them yourself.
+The optional second argument is an object with two functions, both optional. Each one gets the arguments passed to the decorator factory:
 
-```ts showLineNumbers copy {28}
+- `schema` runs each time the decorator is applied, and it can add validation or custom data to **.vovk-schema/\*.json**. It returns an object with the optional keys `"validation"`, `"operationObject"` and `"misc"` (custom metadata) to merge into the handler schema. Or it returns a function that gets the current handler schema and returns that object, so you merge them yourself.
+- `serverMeta` returns an object to keep on the server, see [Server Meta](#server-meta).
+
+A function as the second argument does the same as `schema`; it still works and is deprecated.
+
+```ts showLineNumbers copy {29}
 import { createDecorator, get, HttpException, HttpStatus, type VovkRequest } from 'vovk';
 
 export interface ReqMeta {
@@ -4116,14 +4140,16 @@ const myDecorator = createDecorator(
     // call the next decorator or the route handler
     return next();
   },
-  (a: string, b: number) => {
-    console.info('Decorator is initialized with', a, b);
-    return {
-      validation: {
-        /* ... */
-      },
-      misc: { a, b }, // adds `a` and `b` to the handler schema
-    };
+  {
+    schema: (a, b) => {
+      console.info('Decorator is initialized with', a, b);
+      return {
+        validation: {
+          /* ... */
+        },
+        misc: { a, b }, // adds `a` and `b` to the handler schema
+      };
+    },
   }
 );
 
@@ -4137,6 +4163,27 @@ export default class MyController {
   }
 }
 ```
+
+## Server Meta
+
+Everything in the handler schema is public, `x-tool.meta` included: it goes to **.vovk-schema** and to the browser. Data that has to stay on the server, such as the permission a procedure needs, goes to `serverMeta`:
+
+```ts showLineNumbers copy filename="src/decorators/auth-guard.ts" {9}
+import { createDecorator } from 'vovk';
+import type { Permission } from '@/types';
+
+export const authGuard = createDecorator(
+  async (req, next, permission: Permission) => {
+    // check the permission of the user, throw if it is missing
+    return next();
+  },
+  { serverMeta: (permission) => ({ permissions: [permission] }) }
+);
+```
+
+`serverMeta` returns the keys to add, or `null` for nothing. The objects of all decorators of a procedure are merged as [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta) merges them. When two decorators return the same key, the higher one replaces the value of the lower one. So with two `@authGuard` lines above a procedure, `permissions` holds only the permission of the higher line. Both guards still run on each call.
+
+[`deriveTools`](https://vovk.dev/tools#filtering-tools-by-server-meta) gives the result as `tool.serverMeta`. Handlers don't get it: `req.vovk.meta()` holds only the metadata of the request.
 
 ## On a Class or a Segment
 
@@ -4164,7 +4211,7 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 });
 ```
 
-[`fn()`](https://vovk.dev/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only.
+[`fn()`](https://vovk.dev/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only, and their `serverMeta` doesn't reach the derived tools.
 
 ---
 
@@ -10280,11 +10327,14 @@ export default class UserControllerV2 extends UserController {}
 - `next: () => Promise`: calls the next middleware or the handler.
 - Other arguments: the values passed to the decorator.
 
-The optional second argument changes the procedure schema based on the decorator arguments.
+The optional second argument is an object. Both of its functions get the decorator arguments:
+
+- `schema`: adds to the procedure schema, which is public.
+- `serverMeta`: returns an object to keep on the server. [`deriveTools`](#derivetools) gives it as `tool.serverMeta`. The objects of several decorators are merged; on a shared key the higher decorator wins.
 
 The decorator goes above a static member, above a controller class (it then wraps every route of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
 
-```ts showLineNumbers copy {8-10}
+```ts showLineNumbers copy {8-13}
 import { createDecorator, get } from 'vovk';
 
 const myDecorator = createDecorator(
@@ -10292,8 +10342,11 @@ const myDecorator = createDecorator(
     // do something with the request
     return next();
   },
-  (a: string, b: number) => {
-    // change the schema here
+  {
+    schema: (a, b) => ({
+      misc: { a, b }, // public, in .vovk-schema
+    }),
+    serverMeta: (a) => ({ a }), // server only
   }
 );
 
@@ -10443,6 +10496,8 @@ const tools = deriveTools({
   onError: (e) => console.error('Error', e),
 });
 ```
+
+Besides the standard fields, each tool has `serverMeta?: Record<string, unknown>{:ts}`: what the [decorators](#createdecorator) of a controller procedure returned from `serverMeta`. It's `undefined` for tools from RPC modules and mixins. Don't send it to the browser.
 
 See the [Deriving AI Tools](https://vovk.dev/tools) guide.
 
