@@ -185,6 +185,16 @@ export function withLayersInit(
   return schema;
 }
 
+// requests share the server meta of a member: plain objects and arrays are frozen, class instances stay as they are
+function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return value;
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return value;
+  seen.add(Object.freeze(value));
+  for (const nested of Object.values(value)) deepFreeze(nested, seen);
+  return value;
+}
+
 // the server meta of a member with the piece a decorator adds, merged as req.vovk.meta(piece) does
 function withServerMeta(
   controller: VovkController,
@@ -194,7 +204,7 @@ function withServerMeta(
 ): ServerMeta | undefined {
   const result = serverMetaHandler?.call(controller, ...args);
   const piece = typeof result === 'function' ? result(serverMeta ?? null, { handlerName }) : result;
-  return piece ? { ...serverMeta, ...piece } : serverMeta;
+  return piece ? deepFreeze({ ...serverMeta, ...piece }) : serverMeta;
 }
 
 /** The server meta of a member with what the layers add, the innermost layer first */

@@ -1,4 +1,4 @@
-import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, ok, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import {
   cloneControllerMetadata,
@@ -501,30 +501,56 @@ describe('Server meta in req.vovk.meta()', () => {
     }
   });
 
-  it('Is a shallow copy: the keys belong to the request, a nested object is shared', async () => {
-    class MutateController {
+  it('Is frozen, nested objects and arrays too, while vovk.meta() writes to the request', async () => {
+    class Db {
+      open = true;
+    }
+    const db = new Db();
+    const nested = createDecorator(null, {
+      serverMeta: () => ({
+        permissions: ['A'],
+        limits: Object.freeze({ perDay: { count: 1 } }),
+        db,
+        check: () => true,
+      }),
+    });
+    class FrozenController {
       static read = procedure().handle(({ vovk }) => {
-        const meta = vovk.meta<Meta & { permissions: string[] }>();
-        const seen = { ...meta, permissions: [...meta.permissions] };
-        meta.audit = 'mutated';
-        meta.added = true;
-        delete meta.guard_A;
-        meta.permissions.push('NESTED');
-        return withoutInternals(seen);
+        type Frozen = { permissions: string[]; limits: { perDay: { count: number } }; db: Db };
+        const { permissions, limits, db } = vovk.meta<Frozen>();
+        const attempts = [
+          () => permissions.push('NESTED'),
+          () => {
+            limits.perDay.count = 2;
+          },
+        ].map((attempt) => {
+          try {
+            attempt();
+            return 'changed';
+          } catch (error) {
+            return (error as Error).name;
+          }
+        });
+        // a class instance stays as it is
+        db.open = !db.open;
+        vovk.meta({ limits: 'request' });
+        const after = vovk.meta<Meta>();
+        return { attempts, permissions, limits, after: [after.permissions, after.limits] };
       });
     }
-    decorateMember(MutateController, 'read', doc(), get('read'), audit('low'), guard('A'));
-    const seen = (nested: number) => ({
-      permissions: ['A', ...Array(nested).fill('NESTED')],
-      guard_A: true,
-      audit: 'low',
-    });
-    deepStrictEqual(await readAll('sm-mutate', MutateController, 'read'), {
-      http: seen(0),
-      fn: seen(1),
-      tool: seen(2),
-      serverMeta: seen(3),
-    });
+    decorateMember(FrozenController, 'read', doc(), get('read'), nested());
+    const expected = {
+      attempts: ['TypeError', 'TypeError'],
+      permissions: ['A'],
+      limits: { perDay: { count: 1 } },
+      after: [['A'], 'request'],
+    };
+    const { serverMeta, ...results } = await readAll('sm-frozen', FrozenController, 'read');
+    deepStrictEqual(results, { http: expected, fn: expected, tool: expected });
+    strictEqual(serverMeta?.db, db);
+    throws(() => {
+      (serverMeta as Meta).permissions = [];
+    }, TypeError);
   });
 
   it('Is out of reach for the x-meta header', async () => {
