@@ -197,7 +197,7 @@ A procedure made with `procedure()` works without an HTTP decorator. You call it
 
 A request without a body is validated as `undefined{:ts}`, so an optional schema such as `z.object({ ... }).optional(){:ts}` lets the client leave the body out. So is an empty body with a JSON content type. An empty text or an empty file is a body.
 
-Data that fails validation gets a `400` response. Its message and its `cause.issues` hold the first 20 issues, and the message says how many more there are. An issue in the response keeps its `message`, its `path` as a list of keys, and the library's other fields that hold text, a number or a boolean, such as Zod's `code`. Fields that copy the failed value are left out. The error that the segment's [`onError`](/segment) gets is the server's: its `cause.issues` holds every issue as the library made it, the failed values included.
+Data that fails validation gets a `400` response. Its message lists the first 20 issues, each with its path, and says how many more there are. The segment's [`onError`](/segment) gets every issue as the library made it, the failed values included, in `error.cause.issues`. To send the issues to the client as data, add them in the [error format](/response#send-the-cause).
 
 #### `output` and `iteration`
 
@@ -235,6 +235,32 @@ Sets the OpenAPI operation details where the `@operation` decorator can't go, su
 #### `preferTransformed = true`
 
 By default, the [`req.vovk`](/req-vovk) methods return the incoming data as the schemas transform it. The built-in Next.js functions, such as `req.json()` or `req.nextUrl.searchParams.get()`, don't. For the data without transforms, set `preferTransformed` to `false`. Then everything that uses the schemas (`body`, `query`, `params`, `output`, `iteration`) returns the original data instead. The JSON Schema emitted for `output` and `iteration` describes what the server sends: the transformed value, or with `preferTransformed: false` the original one.
+
+#### `maxBodySize`
+
+The largest request body the procedure takes, in bytes. A larger one gets a `413` response. There is no limit by default. To set one for every procedure of a segment, pass `maxBodySize` to `initSegment`; the value of a procedure wins over it.
+
+```ts showLineNumbers copy filename="route.ts" {3}
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+  controllers,
+  maxBodySize: 1_000_000,
+});
+```
+
+```ts showLineNumbers copy filename="src/modules/file/file-controller.ts" {5}
+export default class FileController {
+  @post('upload')
+  static upload = procedure({
+    contentType: 'multipart/form-data',
+    maxBodySize: 50_000_000,
+  }).handle(async (req) => {
+    const form = await req.vovk.body();
+    // ...
+  });
+}
+```
+
+A request whose `Content-Length` is over the limit is refused before the decorators run. A body without that header is counted while a body schema or `req.vovk.body()` reads it, and reading stops at the limit. Read the body with one of these two: `req.json()`, `req.formData()` and `req.body` count nothing on their own.
 
 #### `target`
 

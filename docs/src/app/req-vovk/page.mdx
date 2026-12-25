@@ -135,7 +135,7 @@ export default class MyController {
 }
 ```
 
-The metadata is a key-value object. Calls with different keys merge into it, and every call returns it. It starts from the [server meta](/decorator#server-meta) of the procedure's decorators.
+The metadata is a key-value object. Calls with different keys merge into it, and every call returns it. It starts from the [server meta](/decorator#server-meta) of the procedure's decorators, those of its class and its segment included. The `meta` option of [`.fn()`](/fn) and [`deriveTools`](/tools) adds its own keys and can't replace a key of the server meta.
 
 ```ts showLineNumbers copy
 // ...

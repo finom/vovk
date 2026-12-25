@@ -149,10 +149,12 @@ const tools = deriveTools({
 
 ## Only the tools a person may call
 
-The guard puts its permission into `serverMeta` (**`decorators`** skill), the tool list is filtered by it:
+The guard puts its permissions into `serverMeta` (**`decorators`** skill), the tool list is filtered by them:
 
 ```ts
-// authGuard: createDecorator(handler, { serverMeta: (permission) => ({ permissions: [permission] }) })
+// authGuard: createDecorator(handler, {
+//   serverMeta: (...permissions) => (existing) => ({ permissions: [...(existing?.permissions ?? []), ...permissions] }),
+// })
 const tools = deriveTools({ modules: { UserController } }).filter(({ serverMeta }) => {
   const permissions = (serverMeta?.permissions ?? []) as Permission[];
   return permissions.every((permission) => user.permissions.includes(permission));
@@ -166,7 +168,7 @@ const tools = deriveTools({ modules: { UserController } }).filter(({ serverMeta 
 
 ## `meta` — pass context into procedures
 
-`deriveTools({ meta })` flows into every tool execution. Controllers read via `req.vovk.meta()`, on top of the procedure's `serverMeta`: on a shared key this option wins, so don't pass the whole `req.vovk.meta()` of another request here. RPC modules send as `xMetaHeader` request header.
+`deriveTools({ meta })` flows into every tool execution. Controllers read via `req.vovk.meta()`, together with the procedure's `serverMeta`: on a shared key `serverMeta` wins. RPC modules send as `xMetaHeader` request header.
 
 ```ts
 const tools = deriveTools({
@@ -268,6 +270,8 @@ const allTools = [...tools, getWeather, sendEmail];
 | `ToModelOutput.RAW` | Result as procedure gives it (`Response` read). Failed call: tool throws the error, after `onError`. | Callers that need a throw: uicast host functions, plain code. |
 
 Custom formatters: write function matching `ToModelOutputFn<TInput, TOutput, TFormattedOutput>`. Returning an `Error` for a failed call makes the tool throw it.
+
+In production the built-in formatters give the model `Internal server error` for an error that is no `HttpException`, and for a call that got no response (a failed `fetch`). `onError` gets the original.
 
 ### Return binary / file content via `Response` (MCP)
 
@@ -498,12 +502,13 @@ Mixin-derived tools carry an `inputSchema` reconstructed from the OpenAPI-genera
 - **Default tool name `ModuleName_handlerName`.** Verbose but unique. Use `@operation.tool({ name: 'get_user_by_id' })` for cleaner LLM-facing name.
 - **`inputSchema` nested, not flat.** `tool.execute({ body, query, params })`, not `tool.execute({ ...flat })`. LLM sees nested JSON Schema, constructs arguments accordingly.
 - **A slot is required even when all its properties are optional.** A procedure with only optional query params still lists `query` in `required`, so the model must send `query: {}`. Mention it in the description if a model keeps omitting it.
+- **Undeclared parts are dropped.** A controller tool passes on only the `body`, `query` and `params` the procedure has a schema for. A guard that reads `req.vovk.params().id` needs a `params` schema on the procedure.
 - **`deriveTools` returns an array.** `const { tools } = deriveTools(...)` is the v3 shape and yields `undefined` in v4. Build a name map yourself if you need one.
 - **`standardTool` throws on validation failure**, unlike v3's `createTool`, which swallowed errors into `{ error }`. Wrap with `withFormattedOutput` at the consumer boundary to restore that.
 - **Output must be JSON-serializable** — except `ToModelOutput.MCP` understands `Response` with binary `Content-Type` (image/audio) and emits correct MCP block.
 - **Schema quality drives tool quality.** Use `.describe()` on every Zod field. Tight enums beat free-form strings. Applies equally to `procedure()` schemas and standalone `inputSchema`.
 - **Tool name collisions.** Two tools with the same `name` collide in whatever map you build and confuse the model. Override with `@operation.tool({ name })` if module-prefixed defaults collide.
-- **Local (`.fn()`) tools skip HTTP.** Auth decorators reading HTTP headers won't fire — use shared service layer for auth logic running both via HTTP and via local tool calls.
+- **Local (`.fn()`) tools skip HTTP.** Decorators of the class and the member run, with no `req.headers`: read headers with `headers()` from `next/headers`, or pass the user in the `meta` option. Decorators of the segment don't run.
 - **Mixing `toModelOutput` settings rarely useful.** All tools in one LLM turn should use same formatter, else call site must branch on tool identity.
 - **`hidden: true` is canonical exclusion knob** — filtered at derive time. `pick`/`omit` for coarser per-call selection, not substitute.
 - **Emitted JSON Schema carries `x-tsType` / `x-contentType`.** Harmless for normal function calling; strip them for OpenAI strict mode.

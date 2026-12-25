@@ -117,7 +117,12 @@ static remove = procedure({ params }).handle((req) => PageService.remove(req.vov
 ```ts
 const authGuard = createDecorator(
   async (req, next, permission: Permission | Permission[]) => { /* as above */ },
-  { serverMeta: (permission) => ({ permissions: [permission].flat() }) }
+  {
+    // one list per guard, joined with the guards nearer to the handler
+    serverMeta: (permission) => (existing) => ({
+      permissions: [...(existing?.permissions ?? []), [permission].flat()],
+    }),
+  }
 );
 ```
 
@@ -127,14 +132,16 @@ const possible = [Permission.IS_MEMBER, Permission.IS_AUTHOR, Permission.IS_VIEW
 if (user.isAdmin) possible.push(Permission.IS_ADMIN);
 
 const tools = deriveTools({ modules: { PageController } }).filter(({ serverMeta }) => {
-  const permissions = serverMeta?.permissions as Permission[] | undefined;
-  return !permissions || permissions.some((p) => possible.includes(p));
+  // every guard has to pass, each with any one of its permissions
+  const permissions = (serverMeta?.permissions ?? []) as Permission[][];
+  return permissions.every((anyOf) => anyOf.some((p) => possible.includes(p)));
 });
 ```
 
-- With stacked guards `permissions` holds the ones of the upper guard only. For an admin-only guard to hide the tool, put it on top.
-- The guard still checks each call.
-- During a call, decorators and the handler read the same `permissions` with `req.vovk.meta()`.
+- With stacked guards, and with one above the class, `permissions` holds the list of each guard.
+- The guard still checks each call, and it checks its own argument. The `permissions` list is there to filter the tools.
+- During a call, decorators and the handler read the same `permissions` with `req.vovk.meta()`. The `meta` option of `.fn()` and `deriveTools` can't replace it.
+- A guard above the class also covers procedures with no HTTP decorator, which only tools and `.fn()` call. A guard in `initSegment({ decorators })` runs for HTTP requests only.
 - Permissions never go to the decorator's `schema` or to `x-tool.meta`: both are public. Don't send a whole tool object to a browser, it has `serverMeta` in it.
 
 ## Lists
