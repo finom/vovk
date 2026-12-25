@@ -109,10 +109,12 @@ async function caller<TOutput, TFormattedOutput>(
         meta: handler.segmentSchema?.segmentType === 'mixin' ? undefined : meta,
       });
     } else if (handler.fn) {
+      const { definition } = handler;
       [result, req] = await handler.fn({
-        body,
-        query,
-        params,
+        // the model made the input up: a part with no schema stays out, as nothing checks it
+        body: definition?.body && body,
+        query: definition?.query && query,
+        params: definition?.params && params,
         // a member shared with a parent class has the parent's fn(), which doesn't know what this class adds
         meta: { ...meta, ...serverMeta },
         transform: (result: unknown, req: unknown) => [result, req],
