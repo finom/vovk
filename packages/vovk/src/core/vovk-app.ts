@@ -11,13 +11,18 @@ import type {
 } from '../types/core.js';
 import { HttpMethod, HttpStatus } from '../types/enums.js';
 import type { VovkRequest } from '../types/request.js';
-import { type DecoratorLayer, getLayers, runLayers } from './create-decorator.js';
+import { type DecoratorLayer, getLayers, getMemberServerMeta, runLayers } from './create-decorator.js';
 import { getServingClasses } from './get-served-handlers.js';
 import { getResponseCause, HttpException, isHttpException, toResponseStatus } from './http-exception.js';
 import { JSONLinesResponder, Responder, setResponderHooks } from './json-lines-responder.js';
 
 // conflictsWith: the other controllers whose own handler has the same method and path in the segment
-type Route = { staticMethod: RouteHandler; controller: VovkController; conflictsWith?: VovkController[] };
+type Route = {
+  staticMethod: RouteHandler;
+  controller: VovkController;
+  serverMeta?: Record<string, unknown>;
+  conflictsWith?: VovkController[];
+};
 
 // a route segment as the literals around its params: "{from}-{to}.json" is ['', '-', '.json'] around ['from', 'to']
 type ParamSegment = { literals: string[]; paramNames: string[] };
@@ -497,7 +502,9 @@ class VovkApp {
           existing && existing.staticMethod !== staticMethod
             ? [...(existing.conflictsWith ?? []), existing.controller]
             : existing?.conflictsWith;
-        handlers[fullPath] = { staticMethod, controller, ...(conflictsWith ? { conflictsWith } : {}) };
+        const { _controller: declaringController = controller, _propertyKey: propertyKey = '' } = staticMethod;
+        const serverMeta = getMemberServerMeta(controller, declaringController, propertyKey);
+        handlers[fullPath] = { staticMethod, controller, serverMeta, ...(conflictsWith ? { conflictsWith } : {}) };
       });
     });
 
@@ -676,10 +683,12 @@ class VovkApp {
       }
 
       route = handler;
-      const { staticMethod, controller } = handler;
+      const { staticMethod, controller, serverMeta } = handler;
       const headersFromDecoratorOptions = VovkApp.getHeadersFromDecoratorOptions(staticMethod._options);
       const { onSuccess, onBefore, onError } = this.#getHooks(segmentName, controller);
 
+      // after x-meta, so a client can't set a key of the server meta
+      reqMeta(req, serverMeta);
       req.vovk = {
         body: () => parseBody(req),
         query: () => reqQuery(req as VovkRequest<unknown, object>),

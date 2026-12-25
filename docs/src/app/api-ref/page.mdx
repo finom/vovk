@@ -183,7 +183,7 @@ export default class UserControllerV2 extends UserController {}
 The optional second argument is an object. Both of its functions get the decorator arguments:
 
 - `schema`: adds to the procedure schema, which is public.
-- `serverMeta`: returns an object to keep on the server. [`deriveTools`](#derivetools) gives it as `tool.serverMeta`. The objects of several decorators are merged; on a shared key the higher decorator wins.
+- `serverMeta`: returns an object to keep on the server. [`req.vovk.meta()`](/req-vovk#meta) starts from it, and [`deriveTools`](#derivetools) gives it as `tool.serverMeta`. The objects of several decorators are merged; on a shared key the higher decorator wins.
 
 The decorator goes above a static member, above a controller class (it then wraps every route of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
 

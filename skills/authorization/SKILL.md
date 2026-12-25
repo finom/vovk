@@ -134,6 +134,7 @@ const tools = deriveTools({ modules: { PageController } }).filter(({ serverMeta 
 
 - With stacked guards `permissions` holds the ones of the upper guard only. For an admin-only guard to hide the tool, put it on top.
 - The guard still checks each call.
+- During a call, decorators and the handler read the same `permissions` with `req.vovk.meta()`.
 - Permissions never go to the decorator's `schema` or to `x-tool.meta`: both are public. Don't send a whole tool object to a browser, it has `serverMeta` in it.
 
 ## Lists

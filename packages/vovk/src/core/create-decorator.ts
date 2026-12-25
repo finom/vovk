@@ -1,3 +1,4 @@
+import { reqMeta } from '../req/req-meta.js';
 import type { VovkController, VovkHandlerSchema } from '../types/core.js';
 import type { VovkRequest } from '../types/request.js';
 import type { KnownAny } from '../types/utils.js';
@@ -197,6 +198,18 @@ export const withLayersServerMeta = (
   serverMeta: ServerMeta | undefined
 ) => (layers ?? []).reduceRight((result, layer) => withServerMeta(controller, layer, result), serverMeta);
 
+/** What req.vovk.meta() of a member starts from: its server meta with what the classes that inherit it add */
+export const getMemberServerMeta = (
+  servingController: VovkController,
+  declaringController: VovkController,
+  propertyKey: string
+) =>
+  withLayersServerMeta(
+    servingController,
+    getLayers(servingController, declaringController, propertyKey, undefined, false),
+    getOwn(declaringController, '_handlersMetadata')?.[propertyKey]?.serverMeta
+  );
+
 // kept out of _handlers, which is the public schema
 function setServerMeta(controller: VovkController, propertyKey: string, serverMeta: ServerMeta | undefined) {
   if (!serverMeta) return;
@@ -270,8 +283,8 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
     /** Adds to the schema of the member, which is public: `.vovk-schema`, the client and OpenAPI have it */
     schema?: InitHandler<TArgs>;
     /**
-     * Returns the piece to add to the server meta of the member. It stays on the server: `deriveTools` gives it as
-     * `tool.serverMeta`.
+     * Returns the piece to add to the server meta of the member. It stays on the server: `req.vovk.meta()` starts from
+     * it, `deriveTools` gives it as `tool.serverMeta`.
      */
     serverMeta?: ServerMetaHandler<TArgs>;
   }
@@ -401,13 +414,15 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
   return decoratorCreator;
 }
 
-/** The member called through the decorators above its class */
+/** The member fn() calls: through the decorators above its class, with its server meta in req.vovk.meta() */
 export function withClassLayers<TMember extends (req: KnownAny, params?: KnownAny) => unknown>(
   controller: VovkController,
   propertyKey: string,
   member: TMember
 ) {
-  return function withLayers(this: unknown, req: unknown, params?: unknown) {
+  return function withLayers(this: unknown, req: VovkRequest, params?: unknown) {
+    // the meta option of fn() goes on top
+    reqMeta(req, { ...getMemberServerMeta(controller, controller, propertyKey), ...reqMeta<ServerMeta>(req) });
     return runLayers(getLayers(controller, controller, propertyKey), controller, req, () =>
       member.call(controller, req, params)
     );

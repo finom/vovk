@@ -15,7 +15,7 @@ import { ApiError } from '../lib/error-format.ts';
 
 z.config(z.locales.en());
 
-type GuardMeta = { steps?: string[]; user?: string };
+type GuardMeta = { steps?: string[]; user?: string; guard?: string };
 
 // adds its name to the steps the request went through
 export const step = createDecorator((req: VovkRequest, next, name: string) => {

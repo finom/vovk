@@ -169,7 +169,7 @@ type TraceMeta = { traceId: string };
 req.vovk.meta<AuthMeta>({ user });                   // set, typed against shared alias
 const { user } = req.vovk.meta<AuthMeta>();          // read, same alias
 req.vovk.meta<TraceMeta>({ traceId: 'abc' });        // merge (keeps existing `user`)
-req.vovk.meta(null);                                 // clear all (no generic needed)
+req.vovk.meta(null);                                 // clear all, server meta too (no generic needed)
 ```
 
 Calls **merge** — consecutive `meta()` accumulate. How decorators pass state to each other + handler. Each `meta()` types only its slice; merged object carries keys from every contributor.
@@ -199,7 +199,10 @@ export const authGuard = createDecorator(
 
 - `schema` returns `{ validation?, operationObject?, misc? }`, or a function that gets the current handler schema and returns them.
 - `serverMeta` returns the keys to add, or `null`. Pieces of all decorators merge like `req.vovk.meta(piece)`; on a shared key the higher decorator wins, so two stacked `@authGuard(...)` leave only the upper one's `permissions`.
-- Read it as `tool.serverMeta` from `deriveTools` on controllers (**`tools`** skill). `req.vovk.meta()` doesn't contain it. `initSegment({ decorators })` doesn't add to it.
+- During a request, every decorator and the handler read it with `req.vovk.meta()`, which starts from it: `({ vovk }) => vovk.meta<{ permissions: Permission[] }>().permissions`. Keys set at request time go on top; `req.vovk.meta(null)` clears it for that request.
+- Before a request, read it as `tool.serverMeta` from `deriveTools` on controllers, to filter tools (**`tools`** skill).
+- `serverMeta` of a decorator in `initSegment({ decorators })` is not used.
+- Nested objects and arrays are shared by all requests: don't change them. Never return the whole `req.vovk.meta()` to the client.
 - Permissions and other secrets go to `serverMeta`, never to `schema` or `x-tool.meta`.
 
 ## On a class or a segment
