@@ -87,7 +87,7 @@ These decorators set the HTTP method of a handler. A `HEAD` request to a path wi
 - `opts?: { status?: number, cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
   - `status` is the status of the response when the handler returns data: `201` for `@post` and `200` for the other methods by default. A returned `Response` keeps its own status.
   - `cors: true` adds CORS headers to the response and answers the `OPTIONS` preflight. The preflight allows and lists only the methods whose route on that path has `cors`, so a browser can't call a route without it from another origin. The preflight skips the decorator's `before` and the segment's `onBefore` hooks.
-  - `headers` are added to the response. An error response leaves out the `content-*` and cache headers.
+  - `headers` are added to the response. An error response leaves out the ones that describe the body, such as `content-type`, and the cache headers.
   - `staticParams` (`@get` only) is an array of path parameter values, for example `[{ id: '123' }]`.
   - `before` runs on an HTTP request before the segment's `onBefore`, the custom decorators and the handler, with the controller as `this`. An error it throws becomes the response.
 

@@ -334,13 +334,24 @@ describe('The cause of an error', () => {
 describe('Error response headers', () => {
   const headers = {
     'Content-Type': 'text/html; charset=utf-8',
+    'content-length': '13',
+    'content-encoding': 'identity',
+    'content-language': 'en',
     'content-disposition': 'inline',
+    'content-range': 'bytes 0-12/13',
+    'content-location': '/page',
+    'content-md5': 'Q2hlY2sgSW50ZWdyaXR5IQ==',
     'Cache-Control': 'public, s-maxage=3600',
     'cdn-cache-control': 'max-age=60',
+    'Vercel-CDN-Cache-Control': 'max-age=60',
+    'surrogate-control': 'max-age=60',
+    age: '10',
     ETag: '"1"',
     'last-modified': 'Thu, 01 Jan 2026 00:00:00 GMT',
     expires: 'Thu, 01 Jan 2099 00:00:00 GMT',
     'x-custom': 'kept',
+    'Content-Security-Policy': "default-src 'none'",
+    'content-security-policy-report-only': "script-src 'none'",
     'X-Content-Type-Options': 'nosniff',
   };
   class PageController {
@@ -357,8 +368,10 @@ describe('Error response headers', () => {
     const { GET } = initSegment({ segmentName, controllers: { PageRPC: PageController }, errorFormat });
     return GET(new Request(`http://localhost/api/${path}`), { params: Promise.resolve({ vovk: [path] }) });
   };
-  // the CORS header of the route stays, as a browser hides the error from the client without it
+  // the CORS header of the route stays, as a browser hides the error from the client without it, and so does its CSP
   const kept = {
+    'content-security-policy': "default-src 'none'",
+    'content-security-policy-report-only': "script-src 'none'",
     'access-control-allow-headers': 'content-type, authorization, x-meta',
     'access-control-allow-origin': '*',
     'x-content-type-options': 'nosniff',

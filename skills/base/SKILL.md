@@ -134,7 +134,7 @@ Order: `onBefore`, the decorators, then the procedure's checks (content type, bo
 
 Body limit, in bytes: `initSegment({ controllers, maxBodySize: 1_000_000 })` for every procedure, `procedure({ maxBodySize: 50_000_000, … })` for one, which wins. It counts what a body schema or `req.vovk.body()` reads.
 
-An error answer is JSON, keeps the CORS and custom headers of the route, and leaves out the route's `content-*` and cache headers.
+An error answer is JSON, keeps the CORS and custom headers of the route, and leaves out the route's cache headers and the ones that describe the body (`content-type`, `content-disposition`, …). `content-security-policy` stays.
 
 ### A different error format
 

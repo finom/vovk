@@ -126,9 +126,24 @@ const isNextNavigationError = (error: unknown) => {
 };
 
 // the headers option of a route describes its successful answer: these say what that body is and how long to cache it
-const isContentOrCacheHeader = (name: string) =>
-  name.startsWith('content-') ||
-  ['cache-control', 'cdn-cache-control', 'etag', 'last-modified', 'expires'].includes(name);
+const BODY_AND_CACHE_HEADERS = new Set([
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'content-language',
+  'content-disposition',
+  'content-range',
+  'content-location',
+  'content-md5',
+  'cache-control',
+  'cdn-cache-control',
+  'vercel-cdn-cache-control',
+  'surrogate-control',
+  'age',
+  'etag',
+  'last-modified',
+  'expires',
+]);
 
 class VovkApp {
   private static getHeadersFromDecoratorOptions(options?: DecoratorOptions) {
@@ -149,11 +164,11 @@ class VovkApp {
     return headers;
   }
 
-  // the CORS and custom headers of the route stay on an error answer
+  // the other headers of the route, as the CORS ones and content-security-policy, stay on an error answer
   private static getErrorHeaders(options?: DecoratorOptions): Record<string, string> {
     const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options))
       .map(([name, value]) => [name.toLowerCase(), value])
-      .filter(([name]) => !isContentOrCacheHeader(name));
+      .filter(([name]) => !BODY_AND_CACHE_HEADERS.has(name));
     return { ...Object.fromEntries(routeHeaders), 'x-content-type-options': 'nosniff' };
   }
 
