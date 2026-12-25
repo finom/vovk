@@ -1,6 +1,6 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
-import { HttpException, HttpStatus } from 'vovk';
+import { get, HttpException, HttpStatus, initSegment, type VovkErrorFormat } from 'vovk';
 import { createRPC } from 'vovk/create-rpc';
 import { validateOnClient } from '../../../vovk-ajv/index.js';
 import { vovkApp } from '../../dist/core/vovk-app.js';
@@ -238,5 +238,72 @@ describe('Error response details', () => {
         ok(!text.includes('SECRET-TOKEN') && !text.includes('billing.example'), text);
       })
     );
+  });
+});
+
+describe('Error response headers', () => {
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'content-disposition': 'inline',
+    'Cache-Control': 'public, s-maxage=3600',
+    'cdn-cache-control': 'max-age=60',
+    ETag: '"1"',
+    'last-modified': 'Thu, 01 Jan 2026 00:00:00 GMT',
+    expires: 'Thu, 01 Jan 2099 00:00:00 GMT',
+    'x-custom': 'kept',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  class PageController {
+    static fail = () => {
+      throw new HttpException(HttpStatus.NOT_FOUND, 'No page <img src=x>');
+    };
+    static page = () => new Response('<h1>Page</h1>');
+  }
+  get('fail', { cors: true, headers })(PageController, 'fail');
+  get('page', { cors: true, headers })(PageController, 'page');
+
+  const request = async (segmentName: string, path: string, format?: VovkErrorFormat['format']) => {
+    const errorFormat = format && { format, parse: () => null };
+    const { GET } = initSegment({ segmentName, controllers: { PageRPC: PageController }, errorFormat });
+    return GET(new Request(`http://localhost/api/${path}`), { params: Promise.resolve({ vovk: [path] }) });
+  };
+  // the CORS header of the route stays, as a browser hides the error from the client without it
+  const kept = {
+    'access-control-allow-headers': 'content-type, authorization, x-meta',
+    'access-control-allow-origin': '*',
+    'x-content-type-options': 'nosniff',
+    'x-custom': 'kept',
+  };
+
+  it('Are JSON ones, with no content or cache header of the route', async () => {
+    const response = await request('error-headers', 'fail');
+    strictEqual(response.status, 404);
+    deepStrictEqual(Object.fromEntries(response.headers), { ...kept, 'content-type': 'application/json' });
+    // a route that is not found has them too
+    deepStrictEqual(Object.fromEntries((await request('error-headers', 'nothing')).headers), {
+      'content-type': 'application/json',
+      'x-content-type-options': 'nosniff',
+    });
+  });
+
+  it('Are the same for a body of the error format', async () => {
+    const response = await request('error-headers-format', 'fail', ({ message }) => ({ message }));
+    deepStrictEqual(Object.fromEntries(response.headers), { ...kept, 'content-type': 'application/json' });
+  });
+
+  it('Keep the ones of a Response the error format returns', async () => {
+    const own = { 'content-type': 'application/problem+json', 'cache-control': 'no-store' };
+    const problem = await request('error-headers-response', 'fail', () => new Response('{}', { headers: own }));
+    deepStrictEqual(Object.fromEntries(problem.headers), { ...kept, ...own });
+
+    const bytes = new TextEncoder().encode('{}');
+    const untyped = await request('error-headers-untyped', 'fail', () => new Response(bytes));
+    deepStrictEqual(Object.fromEntries(untyped.headers), { ...kept, 'content-type': 'application/json' });
+  });
+
+  it('Leave a successful answer its headers', async () => {
+    const response = await request('error-headers-success', 'page');
+    strictEqual(response.headers.get('cache-control'), 'public, s-maxage=3600');
+    strictEqual(response.headers.get('etag'), '"1"');
   });
 });

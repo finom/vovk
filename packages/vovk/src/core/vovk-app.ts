@@ -125,6 +125,11 @@ const isNextNavigationError = (error: unknown) => {
   );
 };
 
+// the headers option of a route describes its successful answer: these say what that body is and how long to cache it
+const isContentOrCacheHeader = (name: string) =>
+  name.startsWith('content-') ||
+  ['cache-control', 'cdn-cache-control', 'etag', 'last-modified', 'expires'].includes(name);
+
 class VovkApp {
   private static getHeadersFromDecoratorOptions(options?: DecoratorOptions) {
     if (!options) return {};
@@ -142,6 +147,14 @@ class VovkApp {
     };
 
     return headers;
+  }
+
+  // the CORS and custom headers of the route stay on an error answer
+  private static getErrorHeaders(options?: DecoratorOptions): Record<string, string> {
+    const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options))
+      .map(([name, value]) => [name.toLowerCase(), value])
+      .filter(([name]) => !isContentOrCacheHeader(name));
+    return { ...Object.fromEntries(routeHeaders), 'x-content-type-options': 'nosniff' };
   }
 
   // fetch() and Response.redirect() responses have immutable headers, a copy takes the extra headers then
@@ -288,6 +301,7 @@ class VovkApp {
     segmentName: string;
   }) => {
     const segment = this.#segments.get(segmentName);
+    const errorHeaders = VovkApp.getErrorHeaders(options);
     if (segment?.errorFormat) {
       try {
         const formatted = await segment.errorFormat.format(
@@ -297,11 +311,12 @@ class VovkApp {
         if (formatted instanceof Response) {
           // the headers of the error, as Allow of a 405, belong to its status: a Response with another one goes without
           return VovkApp.withHeaders(formatted, {
-            ...VovkApp.getHeadersFromDecoratorOptions(options),
+            ...errorHeaders,
+            ...(formatted.body ? { 'content-type': 'application/json' } : {}),
             ...(formatted.status === statusCode ? headers : {}),
           });
         }
-        return this.respond({ req, statusCode, responseBody: formatted, options, headers });
+        return this.respond({ req, statusCode, responseBody: formatted, headers: { ...errorHeaders, ...headers } });
       } catch (formatError) {
         // a format that throws, or returns what JSON can't hold, leaves the error in the default shape
         await VovkApp.callOnError(segment.onError, formatError, req as VovkRequest);
@@ -316,8 +331,7 @@ class VovkApp {
         message,
         isError: true,
       } satisfies VovkErrorResponse,
-      options,
-      headers,
+      headers: { ...errorHeaders, ...headers },
     });
   };
 
