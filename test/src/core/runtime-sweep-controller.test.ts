@@ -5,6 +5,60 @@ import { apiUrl, request } from '../lib.ts';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('Runtime sweep over HTTP', () => {
+  describe('maxBodySize', () => {
+    const send = (init: RequestInit & { duplex?: 'half' }) =>
+      fetch(`${apiUrl}/runtime-sweep/limited`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        ...init,
+      });
+    const encoder = new TextEncoder();
+
+    it('Answers 413 for a body over the limit, with a Content-Length', async () => {
+      const response = await send({ body: JSON.stringify({ text: 'a'.repeat(100_000) }) });
+
+      strictEqual(response.status, 413);
+      deepStrictEqual(await response.json(), {
+        statusCode: 413,
+        message: 'The request body is larger than 100000 bytes',
+        isError: true,
+      });
+      const { status } = await send({ body: JSON.stringify({ text: 'a'.repeat(99_000) }) });
+      strictEqual(status, 201);
+    });
+
+    it('Answers 413 while a chunked body is still coming', async () => {
+      let sent = 0;
+      const abortController = new AbortController();
+      const body = new ReadableStream({
+        async pull(controller) {
+          // it doesn't end before the answer: only a server that stops reading gives one
+          await wait(5);
+          if (abortController.signal.aborted) return controller.close();
+          controller.enqueue(encoder.encode(sent++ ? 'a'.repeat(10_000) : '{"text":"'));
+        },
+      });
+      const response = await send({ body, duplex: 'half', signal: abortController.signal });
+
+      strictEqual(response.status, 413);
+      ok(sent < 200, `${sent} chunks sent`);
+      abortController.abort();
+    });
+
+    it('Takes a chunked body under the limit', async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          for (const part of ['{"text":"', 'a'.repeat(50_000), '"}']) controller.enqueue(encoder.encode(part));
+          controller.close();
+        },
+      });
+      const response = await send({ body, duplex: 'half' });
+
+      strictEqual(response.status, 201);
+      deepStrictEqual(await response.json(), { length: 50_000 });
+    });
+  });
+
   describe('Content-Type', () => {
     it('Rejects a header that lists several media types', async () => {
       // "text/plain" with a parameter is CORS-safelisted, a browser sends it cross-origin without a preflight
