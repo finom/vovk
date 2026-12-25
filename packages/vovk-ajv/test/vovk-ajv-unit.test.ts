@@ -247,9 +247,9 @@ describe('vovk-ajv', () => {
     strictEqual(stdout.trim(), '1');
   });
 
-  it('Throws for an Ajv option that ajv-errors refuses', async () => {
+  it('Throws for an Ajv option that Ajv refuses', async () => {
     // only a failure to generate code skips validation
-    const options = { allErrors: false };
+    const options = { keywords: ['type'] };
     const withOptions = { ...fullSchema, meta: { $schema: '', config: { $schema: '', libs: { ajv: { options } } } } };
 
     await rejects(
@@ -258,9 +258,74 @@ describe('vovk-ajv', () => {
         { body: { $schema, type: 'object' } },
         { fullSchema: withOptions, endpoint: '/x' }
       ),
-      /ajv-errors: Ajv option allErrors must be true/
+      /Keyword type is already defined/
     );
   });
+
+  it('Takes the allErrors option', async () => {
+    const options = { allErrors: false };
+    const withOptions = { ...fullSchema, meta: { $schema: '', config: { $schema: '', libs: { ajv: { options } } } } };
+    const schema: VovkJSONSchemaBase = { $schema, type: 'object', required: ['a', 'b'] };
+
+    await rejects(
+      validateOnClient({ body: {} }, { body: schema }, { fullSchema: withOptions, endpoint: '/x' }),
+      ({ message }: Error) => message.includes("property 'a'") && !message.includes("property 'b'")
+    );
+  });
+
+  it('Never runs code from an errorMessage keyword', async () => {
+    const holder = globalThis as { errorMessageRan?: string[] };
+    // a key that is code when the validator writes it unquoted, and a message that makes it write the key
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a message template
+    const template = '${/a}';
+    const attack = (form: string) => ({ [`[globalThis.errorMessageRan.push('${form}')]`]: template });
+    const isNumber = { type: 'number' };
+    const schemas: Record<string, object> = {
+      required: { type: 'object', required: ['z'], errorMessage: { required: attack('required') } },
+      properties: {
+        type: 'object',
+        properties: { a: isNumber, ...Object.fromEntries(Object.keys(attack('properties')).map((k) => [k, isNumber])) },
+        errorMessage: { properties: attack('properties') },
+      },
+      dependencies: {
+        type: 'object',
+        dependencies: { a: ['z'] },
+        errorMessage: { dependencies: attack('dependencies') },
+      },
+      keyword: { type: 'object', required: ['z'], errorMessage: { ...attack('keyword'), required: template } },
+    };
+    holder.errorMessageRan = [];
+    try {
+      for (const [form, schema] of Object.entries(schemas)) {
+        for (const type of ['body', 'query', 'params'] as const) {
+          const call = (input: object) =>
+            validateOnClient({ [type]: input }, { [type]: schema }, { fullSchema, endpoint: '/x' });
+          const passing = form === 'properties' ? { a: 1 } : { a: 1, z: 1 };
+
+          await call(passing);
+          await rejects(call({ a: 'x' }), /Client-side validation failed/, `${form}, ${type}`);
+        }
+      }
+      deepStrictEqual(holder.errorMessageRan, []);
+    } finally {
+      delete holder.errorMessageRan;
+    }
+  });
+
+  it("Ignores a harmless errorMessage: the messages are Ajv's own", async () => {
+    const schema = {
+      $schema,
+      type: 'object',
+      properties: { name: { type: 'string', maxLength: 5, errorMessage: 'Too long' } },
+      required: ['name'],
+      errorMessage: { required: { name: 'Name it' } },
+    };
+
+    await validateBody({ name: 'Bob' }, schema);
+    await rejects(validateBody({ name: 'Robert' }, schema), /data\/name must NOT have more than 5 characters/);
+    await rejects(validateBody({}, schema), /data must have required property 'name'/);
+  });
+
   it('Accepts the URLs and durations Zod accepts', async () => {
     const schema = z.toJSONSchema(z.object({ url: z.url(), duration: z.iso.duration() }));
     const urls = [
