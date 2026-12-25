@@ -31,7 +31,11 @@ type ServerMeta = Record<string, unknown>;
 type ServerMetaHandler<TArgs extends unknown[]> = (
   this: VovkController,
   ...args: TArgs
-) => ServerMeta | null | undefined;
+) =>
+  | ServerMeta
+  | ((existing: Record<string, KnownAny> | null, options: { handlerName: string }) => ServerMeta | null | undefined)
+  | null
+  | undefined;
 
 type DecoratorCreator<TArgs extends unknown[]> = {
   (...args: TArgs): (target: KnownAny, propertyKeyOrContext?: unknown) => KnownAny;
@@ -185,9 +189,11 @@ export function withLayersInit(
 function withServerMeta(
   controller: VovkController,
   { serverMetaHandler, args }: Pick<DecoratorLayer, 'serverMetaHandler' | 'args'>,
-  serverMeta: ServerMeta | undefined
+  serverMeta: ServerMeta | undefined,
+  handlerName: string
 ): ServerMeta | undefined {
-  const piece = serverMetaHandler?.call(controller, ...args);
+  const result = serverMetaHandler?.call(controller, ...args);
+  const piece = typeof result === 'function' ? result(serverMeta ?? null, { handlerName }) : result;
   return piece ? { ...serverMeta, ...piece } : serverMeta;
 }
 
@@ -195,8 +201,9 @@ function withServerMeta(
 export const withLayersServerMeta = (
   controller: VovkController,
   layers: DecoratorLayer[] | undefined,
-  serverMeta: ServerMeta | undefined
-) => (layers ?? []).reduceRight((result, layer) => withServerMeta(controller, layer, result), serverMeta);
+  serverMeta: ServerMeta | undefined,
+  handlerName: string
+) => (layers ?? []).reduceRight((result, layer) => withServerMeta(controller, layer, result, handlerName), serverMeta);
 
 /** What req.vovk.meta() of a member starts from: its server meta with what the classes that inherit it add */
 export const getMemberServerMeta = (
@@ -207,7 +214,8 @@ export const getMemberServerMeta = (
   withLayersServerMeta(
     servingController,
     getLayers(servingController, declaringController, propertyKey, undefined, false),
-    getOwn(declaringController, '_handlersMetadata')?.[propertyKey]?.serverMeta
+    getOwn(declaringController, '_handlersMetadata')?.[propertyKey]?.serverMeta,
+    propertyKey
   );
 
 // kept out of _handlers, which is the public schema
@@ -324,8 +332,9 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
     /** Adds to the schema of the member, which is public: `.vovk-schema`, the client and OpenAPI have it */
     schema?: InitHandler<TArgs>;
     /**
-     * Returns the piece to add to the server meta of the member. It stays on the server: `req.vovk.meta()` starts from
-     * it, `deriveTools` gives it as `tool.serverMeta`.
+     * Returns the piece to add to the server meta of the member, or a function that gets the server meta collected so
+     * far and returns the piece. It stays on the server: `req.vovk.meta()` starts from it, `deriveTools` gives it as
+     * `tool.serverMeta`.
      */
     serverMeta?: ServerMetaHandler<TArgs>;
   }
@@ -370,7 +379,8 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
           const serverMeta = withServerMeta(
             controller,
             layer,
-            handlerSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : member?._serverMeta
+            handlerSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : member?._serverMeta,
+            propertyKey
           );
           setServerMeta(controller, propertyKey, serverMeta);
           if (handlerSchema) described[propertyKey] = withInit(controller, layer, handlerSchema, propertyKey);
@@ -432,7 +442,8 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
         const serverMeta = withServerMeta(
           controller,
           layer,
-          ownSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : originalMethod._serverMeta
+          ownSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : originalMethod._serverMeta,
+          propertyKey
         );
         method._serverMeta = serverMeta;
         setServerMeta(controller, propertyKey, serverMeta);

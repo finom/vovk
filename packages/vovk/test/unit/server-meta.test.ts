@@ -141,6 +141,46 @@ describe('Server meta', () => {
     });
   });
 
+  it('Takes a function of the server meta collected so far, so a guard can join its permissions', async () => {
+    const calls: unknown[] = [];
+    const joining = createDecorator((_req, next, ..._permissions: string[]) => next(), {
+      serverMeta:
+        (...permissions) =>
+        (existing, { handlerName }) => {
+          calls.push([handlerName, existing]);
+          return { permissions: [...(existing?.permissions ?? []), ...permissions] };
+        },
+    });
+    const nothing = createDecorator(null, { serverMeta: () => () => null });
+    class JoinController {
+      static read = metaHandler();
+      static tool = procedure({ operationObject: { summary: 'Tool' } }).handle(({ vovk }) =>
+        withoutInternals(vovk.meta<Meta>())
+      );
+    }
+    decorateMember(JoinController, 'read', doc(), get('read'), nothing(), joining('B'), audit('low'), joining('A'));
+    deepStrictEqual(calls, [
+      ['read', null],
+      ['read', { permissions: ['A'], audit: 'low' }],
+    ]);
+    decorateClass(JoinController, joining('D', 'E'), joining('C'));
+    const read = { permissions: ['A', 'B', 'C', 'D', 'E'], audit: 'low' };
+    const tool = { permissions: ['C', 'D', 'E'] };
+    deepStrictEqual(serverMetaOf({ J: JoinController }), { J_read: read, J_tool: tool });
+    deepStrictEqual(await serve('sm-join', { JoinController })('read'), read);
+    deepStrictEqual(withoutInternals(await (JoinController as unknown as Record<string, Fn>).tool.fn()), tool);
+
+    // once per layer in a class that inherits the member, with a clone or without
+    class ClonedController extends JoinController {}
+    decorateClass(ClonedController, prefix('cloned'), joining('F'), cloneControllerMetadata());
+    class PlainController extends JoinController {}
+    decorateClass(PlainController, prefix('plain'), joining('F'));
+    const request = serve('sm-join-child', { JoinController, ClonedController, PlainController });
+    const child = { ...read, permissions: [...read.permissions, 'F'] };
+    deepStrictEqual(await request('cloned/read'), child);
+    deepStrictEqual(await request('plain/read'), child);
+  });
+
   it('Merges a decorator above the class over those of the members, a skipped member aside', () => {
     class ClassController {
       static read = make();

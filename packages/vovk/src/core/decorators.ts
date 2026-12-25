@@ -247,7 +247,12 @@ export function cloneControllerMetadata() {
         const serverMeta =
           ownHandlers && Object.hasOwn(ownHandlers, propertyKey)
             ? ownMember?.serverMeta
-            : withLayersServerMeta(controller, getOwnClassLayers(controller, propertyKey), parentMember?.serverMeta);
+            : withLayersServerMeta(
+                controller,
+                getOwnClassLayers(controller, propertyKey),
+                parentMember?.serverMeta,
+                propertyKey
+              );
         return [propertyKey, { ...parentMember, ...ownMember, serverMeta }];
       })
     );
