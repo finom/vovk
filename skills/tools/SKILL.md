@@ -360,10 +360,12 @@ import { streamText, tool, convertToModelMessages, type UIMessage } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 import UserController from '@/modules/user/user-controller';
+import { authGuard } from '@/decorators/auth-guard'; // your guard, see `decorators` skill
 
 @prefix('ai-sdk')
 export default class AiSdkController {
   @post('tools')
+  @authGuard()
   static async functionCalling(req: VovkRequest<{ messages: UIMessage[] }>) {
     const { messages } = await req.json();
     const llmTools = deriveTools({ modules: { UserController } });
@@ -386,6 +388,8 @@ export default class AiSdkController {
 ```
 
 **No adapter needed** — `inputSchema` is passed as is. The AI SDK supports Standard Schema and Standard JSON Schema natively and uses it for both argument validation and JSON Schema conversion. A procedure without input has no `inputSchema`, and the SDK requires one, so pass an empty object schema then. Don't reach for `jsonSchema(...)` here; that was the v3 shape.
+
+Segment decorators (`initSegment({ decorators })`) don't run for derived tools, so guard the endpoint that serves them.
 
 ### OpenAI / Anthropic function calling
 
@@ -425,6 +429,7 @@ Works for **every** module kind in v4 — controllers, RPC modules and OpenAPI m
 `@modelcontextprotocol/server` 2.x `registerTool` accepts a Standard Schema with JSON Schema as `inputSchema`, which is what the tool carries, so pass it straight in. No `mcp-handler` needed:
 
 ```ts filename="src/app/api/mcp/route.ts"
+import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
 import TaskController from '@/modules/task/task-controller';
@@ -447,26 +452,23 @@ const mcp = createMcpHandler(() => {
 });
 
 // Next.js passes the route context as a second argument, which mcp.fetch would read as its options
-const handler = (req: Request) => mcp.fetch(req);
+const handler = (req: Request) => {
+  // shared key in "Authorization: Bearer <key>"; without MCP_ACCESS_KEY nobody gets in
+  const { MCP_ACCESS_KEY } = process.env;
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${MCP_ACCESS_KEY}`);
+  if (!MCP_ACCESS_KEY || given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  return mcp.fetch(req);
+};
 
 export { handler as GET, handler as POST };
 ```
 
-**Demo-grade gating with query-string key.** MCP clients like Claude Desktop connect to remote MCP server by URL but don't run full OAuth flow out of box. For getting a Vovk-backed MCP server in front of real client *quickly* — local testing, throwaway demos, sharing personal endpoint with one collaborator — wrap with shared-secret check:
+**Demo-grade gating with shared key.** MCP clients like Claude Desktop connect to remote MCP server by URL but don't run full OAuth flow out of box. Bearer check above gets a Vovk-backed MCP server in front of real client *quickly*: local testing, throwaway demos, sharing personal endpoint with one collaborator.
 
-```ts
-const authorizedHandler = (req: Request) => {
-  const { MCP_ACCESS_KEY } = process.env;
-  const accessKey = new URL(req.url).searchParams.get('mcp_access_key');
-  if (MCP_ACCESS_KEY && accessKey !== MCP_ACCESS_KEY) {
-    return new Response('Invalid mcp_access_key', { status: 401 });
-  }
-  return handler(req);
-};
-export { authorizedHandler as GET, authorizedHandler as POST };
-```
-
-> **Not production auth.** Query-string secret leaks into browser history, server logs, proxy logs, bookmarks; identical for every caller. For anything user-facing or multi-tenant, use real OAuth / session cookies / header-based middleware in front of MCP route. Pattern above exists because shortest path to "Claude can talk to my server right now."
+> **Not production auth.** Key is identical for every caller. For anything user-facing or multi-tenant, use real OAuth / session cookies / header-based middleware in front of MCP route. Pattern above exists because shortest path to "Claude can talk to my server right now."
 
 Test locally with official MCP Inspector: `npx @modelcontextprotocol/inspector`. To mix derived + standalone MCP tools, register them on the same server inside the `createMcpHandler` factory. For non-Next.js MCP runtimes, the same array drops into any SDK that accepts `ListTools` / `CallTool` handlers.
 
