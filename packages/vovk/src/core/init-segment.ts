@@ -24,9 +24,10 @@ export const initSegment = (options: {
   /**
    * Another shape for the error responses of the segment: thrown errors, failed validation, no route, wrong method.
    * The same object goes to the client through the `errorFormat` import of the config, so its `parse` reads what its
-   * `format` wrote.
+   * `format` wrote. A `format` that keeps the default keys, as `{ ...error.toJSON(), cause: error.cause }`, needs no
+   * `parse`.
    */
-  errorFormat?: VovkErrorFormat;
+  errorFormat?: Omit<VovkErrorFormat, 'parse'> & Partial<Pick<VovkErrorFormat, 'parse'>>;
   /**
    * The largest request body, in bytes: a larger one answers 413. The `maxBodySize` of a procedure wins. No limit by
    * default.

@@ -1,7 +1,18 @@
-import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, match, ok, rejects, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
-import { get, HttpException, HttpStatus, initSegment, type VovkErrorFormat } from 'vovk';
+import {
+  deriveTools,
+  get,
+  HttpException,
+  HttpStatus,
+  initSegment,
+  post,
+  procedure,
+  ToModelOutput,
+  type VovkErrorFormat,
+} from 'vovk';
 import { createRPC } from 'vovk/create-rpc';
+import { z } from 'zod';
 import { validateOnClient } from '../../../vovk-ajv/index.js';
 import { vovkApp } from '../../dist/core/vovk-app.js';
 import type { VovkErrorResponse } from '../../dist/types/core.js';
@@ -143,7 +154,7 @@ describe('Error response details', () => {
     });
   });
 
-  it('Keeps an HttpException intact in production', async () => {
+  it('Keeps the status and message of an HttpException in production, and its cause on the server', async () => {
     await withNodeEnv('production', async () => {
       const { status, body } = await call('expected');
 
@@ -151,19 +162,21 @@ describe('Error response details', () => {
       deepStrictEqual(body, {
         statusCode: 402,
         message: 'Not enough credits',
-        cause: { need: 10 },
         isError: true,
       } satisfies VovkErrorResponse);
     });
   });
 
-  it('Keeps internal error details outside production', async () => {
+  it('Keeps the message of an internal error outside production, and its cause on the server', async () => {
     await withNodeEnv('development', async () => {
       const { status, body } = await call('internal');
 
       strictEqual(status, 500);
-      strictEqual(body.message, 'connect ECONNREFUSED 10.0.3.14:5432');
-      deepStrictEqual(body.cause, { host: 'internal-db.local' });
+      deepStrictEqual(body, {
+        statusCode: 500,
+        message: 'connect ECONNREFUSED 10.0.3.14:5432',
+        isError: true,
+      } satisfies VovkErrorResponse);
     });
   });
 
@@ -238,6 +251,83 @@ describe('Error response details', () => {
         ok(!text.includes('SECRET-TOKEN') && !text.includes('billing.example'), text);
       })
     );
+  });
+});
+
+describe('The cause of an error', () => {
+  const cause = { need: 10 };
+  const error = new HttpException(HttpStatus.PAYMENT_REQUIRED, 'Not enough credits', cause);
+  const body = { statusCode: 402, message: 'Not enough credits', isError: true };
+  class CreditController {
+    static spend = () => {
+      throw error;
+    };
+    static stream = async function* () {
+      yield { n: 1 };
+      throw error;
+    };
+    static save = procedure({ body: z.object({ tags: z.array(z.string()) }) }).handle(() => 'ok');
+    static tool = procedure({ operationObject: { summary: 'Spend' } }).handle(() => {
+      throw error;
+    });
+  }
+  get('spend')(CreditController, 'spend');
+  get('stream')(CreditController, 'stream');
+  post('save')(CreditController, 'save');
+  const controllers = { CreditRPC: CreditController };
+  const request = async (segmentName: string, path: string, options: object, init?: RequestInit) => {
+    const handlers = initSegment({ segmentName, controllers, ...options });
+    const method = init ? 'POST' : 'GET';
+    const req = new Request(`http://localhost/api/${path}`, { method, ...init });
+    return (await handlers[method](req, { params: Promise.resolve({ vovk: [path] }) })).text();
+  };
+  const invalid = {
+    body: JSON.stringify({ tags: Array(30).fill(1) }),
+    headers: { 'content-type': 'application/json' },
+  };
+
+  it('Stays on the server, where onError gets it', async () => {
+    const seen: unknown[] = [];
+    const options = { onError: (e: Error) => void seen.push(e.cause) };
+    deepStrictEqual(error.toJSON(), body);
+    deepStrictEqual(JSON.parse(await request('cause-default', 'spend', options)), body);
+    strictEqual(seen[0], cause);
+    strictEqual(
+      await request('cause-default', 'stream', options),
+      '{"n":1}\n{"isError":true,"reason":"Not enough credits","statusCode":402}\n'
+    );
+    const { message, ...rest } = JSON.parse(await request('cause-default', 'save', options, invalid));
+    deepStrictEqual(rest, { statusCode: 400, isError: true });
+    match(message, /^Validation failed\. Invalid body: .* at tags\.0, .*, and 10 more$/);
+    strictEqual((seen[2] as { issues: unknown[] }).issues.length, 30);
+  });
+
+  it('Stays out of the output of a derived tool', async () => {
+    const run = (toModelOutput?: never) =>
+      deriveTools({ modules: { C: { tool: CreditController.tool } }, toModelOutput })[0].execute({});
+    deepStrictEqual(await run(), { error: 'Not enough credits' });
+    deepStrictEqual(await run(ToModelOutput.MCP as never), {
+      content: [{ type: 'text', text: 'Not enough credits' }],
+      isError: true,
+    });
+    await rejects(
+      async () => run(ToModelOutput.RAW as never),
+      (e: HttpException) => {
+        deepStrictEqual(JSON.parse(JSON.stringify(e)), body);
+        return true;
+      }
+    );
+  });
+
+  it('Goes to the client when the error format adds it, a validation error with its first 20 issues', async () => {
+    // no parse: the client reads the default shape, a cause included
+    const errorFormat: Parameters<typeof initSegment>[0]['errorFormat'] = {
+      format: (e) => ({ ...e.toJSON(), cause: e.cause }),
+    };
+    deepStrictEqual(JSON.parse(await request('cause-format', 'spend', { errorFormat })), { ...body, cause });
+    const { issues } = JSON.parse(await request('cause-format', 'save', { errorFormat }, invalid)).cause;
+    strictEqual(issues.length, 20);
+    deepStrictEqual(issues[0].path, ['tags', 0]);
   });
 });
 

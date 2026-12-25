@@ -17,7 +17,7 @@ import { HttpStatus } from './create-validate-on-client.js';
 import { withValidationLibrary } from './with-validation-library.js';
 
 // an array of 100 000 wrong items has as many issues: a validation error lists the first ones, in its message and in
-// the cause a response sends
+// the cause an error format gets
 const MAX_ISSUES = 20;
 
 // the fields of an issue that copy the value that failed: Valibot's input and received, ArkType's data and actual
@@ -273,7 +273,7 @@ export function createStandardValidation({
           const message = `Validation failed. Invalid ${validationType === 'iteration' ? `${validationType} #${i}` : validationType}: ${issues
             .map(({ message, path }) => `${message}${path?.length ? ` at ${path.map(String).join('.')}` : ''}`)
             .join(', ')}${moreIssues ? `, and ${moreIssues} more` : ''}`;
-          // the error's cause holds the library's own issues for onError, a response sends the trimmed ones
+          // the error's cause holds the library's own issues for onError, an error format gets the trimmed ones
           const cause = { issues: result.issues };
           // output and iterations are the handler's own data, and some libraries copy it into the issues:
           // without a status code the error is internal, so production answers 500 and keeps the issues on the server

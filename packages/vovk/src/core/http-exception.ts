@@ -3,7 +3,7 @@ import { HttpStatus } from '../types/enums.js';
 
 // Symbol.for, so an exception from another copy of the package carries the same brand
 const HTTP_EXCEPTION_BRAND = Symbol.for('vovk.HttpException');
-// a response sends it in place of the error's cause, which stays on the server, as a validation error's trimmed issues
+// an error format gets it in place of the error's cause, as a validation error's trimmed issues
 const RESPONSE_CAUSE = Symbol.for('vovk.responseCause');
 // the client marks the error of a request that got no response, whose message holds the URL
 const NETWORK_FAILURE = Symbol.for('vovk.networkFailure');
@@ -39,6 +39,7 @@ export class HttpException extends Error {
 
   message: string;
 
+  /** For the server: `onError`, logs and `errorFormat.format`. A response carries it only if the error format adds it */
   cause?: unknown;
 
   constructor(statusCode: HttpStatus, message: string, cause?: unknown) {
@@ -49,12 +50,10 @@ export class HttpException extends Error {
   }
 
   toJSON(): VovkErrorResponse {
-    const cause = getResponseCause(this);
     return {
       isError: true,
       statusCode: this.statusCode,
       message: this.message,
-      ...(cause ? { cause } : {}),
     };
   }
 }

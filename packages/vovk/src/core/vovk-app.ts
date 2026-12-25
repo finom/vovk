@@ -104,7 +104,7 @@ type SegmentHooks = {
   onSuccess?: VovkControllerInternal['_onSuccess'];
   onBefore?: VovkControllerInternal['_onBefore'];
   decorators?: DecoratorLayer[];
-  errorFormat?: VovkErrorFormat;
+  errorFormat?: Pick<VovkErrorFormat, 'format'>;
   maxBodySize?: number;
 };
 
@@ -325,8 +325,8 @@ class VovkApp {
     return this.respond({
       req,
       statusCode,
+      // the cause stays on the server, an error format may send it
       responseBody: {
-        cause,
         statusCode,
         message,
         isError: true,
@@ -802,18 +802,7 @@ class VovkApp {
 
       const options = route?.staticMethod._options;
 
-      try {
-        return await this.#respondWithError({ req, options, segmentName, ...VovkApp.toErrorResponse(e) });
-      } catch (serializationError) {
-        // a cause JSON can't serialize, as a cycle or a BigInt, gives a plain 500
-        await VovkApp.callOnError(onError, serializationError, req);
-        return this.#respondWithError({
-          req,
-          options,
-          segmentName,
-          ...VovkApp.toErrorResponse(serializationError),
-        });
-      }
+      return this.#respondWithError({ req, options, segmentName, ...VovkApp.toErrorResponse(e) });
     }
   };
 }

@@ -77,6 +77,7 @@ export type VovkSchema = {
  * The shape of error responses
  */
 export type VovkErrorResponse = {
+  // sent only by an error format that adds it
   cause?: unknown;
   statusCode: HttpStatus;
   message: string;
