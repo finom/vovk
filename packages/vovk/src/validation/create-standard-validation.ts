@@ -63,6 +63,8 @@ type ProcedureOptions<
   skipSchemaEmission?: boolean | VovkValidationType[];
   validateEachIteration?: boolean;
   preferTransformed?: TPreferTransformed;
+  /** The largest request body, in bytes, over the `maxBodySize` of the segment: a larger one answers 413 */
+  maxBodySize?: number;
   operationObject?: VovkOperationObject;
   target?: CombinedSpec.Target;
 };
@@ -284,6 +286,7 @@ export function createStandardValidation({
         return (result as CombinedSpec.SuccessResult<typeof model>).value;
       },
       preferTransformed: options.preferTransformed,
+      maxBodySize: options.maxBodySize,
       operationObject: options.operationObject,
     });
   }

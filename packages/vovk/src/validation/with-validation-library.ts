@@ -158,6 +158,7 @@ export function withValidationLibrary<
   toJSONSchema,
   validate,
   preferTransformed,
+  maxBodySize,
   operationObject,
 }: {
   contentType: TContentType | undefined;
@@ -182,6 +183,7 @@ export function withValidationLibrary<
     }
   ) => unknown;
   preferTransformed: boolean | undefined;
+  maxBodySize: number | undefined;
   operationObject: VovkOperationObject | undefined;
 }) {
   // refused where the procedure is defined, as the handler would run before the call fails
@@ -432,6 +434,7 @@ export function withValidationLibrary<
     toJSONSchema,
     validate,
     preferTransformed,
+    maxBodySize,
     operationObject,
   };
 

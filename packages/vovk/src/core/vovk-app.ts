@@ -1,3 +1,4 @@
+import { limitBody } from '../req/buffer-body.js';
 import { parseBody } from '../req/parse-body.js';
 import { reqMeta } from '../req/req-meta.js';
 import { reqQuery } from '../req/req-query.js';
@@ -104,6 +105,7 @@ type SegmentHooks = {
   onBefore?: VovkControllerInternal['_onBefore'];
   decorators?: DecoratorLayer[];
   errorFormat?: VovkErrorFormat;
+  maxBodySize?: number;
 };
 
 // the catch-all is the one array param, a dynamic parent folder such as [lang] adds string params
@@ -685,7 +687,8 @@ class VovkApp {
       route = handler;
       const { staticMethod, controller, serverMeta } = handler;
       const headersFromDecoratorOptions = VovkApp.getHeadersFromDecoratorOptions(staticMethod._options);
-      const { onSuccess, onBefore, onError } = this.#getHooks(segmentName, controller);
+      const segmentHooks = this.#getHooks(segmentName, controller);
+      const { onSuccess, onBefore, onError } = segmentHooks;
 
       // after x-meta, so a client can't set a key of the server meta
       reqMeta(req, serverMeta);
@@ -696,6 +699,9 @@ class VovkApp {
         params: () => methodParams,
       };
       setResponderHooks(req, { onError: (error) => void VovkApp.callOnError(onError, error, req) });
+
+      const maxBodySize = staticMethod._maxBodySize ?? segmentHooks.maxBodySize;
+      if (maxBodySize !== undefined) limitBody(req, maxBodySize, headerList?.get('content-length'));
 
       await staticMethod._options?.before?.call(controller, req);
       await onBefore?.(req);

@@ -27,6 +27,11 @@ export const initSegment = (options: {
    * `format` wrote.
    */
   errorFormat?: VovkErrorFormat;
+  /**
+   * The largest request body, in bytes: a larger one answers 413. The `maxBodySize` of a procedure wins. No limit by
+   * default.
+   */
+  maxBodySize?: number;
 }) => {
   const segmentName = trimPath(options.segmentName ?? '');
   options.segmentName = segmentName;
@@ -48,6 +53,7 @@ export const initSegment = (options: {
     onBefore: options.onBefore,
     decorators: toSegmentLayers(options.decorators),
     errorFormat: options.errorFormat,
+    maxBodySize: options.maxBodySize,
   });
 
   async function GET_DEV(req: Request, data: { params: Promise<VovkRouteParams> }) {
