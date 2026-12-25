@@ -478,8 +478,8 @@ export function withClassLayers<TMember extends (req: KnownAny, params?: KnownAn
   member: TMember
 ) {
   return function withLayers(this: unknown, req: VovkRequest, params?: unknown) {
-    // the meta option of fn() goes on top
-    reqMeta(req, { ...getMemberServerMeta(controller, controller, propertyKey), ...reqMeta<ServerMeta>(req) });
+    // over the meta option of fn(), so a caller can't replace a key of the server meta
+    reqMeta(req, getMemberServerMeta(controller, controller, propertyKey));
     return runLayers(getLayers(controller, controller, propertyKey), controller, req, () =>
       member.call(controller, req, params)
     );

@@ -438,14 +438,15 @@ describe('Server meta in req.vovk.meta()', () => {
     }
   });
 
-  it('Gets the meta option of fn() and of deriveTools on top', async () => {
+  it('Keeps its keys when fn() or deriveTools gets a meta option, which adds its other keys', async () => {
     class OptionController {
       static read = metaHandler();
     }
     decorateMember(OptionController, 'read', doc(), get('read'), audit('low'), guard('A'));
     const serverMeta = { permissions: ['A'], guard_A: true, audit: 'low' };
-    const withOption = { ...serverMeta, audit: 'option', user: 'ann' };
-    deepStrictEqual(await readAll('sm-option', OptionController, 'read', { meta: { audit: 'option', user: 'ann' } }), {
+    const withOption = { ...serverMeta, user: 'ann' };
+    const meta = { audit: 'option', permissions: [], user: 'ann' };
+    deepStrictEqual(await readAll('sm-option', OptionController, 'read', { meta }), {
       http: serverMeta,
       fn: withOption,
       tool: withOption,

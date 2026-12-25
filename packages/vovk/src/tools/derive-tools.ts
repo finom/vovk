@@ -114,7 +114,7 @@ async function caller<TOutput, TFormattedOutput>(
         query,
         params,
         // a member shared with a parent class has the parent's fn(), which doesn't know what this class adds
-        meta: { ...serverMeta, ...meta },
+        meta: { ...meta, ...serverMeta },
         transform: (result: unknown, req: unknown) => [result, req],
       });
     } else {
