@@ -1,6 +1,16 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
-import { cloneControllerMetadata, createDecorator, deriveTools, get, initSegment, operation, procedure } from 'vovk';
+import {
+  cloneControllerMetadata,
+  createDecorator,
+  deriveTools,
+  get,
+  initSegment,
+  operation,
+  prefix,
+  procedure,
+  type VovkRequest,
+} from 'vovk';
 import { createRPC } from 'vovk/create-rpc';
 import { vovkSchemaToOpenAPI } from 'vovk/internal';
 import { getSchema } from '../../dist/core/get-schema.js';
@@ -29,6 +39,25 @@ const doc = () => operation({ summary: 'Documented' });
 const serverMetaOf = (modules: Record<string, object>) =>
   Object.fromEntries(deriveTools({ modules }).map(({ name, serverMeta }) => [name, serverMeta]));
 const make = () => procedure().handle(() => 'ok');
+
+type Meta = Record<string, unknown>;
+type Fn = { fn: (input?: { meta?: Meta }) => Promise<Meta> };
+// fn() keeps its own flag in the meta
+const withoutInternals = ({ __disableClientValidation, ...meta }: Meta) => meta;
+const metaHandler = () => procedure().handle(({ vovk }) => withoutInternals(vovk.meta<Meta>()));
+const serve = (
+  segmentName: string,
+  controllers: Record<string, Function>,
+  decorators?: unknown[],
+  onBefore?: (req: VovkRequest) => void
+) => {
+  const { GET } = initSegment({ segmentName, controllers, decorators, onBefore } as never);
+  return async (path: string, init?: RequestInit) => {
+    const req = new Request(`http://localhost/api/${segmentName}/${path}`, init);
+    const response = (await GET(req, { params: Promise.resolve({ vovk: path.split('/') }) })) as Response;
+    return (await response.json()) as Meta;
+  };
+};
 
 describe('The second argument of createDecorator', () => {
   it('Describes the schema with { schema } as with a function', () => {
@@ -238,17 +267,213 @@ describe('Server meta', () => {
     );
   });
 
-  it('Is not what req.vovk.meta() starts from, and has nothing of the decorators of a segment', async () => {
-    class MetaController {
-      static read = procedure().handle((req) => req.vovk.meta<object>());
+  it('Has nothing of the decorators of a segment', async () => {
+    class SegmentController {
+      static read = procedure().handle((req) => req.vovk.meta<Meta>());
     }
-    decorateMember(MetaController, 'read', doc(), get('read'), guard('READ'));
-    initSegment({
-      segmentName: 'server-meta-segment',
-      controllers: { MetaController },
-      decorators: [audit('segment')],
+    decorateMember(SegmentController, 'read', doc(), get('read'), guard('READ'));
+    const request = serve('server-meta-segment', { SegmentController }, [audit('segment')]);
+    const expected = { permissions: ['READ'], guard_READ: true };
+    deepStrictEqual(serverMetaOf({ S: SegmentController }), { S_read: expected });
+    deepStrictEqual(await request('read'), expected);
+  });
+});
+
+describe('Server meta in req.vovk.meta()', () => {
+  // what a handler sees over HTTP, in fn() and in a derived tool
+  const readAll = async (segmentName: string, controller: Function, key: string, options: { meta?: Meta } = {}) => {
+    const request = serve(segmentName, { C: controller });
+    const [tool] = deriveTools({ modules: { C: { [key]: (controller as never)[key] } }, ...options });
+    return {
+      http: await request(key),
+      fn: withoutInternals(await (controller as unknown as Record<string, Fn>)[key].fn(options)),
+      tool: withoutInternals((await tool.execute({})) as Meta),
+      serverMeta: tool.serverMeta,
+    };
+  };
+  const same = (meta: Meta | undefined) => ({ http: meta, fn: meta, tool: meta, serverMeta: meta });
+
+  it('Is there for every decorator, the outermost one too, and for the handler', async () => {
+    const seen: Meta[] = [];
+    const look = createDecorator((req, next) => {
+      seen.push(withoutInternals(req.vovk.meta<Meta>()));
+      return next();
     });
-    strictEqual('permissions' in (await MetaController.read.fn()), false);
-    deepStrictEqual(serverMetaOf({ M: MetaController }), { M_read: { permissions: ['READ'], guard_READ: true } });
+    class SeenController {
+      static read = metaHandler();
+    }
+    decorateMember(SeenController, 'read', look(), doc(), get('read'), guard('A'), audit('low'), look());
+    decorateClass(SeenController, look());
+    const expected = { permissions: ['A'], guard_A: true, audit: 'low' };
+    deepStrictEqual(await readAll('sm-seen', SeenController, 'read'), same(expected));
+    deepStrictEqual(seen, Array(9).fill(expected));
+  });
+
+  it('Is there for the hooks that run before the decorators', async () => {
+    const seen: unknown[] = [];
+    class HookController {
+      static read = metaHandler();
+    }
+    const before = (req: VovkRequest) => {
+      seen.push(req.vovk.meta());
+    };
+    decorateMember(HookController, 'read', get('read', { before }), audit('low'));
+    await serve('sm-hooks', { HookController }, undefined, before)('read');
+    deepStrictEqual(seen, [{ audit: 'low' }, { audit: 'low' }]);
+  });
+
+  it('Equals tool.serverMeta for stacked decorators and for one above the class', async () => {
+    class PairController {
+      static read = metaHandler();
+      static open = metaHandler();
+    }
+    decorateMember(PairController, 'read', doc(), guard('A'), get('read'), guard('B'));
+    decorateMember(PairController, 'open', doc(), get('open'), guard.skip(), audit('low'));
+    decorateClass(PairController, guard('CLASS'));
+    deepStrictEqual(
+      await readAll('sm-pair-read', PairController, 'read'),
+      same({ permissions: ['CLASS'], guard_CLASS: true, guard_A: true, guard_B: true })
+    );
+    deepStrictEqual(await readAll('sm-pair-open', PairController, 'open'), same({ audit: 'low' }));
+  });
+
+  it('Follows an inherited, a cloned and an overridden member', async () => {
+    class ParentController {
+      static read = metaHandler();
+      static own = metaHandler();
+    }
+    decorateMember(ParentController, 'read', doc(), get('read'), guard('PARENT'));
+    decorateMember(ParentController, 'own', doc(), get('own'), guard('PARENT'));
+    const inherited = { permissions: ['PARENT'], guard_PARENT: true, audit: 'child' };
+
+    class ChildController extends ParentController {
+      static override read = ParentController.read;
+      static override own = metaHandler();
+    }
+    decorateMember(ChildController, 'own', doc(), get('own'), guard('CHILD'));
+    decorateClass(ChildController, prefix('child'), audit('child'), cloneControllerMetadata());
+    deepStrictEqual(serverMetaOf({ C: ChildController }).C_read, inherited);
+    const request = serve('sm-clone', { ChildController });
+    deepStrictEqual(await request('child/read'), inherited);
+    const [read, own] = deriveTools({ modules: { ChildController } });
+    deepStrictEqual(withoutInternals((await read.execute({})) as Meta), inherited);
+    const overridden = { permissions: ['CHILD'], guard_CHILD: true, audit: 'child' };
+    deepStrictEqual(await request('child/own'), overridden);
+    deepStrictEqual(own.serverMeta, overridden);
+    deepStrictEqual(withoutInternals((await own.execute({})) as Meta), overridden);
+    deepStrictEqual(withoutInternals(await (ChildController.own as unknown as Fn).fn()), overridden);
+
+    // no clone: the class serves its parent's route, through its own decorators
+    class PlainController extends ParentController {}
+    decorateClass(PlainController, prefix('plain'), audit('child'));
+    const requestPlain = serve('sm-plain', { ParentController, PlainController });
+    deepStrictEqual(await requestPlain('plain/read'), inherited);
+    deepStrictEqual(await requestPlain('read'), { permissions: ['PARENT'], guard_PARENT: true });
+  });
+
+  it('Starts empty without serverMeta', async () => {
+    class EmptyController {
+      static read = metaHandler();
+    }
+    decorateMember(EmptyController, 'read', doc(), get('read'));
+    deepStrictEqual(await readAll('sm-empty', EmptyController, 'read'), {
+      ...same({}),
+      serverMeta: undefined,
+    });
+  });
+
+  it('Gets request-time keys on top for the rest of the request, tool.serverMeta stays', async () => {
+    const write = createDecorator((req, next) => {
+      req.vovk.meta({ audit: 'written', added: true });
+      return next();
+    });
+    class WriteController {
+      static read = metaHandler();
+    }
+    decorateMember(WriteController, 'read', doc(), get('read'), write(), audit('low'), guard('A'));
+    const serverMeta = { permissions: ['A'], guard_A: true, audit: 'low' };
+    const written = { ...serverMeta, audit: 'written', added: true };
+    for (const segmentName of ['sm-write-1', 'sm-write-2']) {
+      deepStrictEqual(await readAll(segmentName, WriteController, 'read'), { ...same(written), serverMeta });
+    }
+  });
+
+  it('Gets the meta option of fn() and of deriveTools on top', async () => {
+    class OptionController {
+      static read = metaHandler();
+    }
+    decorateMember(OptionController, 'read', doc(), get('read'), audit('low'), guard('A'));
+    const serverMeta = { permissions: ['A'], guard_A: true, audit: 'low' };
+    const withOption = { ...serverMeta, audit: 'option', user: 'ann' };
+    deepStrictEqual(await readAll('sm-option', OptionController, 'read', { meta: { audit: 'option', user: 'ann' } }), {
+      http: serverMeta,
+      fn: withOption,
+      tool: withOption,
+      serverMeta,
+    });
+  });
+
+  it('Is cleared by meta(null) for the request only', async () => {
+    class ClearController {
+      static read = procedure().handle(({ vovk }) => {
+        const { audit: before } = vovk.meta<Meta>();
+        vovk.meta(null);
+        return { before, after: vovk.meta<Meta>() };
+      });
+    }
+    decorateMember(ClearController, 'read', doc(), get('read'), audit('low'));
+    const cleared = { before: 'low', after: {} };
+    for (const segmentName of ['sm-clear-1', 'sm-clear-2']) {
+      deepStrictEqual(await readAll(segmentName, ClearController, 'read'), {
+        ...same(cleared),
+        serverMeta: { audit: 'low' },
+      });
+    }
+  });
+
+  it('Is a shallow copy: the keys belong to the request, a nested object is shared', async () => {
+    class MutateController {
+      static read = procedure().handle(({ vovk }) => {
+        const meta = vovk.meta<Meta & { permissions: string[] }>();
+        const seen = { ...meta, permissions: [...meta.permissions] };
+        meta.audit = 'mutated';
+        meta.added = true;
+        delete meta.guard_A;
+        meta.permissions.push('NESTED');
+        return withoutInternals(seen);
+      });
+    }
+    decorateMember(MutateController, 'read', doc(), get('read'), audit('low'), guard('A'));
+    const seen = (nested: number) => ({
+      permissions: ['A', ...Array(nested).fill('NESTED')],
+      guard_A: true,
+      audit: 'low',
+    });
+    deepStrictEqual(await readAll('sm-mutate', MutateController, 'read'), {
+      http: seen(0),
+      fn: seen(1),
+      tool: seen(2),
+      serverMeta: seen(3),
+    });
+  });
+
+  it('Is out of reach for the x-meta header', async () => {
+    class ClientController {
+      static read = metaHandler();
+    }
+    const fake = createDecorator(null, { serverMeta: () => ({ xMetaHeader: 'server' }) });
+    decorateMember(ClientController, 'read', get('read'), audit('low'));
+    const headers = { 'x-meta': JSON.stringify({ audit: 'client', xMetaHeader: 1 }) };
+    const request = serve('sm-client', { ClientController });
+    deepStrictEqual(await request('read', { headers }), {
+      audit: 'low',
+      xMetaHeader: { audit: 'client', xMetaHeader: 1 },
+    });
+
+    class FakeController {
+      static read = metaHandler();
+    }
+    decorateMember(FakeController, 'read', get('read'), fake());
+    deepStrictEqual(await serve('sm-fake', { FakeController })('read', { headers }), { xMetaHeader: 'server' });
   });
 });

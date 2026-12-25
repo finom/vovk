@@ -33,6 +33,7 @@ type CallerInput<TOutput, TFormattedOutput> = {
   params: unknown;
   schema: VovkHandlerSchema | undefined;
   meta: Record<string, unknown> | undefined;
+  serverMeta: Record<string, unknown> | undefined;
   handlerName: string;
   moduleName: string;
   toModelOutput: ToModelOutputFn<unknown, TOutput, TFormattedOutput>;
@@ -83,7 +84,16 @@ const getServerMeta = (module: object, handlerName: string, handler: Handler) =>
     : handler._serverMeta;
 
 async function caller<TOutput, TFormattedOutput>(
-  { handler, handlerName, body, query, params, meta, toModelOutput }: CallerInput<TOutput, TFormattedOutput>,
+  {
+    handler,
+    handlerName,
+    body,
+    query,
+    params,
+    meta,
+    serverMeta,
+    toModelOutput,
+  }: CallerInput<TOutput, TFormattedOutput>,
   tool: StandardToolV0<unknown, TOutput, TFormattedOutput>
 ): Promise<[TFormattedOutput, Pick<VovkRequest, 'vovk'> | null, Error | null]> {
   try {
@@ -103,7 +113,8 @@ async function caller<TOutput, TFormattedOutput>(
         body,
         query,
         params,
-        meta,
+        // a member shared with a parent class has the parent's fn(), which doesn't know what this class adds
+        meta: { ...serverMeta, ...meta },
         transform: (result: unknown, req: unknown) => [result, req],
       });
     } else {
@@ -171,6 +182,7 @@ const makeTool = <TOutput, TFormattedOutput>({
     throw new Error(`Handler "${handlerName}" not found in module "${moduleName}".`);
   }
   const schema = getHandlerSchema(module, handlerName, handler);
+  const serverMeta = getServerMeta(module, handlerName, handler);
   const { definition } = handler;
 
   const name = toToolName(schema?.operationObject?.['x-tool']?.name ?? `${moduleName}_${handlerName}`);
@@ -210,6 +222,7 @@ const makeTool = <TOutput, TFormattedOutput>({
       query,
       params,
       meta,
+      serverMeta,
       handlerName,
       moduleName,
       toModelOutput,
@@ -234,7 +247,7 @@ const makeTool = <TOutput, TFormattedOutput>({
     // static tool data from @operation.tool({ meta }), not the runtime `meta` handed to handlers
     meta: schema?.operationObject?.['x-tool']?.meta,
     // from the serverMeta of createDecorator, never in the schema
-    serverMeta: getServerMeta(module, handlerName, handler),
+    serverMeta,
     description:
       schema?.operationObject?.['x-tool']?.description ??
       ([schema?.operationObject?.summary ?? '', schema?.operationObject?.description ?? '']

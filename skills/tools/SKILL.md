@@ -61,7 +61,7 @@ type StandardToolV0 = {
 };
 ```
 
-Derived tools have one more field, `serverMeta?: Record<string, unknown>`: what the decorators of the procedure returned from `createDecorator(handler, { serverMeta })`. Server only, never in the schema; `undefined` for RPC modules and mixins. See "Only the tools a person may call" below.
+Derived tools have one more field, `serverMeta?: Record<string, unknown>`: what the decorators of the procedure returned from `createDecorator(handler, { serverMeta })`. Server only, never in the schema; `undefined` for RPC modules and mixins. The procedure reads the same data with `req.vovk.meta()`. See "Only the tools a person may call" below.
 
 **`inputSchema` is one merged schema, nested not flat.** Each slot sits under its own key:
 
@@ -166,7 +166,7 @@ const tools = deriveTools({ modules: { UserController } }).filter(({ serverMeta 
 
 ## `meta` — pass context into procedures
 
-`deriveTools({ meta })` flows into every tool execution. Controllers read via `req.vovk.meta()`; RPC modules send as `xMetaHeader` request header.
+`deriveTools({ meta })` flows into every tool execution. Controllers read via `req.vovk.meta()`, on top of the procedure's `serverMeta`: on a shared key this option wins, so don't pass the whole `req.vovk.meta()` of another request here. RPC modules send as `xMetaHeader` request header.
 
 ```ts
 const tools = deriveTools({

@@ -90,7 +90,31 @@ export const authGuard = createDecorator(
 
 `serverMeta` returns the keys to add, or `null` for nothing. The objects of all decorators of a procedure are merged as [`req.vovk.meta()`](/req-vovk#meta) merges them. When two decorators return the same key, the higher one replaces the value of the lower one. So with two `@authGuard` lines above a procedure, `permissions` holds only the permission of the higher line. Both guards still run on each call.
 
-[`deriveTools`](/tools#filtering-tools-by-server-meta) gives the result as `tool.serverMeta`. Handlers don't get it: `req.vovk.meta()` holds only the metadata of the request.
+The metadata of each request starts from the result, so decorators and the handler read it with `vovk.meta()`:
+
+```ts showLineNumbers copy {4,14}
+import { createDecorator, get, procedure } from 'vovk';
+
+const logPermissions = createDecorator((req, next) => {
+  const { permissions } = req.vovk.meta<{ permissions: Permission[] }>();
+  console.log(permissions); // ['READ_USERS']
+  return next();
+});
+
+export default class UserController {
+  @get()
+  @logPermissions()
+  @authGuard('READ_USERS')
+  static list = procedure().handle(({ vovk }) => {
+    const { permissions } = vovk.meta<{ permissions: Permission[] }>();
+    // ...
+  });
+}
+```
+
+What a request writes with `vovk.meta()` stays in that request, but objects and arrays inside the server meta are shared by all requests, so don't change them. Don't return the whole `vovk.meta()` from a handler: the client would get the server meta.
+
+[`deriveTools`](/tools#filtering-tools-by-server-meta) also gives the result as `tool.serverMeta`, to filter tools before there is a request.
 
 ## On a Class or a Segment
 
@@ -118,4 +142,4 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 });
 ```
 
-[`fn()`](/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only, and their `serverMeta` doesn't reach the derived tools.
+[`fn()`](/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only, and their `serverMeta` is not used.
