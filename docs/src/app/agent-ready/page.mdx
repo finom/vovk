@@ -120,12 +120,12 @@ import { deriveTools, ToModelOutput } from 'vovk';
 import TaskController from '@/modules/task/task-controller';
 
 // stands in for your own lookup: an API key table, a session store or an OAuth introspection call
-const usersByToken: Record<string, string> = { 'token-alice': 'alice', 'token-bob': 'bob' };
+const usersByToken = new Map([['token-alice', 'alice'], ['token-bob', 'bob']]);
 
 const auth = requireBearerAuth({
   verifier: {
     async verifyAccessToken(token) {
-      const userId = usersByToken[token];
+      const userId = usersByToken.get(token);
       if (!userId) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Unknown token');
       return { token, clientId: userId, scopes: [], expiresAt: Math.floor(Date.now() / 1000) + 3600 };
     },
@@ -192,7 +192,7 @@ The agent sends the token in the `Authorization` header:
 claude mcp add --transport http my-app http://localhost:3000/api/mcp --header "Authorization: Bearer token-alice"
 ```
 
-With this route, Alice's agent lists only Alice's tasks, and Bob's agent only Bob's.
+With this route, Alice's agent lists only Alice's tasks, and Bob's agent only Bob's. The REST endpoints under `/api/tasks` stay open, and a caller there is `anonymous`: add a guard [decorator](/decorator) to the procedures to close them.
 
 ## Choose What Agents Can Call
 

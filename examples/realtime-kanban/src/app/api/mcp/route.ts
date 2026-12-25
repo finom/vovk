@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
 import TaskController from '@/modules/task/task-controller';
@@ -23,10 +24,16 @@ const handler = createMcpHandler(() => {
 
 const authorizedHandler = (req: Request) => {
   const { MCP_ACCESS_KEY } = process.env;
-  const accessKey = new URL(req.url).searchParams.get('mcp_access_key');
-  if (MCP_ACCESS_KEY && accessKey !== MCP_ACCESS_KEY) {
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${MCP_ACCESS_KEY}`);
+  // without MCP_ACCESS_KEY the server answers nobody
+  if (
+    !MCP_ACCESS_KEY ||
+    given.length !== expected.length ||
+    !timingSafeEqual(given, expected)
+  ) {
     return new Response(
-      'Unable to authorize the MCP request: mcp_access_key query parameter is invalid',
+      'Unable to authorize the MCP request: send "Authorization: Bearer <MCP_ACCESS_KEY>"',
       { status: 401 },
     );
   }

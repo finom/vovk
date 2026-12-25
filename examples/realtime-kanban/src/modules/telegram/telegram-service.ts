@@ -423,6 +423,17 @@ export default class TelegramService {
         return;
       }
 
+      // the bot serves only the chats listed in TELEGRAM_ALLOWED_CHAT_IDS; no list means none
+      const allowedChatIds = (process.env.TELEGRAM_ALLOWED_CHAT_IDS ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+
+      if (!allowedChatIds.includes(String(chatId))) {
+        console.warn(`Chat ${chatId} is not in TELEGRAM_ALLOWED_CHAT_IDS`);
+        return;
+      }
+
       if (update.message?.text) {
         await TelegramService.processTextMessage(chatId, update.message.text);
       } else if (update.message?.voice) {
