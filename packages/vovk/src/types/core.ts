@@ -77,6 +77,7 @@ export type VovkSchema = {
  * The shape of error responses
  */
 export type VovkErrorResponse = {
+  // sent only by an error format that adds it
   cause?: unknown;
   statusCode: HttpStatus;
   message: string;
@@ -138,6 +139,8 @@ export type RouteHandler = ((
   params: Record<string, string>
 ) => Response | Promise<Response> | Responder | Promise<Responder> | Iterable<unknown> | AsyncIterable<unknown>) & {
   _options?: DecoratorOptions;
+  // the maxBodySize option of the procedure
+  _maxBodySize?: number;
   // the class whose HTTP decorator made the route, and its member
   _controller?: VovkController;
   _propertyKey?: string;

@@ -32,10 +32,10 @@ export async function responseToData(res: Response): Promise<unknown> {
 
 export const toModelOutputDefault: ToModelOutputDefaultFn = async <TInput, TOutput>(
   result: TOutput | Error,
-  _tool: StandardToolV0<TInput, TOutput, unknown>,
+  tool: StandardToolV0<TInput, TOutput, unknown>,
   _req: Pick<VovkRequest, 'vovk'> | null
 ): Promise<DefaultModelOutput<TOutput>> => {
-  if (result instanceof Error) return { error: toModelErrorMessage(result) };
+  if (result instanceof Error) return { error: toModelErrorMessage(result, tool) };
   if (result instanceof Response) {
     return result.ok ? ((await responseToData(result)) as TOutput) : { error: await responseErrorMessage(result) };
   }

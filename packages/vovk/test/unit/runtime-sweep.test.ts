@@ -47,6 +47,11 @@ const call = (
   return handlers[method](req, { params: Promise.resolve(params) });
 };
 
+// sends the cause, which the default error response leaves out
+const errorFormat: Parameters<typeof initSegment>[0]['errorFormat'] = {
+  format: (error) => ({ ...error.toJSON(), cause: error.cause }),
+};
+
 const withNodeEnv = async (value: string, fn: () => Promise<void>) => {
   // NODE_ENV is typed read-only by the next types, override it for the duration of the case
   const env = process.env as Record<string, string | undefined>;
@@ -238,18 +243,21 @@ describe('Runtime sweep', () => {
       });
     });
 
-    it('Falls back to a plain JSON 500 when the cause of an HttpException can not be serialized', async () => {
+    it('Answers an HttpException whose cause JSON can not serialize with its own status', async () => {
       errors.length = 0;
       const response = await call(handlers, 'GET', 'big-int-cause');
+      const body = { statusCode: 400, message: 'Bad input', isError: true };
 
-      strictEqual(response.status, 500);
+      strictEqual(response.status, 400);
       strictEqual(response.headers.get('access-control-allow-origin'), '*');
-      deepStrictEqual(await response.json(), {
-        statusCode: 500,
-        message: 'Do not know how to serialize a BigInt',
-        isError: true,
-      });
-      deepStrictEqual(errors, ['Bad input', 'Do not know how to serialize a BigInt']);
+      deepStrictEqual(await response.json(), body);
+      deepStrictEqual(errors, ['Bad input']);
+
+      // an error format that sends the cause fails on it, and the answer takes the default shape
+      const formatted = initSegment({ segmentName: 'failure-format', controllers: { FailureController }, errorFormat });
+      const formattedResponse = await call(formatted, 'GET', 'big-int-cause');
+      strictEqual(formattedResponse.status, 400);
+      deepStrictEqual(await formattedResponse.json(), body);
     });
 
     it('Answers an HttpException with a null body status without a body', async () => {
@@ -1275,7 +1283,7 @@ describe('Runtime sweep', () => {
         static tags = procedure({ body: z.object({ tags: z.array(z.string()) }) }).handle(async () => ({ ok: true }));
       }
       post('tags')(TagController, 'tags');
-      const handlers = initSegment({ segmentName: 'tags', controllers: { TagController } });
+      const handlers = initSegment({ segmentName: 'tags', controllers: { TagController }, errorFormat });
 
       const response = await call(handlers, 'POST', 'tags', {
         body: JSON.stringify({ tags: new Array(100_000).fill(0) }),
@@ -1318,7 +1326,7 @@ describe('Runtime sweep', () => {
         static age = procedure({ body }).handle(async () => ({ ok: true }));
       }
       post('age')(AgeController, 'age');
-      const handlers = initSegment({ segmentName: 'ark-like', controllers: { AgeController } });
+      const handlers = initSegment({ segmentName: 'ark-like', controllers: { AgeController }, errorFormat });
 
       const response = await call(handlers, 'POST', 'age', {
         body: JSON.stringify({ age: 300 }),
@@ -1338,7 +1346,7 @@ describe('Runtime sweep', () => {
         );
       }
       post('tags')(ValibotTagController, 'tags');
-      const handlers = initSegment({ segmentName: 'valibot-tags', controllers: { ValibotTagController } });
+      const handlers = initSegment({ segmentName: 'valibot-tags', controllers: { ValibotTagController }, errorFormat });
       const body = JSON.stringify({ tags: new Array(100_000).fill(0) });
 
       const response = await call(handlers, 'POST', 'tags', { body, headers: { 'content-type': 'application/json' } });
@@ -1361,6 +1369,7 @@ describe('Runtime sweep', () => {
       const handlers = initSegment({
         segmentName: 'valibot-name',
         controllers: { ValibotNameController },
+        errorFormat,
         onError: (error) => {
           errors.push(error);
         },
@@ -1398,6 +1407,7 @@ describe('Runtime sweep', () => {
       const handlers = initSegment({
         segmentName: 'valibot-output',
         controllers: { ValibotOutputController },
+        errorFormat,
         onError: (error) => {
           errors.push(error);
         },
@@ -1420,7 +1430,7 @@ describe('Runtime sweep', () => {
         }));
       }
       get('limit')(LimitController, 'limit');
-      const handlers = initSegment({ segmentName: 'bigint-limit', controllers: { LimitController } });
+      const handlers = initSegment({ segmentName: 'bigint-limit', controllers: { LimitController }, errorFormat });
 
       const response = await call(handlers, 'GET', 'limit?n=20');
 

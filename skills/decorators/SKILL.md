@@ -184,25 +184,28 @@ Optional second argument of `createDecorator`. Both functions are optional, get 
 
 ```ts
 export const authGuard = createDecorator(
-  async (req, next, permission: Permission) => { /* check */ return next(); },
+  async (req, next, ...permissions: Permission[]) => { /* check */ return next(); },
   {
     // PUBLIC: goes to .vovk-schema, the client and OpenAPI
-    schema: (permission) => (handlerSchema) => ({
+    schema: (..._permissions) => (handlerSchema) => ({
       ...handlerSchema,
       misc: { ...handlerSchema?.misc, needsAuth: true },
     }),
-    // server only
-    serverMeta: (permission) => ({ permissions: [permission] }),
+    // server only, joined with the permissions of the guards below this one
+    serverMeta: (...permissions) => (existing) => ({
+      permissions: [...(existing?.permissions ?? []), ...permissions],
+    }),
   }
 );
 ```
 
 - `schema` returns `{ validation?, operationObject?, misc? }`, or a function that gets the current handler schema and returns them.
-- `serverMeta` returns the keys to add, or `null`. Pieces of all decorators merge like `req.vovk.meta(piece)`; on a shared key the higher decorator wins, so two stacked `@authGuard(...)` leave only the upper one's `permissions`.
-- During a request, every decorator and the handler read it with `req.vovk.meta()`, which starts from it: `({ vovk }) => vovk.meta<{ permissions: Permission[] }>().permissions`. Keys set at request time go on top; `req.vovk.meta(null)` clears it for that request.
+- `serverMeta` returns the keys to add, or `null`. Pieces of all decorators merge like `req.vovk.meta(piece)`; on a shared key the higher decorator wins.
+- To join values, `serverMeta` returns a function `(existing, { handlerName }) => piece`. `existing` is the server meta of the decorators nearer to the handler, or `null`. A guard that can be stacked, or put above a class and a member, needs this form.
+- During a request, every decorator and the handler read it with `req.vovk.meta()`, which starts from it: `({ vovk }) => vovk.meta<{ permissions: Permission[] }>().permissions`. Keys that `req.vovk.meta(piece)` sets go on top; `req.vovk.meta(null)` clears it for that request. The `meta` option of `.fn()` and `deriveTools` can't replace its keys.
 - Before a request, read it as `tool.serverMeta` from `deriveTools` on controllers, to filter tools (**`tools`** skill).
-- `serverMeta` of a decorator in `initSegment({ decorators })` is not used.
-- Nested objects and arrays are shared by all requests: don't change them. Never return the whole `req.vovk.meta()` to the client.
+- `serverMeta` of a decorator in `initSegment({ decorators })` is in `req.vovk.meta()` of the segment's requests, merged as if the decorator stood above the class. `.fn()` and `tool.serverMeta` leave it out.
+- Server meta is frozen: changing an object or an array in it throws. Never return the whole `req.vovk.meta()` to the client.
 - Permissions and other secrets go to `serverMeta`, never to `schema` or `x-tool.meta`.
 
 ## On a class or a segment
@@ -229,7 +232,7 @@ export const { GET, POST } = initSegment({ controllers, decorators: [authGuard()
 
 - Order: segment → class (top first) → member (top first) → handler.
 - `.skip()` above a member or a class (`@authGuard.skip() @prefix('public') class …`) leaves it out of that decorator, set on its class or its segment.
-- Class decorator covers the routes the class serves: its own, the ones cloned with `@cloneControllerMetadata()`, the ones inherited from a parent in the same segment.
+- Class decorator covers the routes the class serves: its own, the ones cloned with `@cloneControllerMetadata()`, the ones inherited from a parent in the same segment. It also covers its procedures with no HTTP decorator, called by `.fn()` or as tools.
 - Schema-only decorators work the same: `@operation.error(HttpStatus.UNAUTHORIZED, 'Unauthorized')` above a class documents 401 on every route.
 - `.fn()` of a controller member runs class + member decorators. Segment decorators wrap HTTP only: tools derived from controllers and SSR calls skip them.
 

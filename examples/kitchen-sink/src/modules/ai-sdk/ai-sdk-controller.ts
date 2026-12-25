@@ -12,7 +12,8 @@ import { openai } from '@ai-sdk/openai';
 
 const LIMIT = 5;
 const MAX_MESSAGES = 20;
-const MAX_LENGTH = 10_000;
+const MAX_LENGTH = 2_000;
+const MAX_OUTPUT_TOKENS = 2_000;
 
 @prefix('ai-sdk')
 export default class AiSdkController {
@@ -54,6 +55,8 @@ export default class AiSdkController {
       model: openai('gpt-5-nano'),
       instructions: 'You are a helpful assistant.',
       messages: await convertToModelMessages(messages),
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      abortSignal: req.signal, // stops the model when the client disconnects
     });
 
     return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });

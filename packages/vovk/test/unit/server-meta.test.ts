@@ -1,4 +1,4 @@
-import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, ok, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import {
   cloneControllerMetadata,
@@ -141,6 +141,46 @@ describe('Server meta', () => {
     });
   });
 
+  it('Takes a function of the server meta collected so far, so a guard can join its permissions', async () => {
+    const calls: unknown[] = [];
+    const joining = createDecorator((_req, next, ..._permissions: string[]) => next(), {
+      serverMeta:
+        (...permissions) =>
+        (existing, { handlerName }) => {
+          calls.push([handlerName, existing]);
+          return { permissions: [...(existing?.permissions ?? []), ...permissions] };
+        },
+    });
+    const nothing = createDecorator(null, { serverMeta: () => () => null });
+    class JoinController {
+      static read = metaHandler();
+      static tool = procedure({ operationObject: { summary: 'Tool' } }).handle(({ vovk }) =>
+        withoutInternals(vovk.meta<Meta>())
+      );
+    }
+    decorateMember(JoinController, 'read', doc(), get('read'), nothing(), joining('B'), audit('low'), joining('A'));
+    deepStrictEqual(calls, [
+      ['read', null],
+      ['read', { permissions: ['A'], audit: 'low' }],
+    ]);
+    decorateClass(JoinController, joining('D', 'E'), joining('C'));
+    const read = { permissions: ['A', 'B', 'C', 'D', 'E'], audit: 'low' };
+    const tool = { permissions: ['C', 'D', 'E'] };
+    deepStrictEqual(serverMetaOf({ J: JoinController }), { J_read: read, J_tool: tool });
+    deepStrictEqual(await serve('sm-join', { JoinController })('read'), read);
+    deepStrictEqual(withoutInternals(await (JoinController as unknown as Record<string, Fn>).tool.fn()), tool);
+
+    // once per layer in a class that inherits the member, with a clone or without
+    class ClonedController extends JoinController {}
+    decorateClass(ClonedController, prefix('cloned'), joining('F'), cloneControllerMetadata());
+    class PlainController extends JoinController {}
+    decorateClass(PlainController, prefix('plain'), joining('F'));
+    const request = serve('sm-join-child', { JoinController, ClonedController, PlainController });
+    const child = { ...read, permissions: [...read.permissions, 'F'] };
+    deepStrictEqual(await request('cloned/read'), child);
+    deepStrictEqual(await request('plain/read'), child);
+  });
+
   it('Merges a decorator above the class over those of the members, a skipped member aside', () => {
     class ClassController {
       static read = make();
@@ -267,15 +307,44 @@ describe('Server meta', () => {
     );
   });
 
-  it('Has nothing of the decorators of a segment', async () => {
+  it('Has what the decorators of a segment add in the meta of a request, and not in tools or fn()', async () => {
     class SegmentController {
-      static read = procedure().handle((req) => req.vovk.meta<Meta>());
+      static read = metaHandler();
+      static open = metaHandler();
     }
-    decorateMember(SegmentController, 'read', doc(), get('read'), guard('READ'));
-    const request = serve('server-meta-segment', { SegmentController }, [audit('segment')]);
-    const expected = { permissions: ['READ'], guard_READ: true };
-    deepStrictEqual(serverMetaOf({ S: SegmentController }), { S_read: expected });
-    deepStrictEqual(await request('read'), expected);
+    decorateMember(SegmentController, 'read', doc(), get('read'), guard('READ'), audit('member'));
+    decorateMember(SegmentController, 'open', get('open'), audit.skip());
+    const seen: Meta[] = [];
+    const look = createDecorator((req, next) => {
+      seen.push(req.vovk.meta<Meta>());
+      return next();
+    });
+    const joined = createDecorator(null, { serverMeta: () => (existing) => ({ joined: Object.keys(existing ?? {}) }) });
+    const decorators = [look(), joined(), audit('segment'), guard('SEGMENT')];
+    const request = serve('server-meta-segment', { S: SegmentController }, decorators);
+    const own = { permissions: ['READ'], guard_READ: true, audit: 'member' };
+    // over the server meta of the member, as a decorator above the class
+    const read = {
+      permissions: ['SEGMENT'],
+      guard_READ: true,
+      guard_SEGMENT: true,
+      audit: 'segment',
+      joined: ['audit', 'permissions', 'guard_READ', 'guard_SEGMENT'],
+    };
+    deepStrictEqual(await request('read'), read);
+    deepStrictEqual(seen, [read]);
+    deepStrictEqual(await request('open'), {
+      permissions: ['SEGMENT'],
+      guard_SEGMENT: true,
+      joined: ['permissions', 'guard_SEGMENT'],
+    });
+
+    const [tool] = deriveTools({ modules: { S: SegmentController } });
+    deepStrictEqual(tool.serverMeta, own);
+    deepStrictEqual(withoutInternals((await tool.execute({})) as Meta), own);
+    deepStrictEqual(withoutInternals(await (SegmentController.read as unknown as Fn).fn()), own);
+    // another segment with the same controller has its own decorators
+    deepStrictEqual(await serve('server-meta-no-segment', { S: SegmentController })('read'), own);
   });
 });
 
@@ -398,14 +467,15 @@ describe('Server meta in req.vovk.meta()', () => {
     }
   });
 
-  it('Gets the meta option of fn() and of deriveTools on top', async () => {
+  it('Keeps its keys when fn() or deriveTools gets a meta option, which adds its other keys', async () => {
     class OptionController {
       static read = metaHandler();
     }
     decorateMember(OptionController, 'read', doc(), get('read'), audit('low'), guard('A'));
     const serverMeta = { permissions: ['A'], guard_A: true, audit: 'low' };
-    const withOption = { ...serverMeta, audit: 'option', user: 'ann' };
-    deepStrictEqual(await readAll('sm-option', OptionController, 'read', { meta: { audit: 'option', user: 'ann' } }), {
+    const withOption = { ...serverMeta, user: 'ann' };
+    const meta = { audit: 'option', permissions: [], user: 'ann' };
+    deepStrictEqual(await readAll('sm-option', OptionController, 'read', { meta }), {
       http: serverMeta,
       fn: withOption,
       tool: withOption,
@@ -431,30 +501,56 @@ describe('Server meta in req.vovk.meta()', () => {
     }
   });
 
-  it('Is a shallow copy: the keys belong to the request, a nested object is shared', async () => {
-    class MutateController {
+  it('Is frozen, nested objects and arrays too, while vovk.meta() writes to the request', async () => {
+    class Db {
+      open = true;
+    }
+    const db = new Db();
+    const nested = createDecorator(null, {
+      serverMeta: () => ({
+        permissions: ['A'],
+        limits: Object.freeze({ perDay: { count: 1 } }),
+        db,
+        check: () => true,
+      }),
+    });
+    class FrozenController {
       static read = procedure().handle(({ vovk }) => {
-        const meta = vovk.meta<Meta & { permissions: string[] }>();
-        const seen = { ...meta, permissions: [...meta.permissions] };
-        meta.audit = 'mutated';
-        meta.added = true;
-        delete meta.guard_A;
-        meta.permissions.push('NESTED');
-        return withoutInternals(seen);
+        type Frozen = { permissions: string[]; limits: { perDay: { count: number } }; db: Db };
+        const { permissions, limits, db } = vovk.meta<Frozen>();
+        const attempts = [
+          () => permissions.push('NESTED'),
+          () => {
+            limits.perDay.count = 2;
+          },
+        ].map((attempt) => {
+          try {
+            attempt();
+            return 'changed';
+          } catch (error) {
+            return (error as Error).name;
+          }
+        });
+        // a class instance stays as it is
+        db.open = !db.open;
+        vovk.meta({ limits: 'request' });
+        const after = vovk.meta<Meta>();
+        return { attempts, permissions, limits, after: [after.permissions, after.limits] };
       });
     }
-    decorateMember(MutateController, 'read', doc(), get('read'), audit('low'), guard('A'));
-    const seen = (nested: number) => ({
-      permissions: ['A', ...Array(nested).fill('NESTED')],
-      guard_A: true,
-      audit: 'low',
-    });
-    deepStrictEqual(await readAll('sm-mutate', MutateController, 'read'), {
-      http: seen(0),
-      fn: seen(1),
-      tool: seen(2),
-      serverMeta: seen(3),
-    });
+    decorateMember(FrozenController, 'read', doc(), get('read'), nested());
+    const expected = {
+      attempts: ['TypeError', 'TypeError'],
+      permissions: ['A'],
+      limits: { perDay: { count: 1 } },
+      after: [['A'], 'request'],
+    };
+    const { serverMeta, ...results } = await readAll('sm-frozen', FrozenController, 'read');
+    deepStrictEqual(results, { http: expected, fn: expected, tool: expected });
+    strictEqual(serverMeta?.db, db);
+    throws(() => {
+      (serverMeta as Meta).permissions = [];
+    }, TypeError);
   });
 
   it('Is out of reach for the x-meta header', async () => {

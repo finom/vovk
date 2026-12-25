@@ -106,13 +106,13 @@ A path equal to a route with no params gets that route, whatever the order (`use
 
 ## Errors
 
-`throw new HttpException(HttpStatus.NOT_FOUND, 'Article not found', cause?)` answers with that status and this body (`cause` only when set):
+`throw new HttpException(HttpStatus.NOT_FOUND, 'Article not found', cause?)` answers with that status and this body:
 
 ```json
-{ "statusCode": 404, "message": "Article not found", "isError": true, "cause": {} }
+{ "statusCode": 404, "message": "Article not found", "isError": true }
 ```
 
-The generated client throws it again as `HttpException` with the same `statusCode`, `message` and `cause`.
+The generated client throws it again as `HttpException` with the same `statusCode` and `message`. The third argument, `cause`, stays on the server: `onError` and logs get it. To send it, add it in the error format (below).
 
 `HttpStatus` names: `OK`, `CREATED`, `ACCEPTED`, `NO_CONTENT`, `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `INTERNAL_SERVER_ERROR`, `NOT_IMPLEMENTED`, `SERVICE_UNAVAILABLE`, and the other standard codes.
 
@@ -120,16 +120,21 @@ What vovk answers by itself, in the same body:
 
 | Case | Status | `message` |
 |---|---|---|
-| body, query or params fail their schema | 400 | `Validation failed. Invalid body: <issue> at <path>, …`; `cause.issues` holds up to 20 `{ message, path, code, … }` |
+| body, query or params fail their schema | 400 | `Validation failed. Invalid body: <issue> at <path>, …`, up to 20 issues |
 | a required body is missing | 400 | the same, validated as `undefined` |
 | invalid JSON | 400 | `Invalid JSON body: …` |
 | a body whose `Content-Type` isn't the procedure's (JSON by default), or none | 415 | `Unsupported media type: …` / `Missing Content-Type header` |
+| a body over `maxBodySize` (off by default) | 413 | `The request body is larger than <n> bytes` |
 | no route for the path in the segment | 404 | `Route '<path>' is not found for <METHOD> method at the root segment` |
 | the path has routes, not for this method | 405 | `Method <METHOD> is not allowed …`, with an `Allow` header |
 | the returned value fails `output` | 500 | `Validation failed. Invalid output: …`; in production `Internal server error` |
-| any other thrown error | 500 | its message; in production `Internal server error`, no `cause` |
+| any other thrown error | 500 | its message; in production `Internal server error` |
 
 Order: `onBefore`, the decorators, then the procedure's checks (content type, body, query, params), the handler, the `output` check, and back out through the decorators. `onError` in `initSegment({ onError })` sees every error for logging; it can't change the response.
+
+Body limit, in bytes: `initSegment({ controllers, maxBodySize: 1_000_000 })` for every procedure, `procedure({ maxBodySize: 50_000_000, … })` for one, which wins. It counts what a body schema or `req.vovk.body()` reads.
+
+An error answer is JSON, keeps the CORS and custom headers of the route, and leaves out the route's cache headers and the ones that describe the body (`content-type`, `content-disposition`, …). `content-security-policy` stays.
 
 ### A different error format
 
@@ -155,10 +160,11 @@ export const { GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS } = initSegment({ co
 outputConfig: { imports: { errorFormat: './src/lib/error-format.ts' } }
 ```
 
-- Every error of the segment gets that body with the error's status: thrown errors, validation (`error.cause.issues`), 404 for no route, 405.
+- Every error of the segment gets that body with the error's status: thrown errors, validation (`error.cause.issues` holds up to 20 `{ message, path, code, … }`), 404 for no route, 405.
 - `format` gets an `HttpException`; a subclass you threw (`class ApiError extends HttpException` with a `code` field) arrives as itself. Return a `Response` to change the status or the headers too.
 - `parse` gets the parsed JSON body (the text, when it isn't JSON) and the `Response`; the client throws what it returns, so `catch` gets the same class the server threw.
 - An optional `schema` (JSON Schema of the body) replaces vovk's error schema in OpenAPI for the errors `@operation.error` documents.
+- To send only the cause, with the issues of a failed validation, keep vovk's shape: `errorFormat: { format: (error) => ({ ...error.toJSON(), cause: error.cause }) }`. No `parse` and no config line: every client reads `cause` from the body. Check that no error you throw has a private `cause`.
 - One segment only: `outputConfig.segments.<name>.imports.errorFormat`.
 
 A decorator can also catch errors for its own procedures: `next()` throws the `HttpException` (a validation error's `cause.issues` holds the library's own issues), and the decorator returns any `Response`. It doesn't see 404, 405 or errors from other decorators above it.
@@ -171,9 +177,9 @@ A client without `parse` still throws `HttpException` with the HTTP status and t
 
 ## Decorators
 
-`createDecorator(handler)` returns a decorator factory: `const auth = createDecorator(async (req, next, role?: string) => …)`, applied as `@auth()` or `@auth('admin')` (always called). `req` is a `VovkRequest`, `next: () => Promise<unknown>`, and the extra parameters are what the factory takes, type-checked at the call site. An optional second argument, `{ schema, serverMeta }`, runs no code per request: `schema(...args)` adds to the procedure's schema (as `@operation` does), which is public; `serverMeta(...args)` returns an object kept on the server, which `req.vovk.meta()` starts from and `deriveTools` gives as `tool.serverMeta`. `next()` returns the handler's value, after the `output` check, or throws. What the decorator returns is the response: a value is sent as JSON with the route's status, a `Response` as it is. Decorators written higher run first; the HTTP decorator's position among them doesn't matter.
+`createDecorator(handler)` returns a decorator factory: `const auth = createDecorator(async (req, next, role?: string) => …)`, applied as `@auth()` or `@auth('admin')` (always called). `req` is a `VovkRequest`, `next: () => Promise<unknown>`, and the extra parameters are what the factory takes, type-checked at the call site. An optional second argument, `{ schema, serverMeta }`, runs no code per request: `schema(...args)` adds to the procedure's schema (as `@operation` does), which is public; `serverMeta(...args)` returns an object kept on the server (or a function of the object collected so far, to join values), which `req.vovk.meta()` starts from and `deriveTools` gives as `tool.serverMeta`. `next()` returns the handler's value, after the `output` check, or throws. What the decorator returns is the response: a value is sent as JSON with the route's status, a `Response` as it is. Decorators written higher run first; the HTTP decorator's position among them doesn't matter.
 
-The same decorator goes above a controller class, where it wraps every route of the class before the members' decorators (`@auth() @prefix('users') export default class …`), or into `initSegment({ controllers, decorators: [auth()] })`, where it wraps every HTTP request of the segment before the class ones. `@auth.skip()` above a member or a class leaves it out. `fn()` of a controller member runs the decorators of its class and its own, not the segment's. Request state: `req.vovk.meta<T>(value?: T | null): T` merges `value` into the request's meta and returns it; `req.vovk.meta<T>()` reads it, `null` clears it. A helper that takes the request types it `VovkRequest` (from `vovk`). Auth patterns: `decorators` skill.
+The same decorator goes above a controller class, where it wraps every route and every other procedure of the class before the members' decorators (`@auth() @prefix('users') export default class …`), or into `initSegment({ controllers, decorators: [auth()] })`, where it wraps every HTTP request of the segment before the class ones. `@auth.skip()` above a member or a class leaves it out. `fn()` of a controller member runs the decorators of its class and its own, not the segment's. Request state: `req.vovk.meta<T>(value?: T | null): T` merges `value` into the request's meta and returns it; `req.vovk.meta<T>()` reads it, `null` clears it. A helper that takes the request types it `VovkRequest` (from `vovk`). Auth patterns: `decorators` skill.
 
 ## Schema, client and OpenAPI
 

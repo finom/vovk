@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 425020
-est_tokens: 106255
+chars: 431802
+est_tokens: 107951
 ---
 
 Page: https://vovk.dev/about
@@ -621,12 +621,12 @@ import { deriveTools, ToModelOutput } from 'vovk';
 import TaskController from '@/modules/task/task-controller';
 
 // stands in for your own lookup: an API key table, a session store or an OAuth introspection call
-const usersByToken: Record<string, string> = { 'token-alice': 'alice', 'token-bob': 'bob' };
+const usersByToken = new Map([['token-alice', 'alice'], ['token-bob', 'bob']]);
 
 const auth = requireBearerAuth({
   verifier: {
     async verifyAccessToken(token) {
-      const userId = usersByToken[token];
+      const userId = usersByToken.get(token);
       if (!userId) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Unknown token');
       return { token, clientId: userId, scopes: [], expiresAt: Math.floor(Date.now() / 1000) + 3600 };
     },
@@ -693,7 +693,7 @@ The agent sends the token in the `Authorization` header:
 claude mcp add --transport http my-app http://localhost:3000/api/mcp --header "Authorization: Bearer token-alice"
 ```
 
-With this route, Alice's agent lists only Alice's tasks, and Bob's agent only Bob's.
+With this route, Alice's agent lists only Alice's tasks, and Bob's agent only Bob's. The REST endpoints under `/api/tasks` stay open, and a caller there is `anonymous`: add a guard [decorator](https://vovk.dev/decorator) to the procedures to close them.
 
 ## Choose What Agents Can Call
 
@@ -963,6 +963,7 @@ Call `initSegment` in **route.ts** and export the route handlers it returns: `GE
 - `onSuccess`: a function called with the handler's result and the request once the handler returns; for a stream, that is when the stream starts, not when it ends.
 - `decorators`: [custom decorators](https://vovk.dev/decorator#on-a-class-or-a-segment) that wrap every request of the segment, such as `[authGuard()]`.
 - `errorFormat`: another shape for the error responses. See [Error Format](https://vovk.dev/response#error-format).
+- `maxBodySize`: the largest request body, in bytes; a larger one gets `413`. No limit by default. See [`maxBodySize`](https://vovk.dev/procedure#maxbodysize).
 
 **route.ts** also exports `type Controllers = typeof controllers{:ts}`, which the [RPC client](https://vovk.dev/typescript) infers its types from.
 
@@ -1362,7 +1363,7 @@ A procedure made with `procedure()` works without an HTTP decorator. You call it
 
 A request without a body is validated as `undefined{:ts}`, so an optional schema such as `z.object({ ... }).optional(){:ts}` lets the client leave the body out. So is an empty body with a JSON content type. An empty text or an empty file is a body.
 
-Data that fails validation gets a `400` response. Its message and its `cause.issues` hold the first 20 issues, and the message says how many more there are. An issue in the response keeps its `message`, its `path` as a list of keys, and the library's other fields that hold text, a number or a boolean, such as Zod's `code`. Fields that copy the failed value are left out. The error that the segment's [`onError`](https://vovk.dev/segment) gets is the server's: its `cause.issues` holds every issue as the library made it, the failed values included.
+Data that fails validation gets a `400` response. Its message lists the first 20 issues, each with its path, and says how many more there are. The segment's [`onError`](https://vovk.dev/segment) gets every issue as the library made it, the failed values included, in `error.cause.issues`. To send the issues to the client as data, add them in the [error format](https://vovk.dev/response#send-the-cause).
 
 #### `output` and `iteration`
 
@@ -1400,6 +1401,32 @@ Sets the OpenAPI operation details where the `@operation` decorator can't go, su
 #### `preferTransformed = true`
 
 By default, the [`req.vovk`](https://vovk.dev/req-vovk) methods return the incoming data as the schemas transform it. The built-in Next.js functions, such as `req.json()` or `req.nextUrl.searchParams.get()`, don't. For the data without transforms, set `preferTransformed` to `false`. Then everything that uses the schemas (`body`, `query`, `params`, `output`, `iteration`) returns the original data instead. The JSON Schema emitted for `output` and `iteration` describes what the server sends: the transformed value, or with `preferTransformed: false` the original one.
+
+#### `maxBodySize`
+
+The largest request body the procedure takes, in bytes. A larger one gets a `413` response. There is no limit by default. To set one for every procedure of a segment, pass `maxBodySize` to `initSegment`; the value of a procedure wins over it.
+
+```ts showLineNumbers copy filename="route.ts" {3}
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+  controllers,
+  maxBodySize: 1_000_000,
+});
+```
+
+```ts showLineNumbers copy filename="src/modules/file/file-controller.ts" {5}
+export default class FileController {
+  @post('upload')
+  static upload = procedure({
+    contentType: 'multipart/form-data',
+    maxBodySize: 50_000_000,
+  }).handle(async (req) => {
+    const form = await req.vovk.body();
+    // ...
+  });
+}
+```
+
+A request whose `Content-Length` is over the limit is refused before the decorators run. A body without that header is counted while a body schema or `req.vovk.body()` reads it, and reading stops at the limit. Read the body with one of these two: `req.json()`, `req.formData()` and `req.body` count nothing on their own.
 
 #### `target`
 
@@ -1643,7 +1670,7 @@ export default class MyController {
 }
 ```
 
-The metadata is a key-value object. Calls with different keys merge into it, and every call returns it. It starts from the [server meta](https://vovk.dev/decorator#server-meta) of the procedure's decorators.
+The metadata is a key-value object. Calls with different keys merge into it, and every call returns it. It starts from the [server meta](https://vovk.dev/decorator#server-meta) of the procedure's decorators, those of its class and its segment included. The `meta` option of [`.fn()`](https://vovk.dev/fn) and [`deriveTools`](https://vovk.dev/tools) adds its own keys and can't replace a key of the server meta.
 
 ```ts showLineNumbers copy
 // ...
@@ -1833,7 +1860,7 @@ export default class UserController {
 }
 ```
 
-A local call runs the same [decorators](./decorator) as the HTTP handler. In a decorator for a handler you call with `fn`, don't use `NextRequest` properties such as `req.headers` or `req.nextUrl`.
+A local call runs the [decorators](./decorator) of the procedure and of its class. The decorators of a segment run for HTTP requests only. In a decorator for a handler you call with `fn`, don't use `NextRequest` properties such as `req.headers` or `req.nextUrl`.
 
 ```ts showLineNumbers copy {4}
 import { createDecorator } from 'vovk';
@@ -2080,7 +2107,7 @@ export default class DownloadController {
 
 ## Errors
 
-Throw HTTP errors with the `HttpException` class, in a syntax inspired by NestJS. It takes three arguments: an HTTP status from `HttpStatus`, a message and an optional `cause` object.
+Throw HTTP errors with the `HttpException` class, in a syntax inspired by NestJS. It takes three arguments: an HTTP status from `HttpStatus`, a message and an optional `cause` that stays on the server.
 
 ```ts showLineNumbers copy {6}
 import { HttpException, HttpStatus } from 'vovk';
@@ -2108,7 +2135,7 @@ try {
 }
 ```
 
-Other errors, such as `Error`, count as an `HttpException` with status `500`. In production, their message and cause stay on the server, and the client gets "Internal server error". The same goes for an `HttpException` with status `0`, which an RPC module throws when a call gets no response or fails client-side validation. To pass such a failure on, catch it and throw an `HttpException` with a status.
+Other errors, such as `Error`, count as an `HttpException` with status `500`. In production, their message stays on the server, and the client gets "Internal server error". The same goes for an `HttpException` with status `0`, which an RPC module throws when a call gets no response or fails client-side validation. To pass such a failure on, catch it and throw an `HttpException` with a status.
 
 ```ts showLineNumbers copy {6}
 import { HttpException, HttpStatus } from 'vovk';
@@ -2120,17 +2147,21 @@ static async updateUser(/* ... */) {
 }
 ```
 
-The third argument, `cause`, adds context:
+The third argument, `cause`, adds context for the server. The segment's [`onError`](https://vovk.dev/segment) gets it as `error.cause`:
 
 ```ts showLineNumbers copy
 throw new HttpException(HttpStatus.BAD_REQUEST, 'Something went wrong', { hello: 'World' });
 ```
 
-An error from a vovk client that a handler calls, such as an [OpenAPI mixin](https://vovk.dev/mixins) or another segment, is an `HttpException` with the upstream status. It reaches the handler's caller with the upstream status, message and body, in production too. Catch it if the caller shouldn't see that.
+The response leaves it out. To send it, add it in the [error format](#send-the-cause).
+
+An error from a vovk client that a handler calls, such as an [OpenAPI mixin](https://vovk.dev/mixins) or another segment, is an `HttpException` with the upstream status. It reaches the handler's caller with the upstream status and message, in production too. Catch it if the caller shouldn't see that.
 
 ## Error Format
 
-An error response is `{ statusCode, message, cause, isError: true }`. To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
+An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only. An error response adds `x-content-type-options: nosniff`.
+
+To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
 
 ```ts showLineNumbers copy filename="src/lib/error-format.ts"
 import { HttpException, type VovkErrorFormat } from 'vovk';
@@ -2163,6 +2194,21 @@ Every error of the segment then has that shape: a thrown error, failed validatio
 - The file runs on the server and in the browser, so it imports no server-only code.
 - A segment can have its own format: `outputConfig.segments..imports.errorFormat`.
 - The Python and Rust clients don't run `parse`.
+
+### Send the Cause
+
+The TypeScript, Python and Rust clients read a `cause` key from an error body. To send it, return it from `format`. This format needs no `parse` and no line in the config:
+
+```ts showLineNumbers copy filename="route.ts" {3-5}
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+  controllers,
+  errorFormat: {
+    format: (error) => ({ ...error.toJSON(), cause: error.cause }),
+  },
+});
+```
+
+For a validation error, `error.cause.issues` holds the first 20 issues. Each one has its `message`, its `path` as a list of keys, and the library's other fields that hold text, a number or a boolean, such as Zod's `code`. Fields that copy the failed value are left out. For other errors, `format` gets the `cause` as it was thrown, so check that it holds nothing private.
 
 ## HttpStatus Enum
 
@@ -3394,7 +3440,7 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
 - `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: the procedure's `output` schema, when there is one.
 - `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it. It's a part of the schema, so it's public.
 - `serverMeta?: Record<string, unknown>{:ts}`: what the decorators of the procedure returned from [`serverMeta`](https://vovk.dev/decorator#server-meta). The procedure reads the same data with `req.vovk.meta()`. It's never in the schema, so tools from RPC modules and mixins have none. This field is an addition to `StandardToolV0`.
-- `execute: (input: unknown) => Promise{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](https://vovk.dev/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
+- `execute: (input: unknown) => Promise{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. A part that the procedure has no schema for is dropped, so its decorators and handler never get it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](https://vovk.dev/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
 
 > `inputSchema` validates the `{ body, query, params }` envelope itself, and leaves each slot's value to your original library schema (Zod, Valibot, ArkType). For RPC modules and OpenAPI mixins, it's rebuilt from the generated JSON Schemas, so it checks only the envelope, and the values are validated when the tool runs.
 
@@ -3411,7 +3457,9 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
   - `ToModelOutput.RAW`: the result as the procedure gives it, and a failed call throws its error after `onError`. For callers that need the throw, such as [**uicast**](https://vovk.dev/uicast).
 
   A formatter that returns an `Error` for a failed call makes the tool throw it.
-- `meta?: Record<string, unknown>{:ts}`: optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](https://vovk.dev/req-vovk#meta). A controller procedure gets it on top of its [server meta](https://vovk.dev/decorator#server-meta): on a shared key this option wins. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](https://vovk.dev/mixins) don't get it, since their hosts are third parties.
+
+  In production, the built-in formatters give the model "Internal server error" for an error that is no `HttpException`, and for a call that got no response, such as a failed `fetch` of an RPC module. `onError` gets the original error.
+- `meta?: Record<string, unknown>{:ts}`: optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](https://vovk.dev/req-vovk#meta). A controller procedure gets it together with its [server meta](https://vovk.dev/decorator#server-meta): on a shared key the server meta wins. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](https://vovk.dev/mixins) don't get it, since their hosts are third parties.
 
 ## Custom Operation Attributes with `x-tool` or `@operation.tool` Decorator
 
@@ -3497,7 +3545,7 @@ The resulting `tools` include `createPost` and `getPost` from `PostRPC`, and all
 
 ### Filtering Tools by Server Meta
 
-A person's assistant should get only the tools that person may call. With an `authGuard` that puts its permission into [`serverMeta`](https://vovk.dev/decorator#server-meta), filter the tools by it:
+A person's assistant should get only the tools that person may call. With an `authGuard` that puts its permissions into [`serverMeta`](https://vovk.dev/decorator#server-meta), filter the tools by it:
 
 ```ts showLineNumbers copy filename="src/lib/get-user-tools.ts" {7,8}
 import { deriveTools } from 'vovk';
@@ -4108,7 +4156,7 @@ A decorator adds behavior to a procedure. Use decorators for concerns that many 
 The optional second argument is an object with two functions, both optional. Each one gets the arguments passed to the decorator factory:
 
 - `schema` runs each time the decorator is applied, and it can add validation or custom data to **.vovk-schema/\*.json**. It returns an object with the optional keys `"validation"`, `"operationObject"` and `"misc"` (custom metadata) to merge into the handler schema. Or it returns a function that gets the current handler schema and returns that object, so you merge them yourself.
-- `serverMeta` returns an object to keep on the server, see [Server Meta](#server-meta).
+- `serverMeta` returns an object to keep on the server, or a function that gets the object collected so far and returns the keys to add. See [Server Meta](#server-meta).
 
 A function as the second argument does the same as `schema`; it still works and is deprecated.
 
@@ -4168,20 +4216,26 @@ export default class MyController {
 
 Everything in the handler schema is public, `x-tool.meta` included: it goes to **.vovk-schema** and to the browser. Data that has to stay on the server, such as the permission a procedure needs, goes to `serverMeta`:
 
-```ts showLineNumbers copy filename="src/decorators/auth-guard.ts" {9}
+```ts showLineNumbers copy filename="src/decorators/auth-guard.ts" {10-12}
 import { createDecorator } from 'vovk';
 import type { Permission } from '@/types';
 
 export const authGuard = createDecorator(
-  async (req, next, permission: Permission) => {
-    // check the permission of the user, throw if it is missing
+  async (req, next, ...permissions: Permission[]) => {
+    // check the permissions of the user, throw if one is missing
     return next();
   },
-  { serverMeta: (permission) => ({ permissions: [permission] }) }
+  {
+    serverMeta: (...permissions) => (existing) => ({
+      permissions: [...(existing?.permissions ?? []), ...permissions],
+    }),
+  }
 );
 ```
 
-`serverMeta` returns the keys to add, or `null` for nothing. The objects of all decorators of a procedure are merged as [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta) merges them. When two decorators return the same key, the higher one replaces the value of the lower one. So with two `@authGuard` lines above a procedure, `permissions` holds only the permission of the higher line. Both guards still run on each call.
+`serverMeta` returns the keys to add, or `null` for nothing. The objects of all decorators of a procedure are merged as [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta) merges them. When two decorators return the same key, the higher one replaces the value of the lower one.
+
+To join the values, return a function, as the guard above does. It gets the server meta of the decorators nearer to the handler (`null` when they have none) and `{ handlerName }`, and it returns the keys to add. With `@authGuard('READ_USERS')` above a class and `@authGuard('EDIT_USERS')` above its member, `permissions` holds both.
 
 The metadata of each request starts from the result, so decorators and the handler read it with `vovk.meta()`:
 
@@ -4205,13 +4259,13 @@ export default class UserController {
 }
 ```
 
-What a request writes with `vovk.meta()` stays in that request, but objects and arrays inside the server meta are shared by all requests, so don't change them. Don't return the whole `vovk.meta()` from a handler: the client would get the server meta.
+What a request writes with `vovk.meta()` stays in that request. The server meta itself is frozen: changing an object or an array in it throws. The `meta` option of [`.fn()`](https://vovk.dev/fn) and [`deriveTools`](https://vovk.dev/tools) adds its own keys and can't replace a key of the server meta. Don't return the whole `vovk.meta()` from a handler: the client would get the server meta.
 
 [`deriveTools`](https://vovk.dev/tools#filtering-tools-by-server-meta) also gives the result as `tool.serverMeta`, to filter tools before there is a request.
 
 ## On a Class or a Segment
 
-The same decorator works above a controller class. There it wraps every route the class serves, before the decorators of the members; the highest one runs first. `.skip()` leaves a member out.
+The same decorator works above a controller class. There it wraps every route the class serves, before the decorators of the members; the highest one runs first. It also wraps the members made with `procedure()` that have no HTTP decorator, which you call with [`.fn()`](https://vovk.dev/fn) or give to [`deriveTools`](https://vovk.dev/tools). `.skip()` leaves a member out.
 
 ```ts showLineNumbers copy {1,8}
 @authGuard()
@@ -4235,7 +4289,7 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 });
 ```
 
-[`fn()`](https://vovk.dev/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only, and their `serverMeta` is not used.
+[`fn()`](https://vovk.dev/fn) of a controller member runs the decorators of its class and its own. The decorators of a segment wrap HTTP requests only. In these requests `req.vovk.meta()` holds their `serverMeta` too, merged as if they stood above the class. `.fn()` and `tool.serverMeta` leave it out.
 
 ---
 
@@ -4279,7 +4333,15 @@ export default class UserController {
 With Basic authentication, the client sends the username and password in the `Authorization` header, encoded in Base64. It is not the most secure method, but it can be useful between older services.
 
 ```ts showLineNumbers copy filename="src/decorators/basic-auth-guard.ts"
+import { timingSafeEqual } from 'node:crypto';
 import { HttpException, HttpStatus, createDecorator } from 'vovk';
+
+// compares in constant time
+const safeEqual = (given: string, expected: string) => {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
 
 const basicAuthGuard = createDecorator((req, next) => {
   const authorisation = req.headers.get('authorization');
@@ -4294,15 +4356,26 @@ const basicAuthGuard = createDecorator((req, next) => {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'No token provided');
   }
 
-  let login, password;
+  let login: string, password: string;
 
   try {
-    [login, password] = Buffer.from(token, 'base64').toString().split(':');
+    const decoded = Buffer.from(token, 'base64').toString();
+    // split on the first colon only: the password may contain more
+    const colon = decoded.indexOf(':');
+    [login, password] = colon === -1 ? [decoded, ''] : [decoded.slice(0, colon), decoded.slice(colon + 1)];
   } catch (error) {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unable to parse token. ' + String(error));
   }
 
-  if (login !== process.env.BASIC_AUTH_LOGIN || password !== process.env.BASIC_AUTH_PASSWORD) {
+  const { BASIC_AUTH_LOGIN, BASIC_AUTH_PASSWORD } = process.env;
+
+  // refuse everyone when a variable is missing
+  if (
+    !BASIC_AUTH_LOGIN ||
+    !BASIC_AUTH_PASSWORD ||
+    !safeEqual(login, BASIC_AUTH_LOGIN) ||
+    !safeEqual(password, BASIC_AUTH_PASSWORD)
+  ) {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'Invalid login or password');
   }
   return next();
@@ -4414,10 +4487,16 @@ export default class UserController {
 [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs) authorize with a secret in an environment variable. A decorator can check the `Authorization` header against it.
 
 ```ts showLineNumbers copy filename="src/decorators/cron-guard.ts"
+import { timingSafeEqual } from 'node:crypto';
 import { HttpException, HttpStatus, createDecorator } from 'vovk';
 
 const cronGuard = createDecorator(async (req, next) => {
-  if (req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${secret}`);
+
+  // refuse everyone when CRON_SECRET is missing; compare in constant time
+  if (!secret || given.length !== expected.length || !timingSafeEqual(given, expected)) {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unauthorized');
   }
 
@@ -6660,6 +6739,8 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 #![allow(unknown_lints)]
 #![allow(clippy::large_enum_variant, clippy::type_complexity)]
 #![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items, clippy::doc_suspicious_footnotes)]
+// a code block of a schema's text may be in any language
+#![allow(rustdoc::invalid_rust_codeblocks)]
 
 mod http_request;
 mod read_full_schema;
@@ -6683,13 +6764,13 @@ pub mod user_rpc {
     pub mod update_user_ {
       #[allow(unused_imports)]
       use serde::{Serialize, Deserialize};
-      /// User data object
+      #[cfg_attr(not(doctest), doc = "User data object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct body {
-        /// User email
+        #[cfg_attr(not(doctest), doc = "User email")]
         pub email: String,
-        /// User profile object
+        #[cfg_attr(not(doctest), doc = "User profile object")]
         pub profile: body_::profile,
       }
 
@@ -6698,22 +6779,22 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// User profile object
+        #[cfg_attr(not(doctest), doc = "User profile object")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_snake_case, non_camel_case_types)]
         pub struct profile {
-          /// User full name
+          #[cfg_attr(not(doctest), doc = "User full name")]
           pub name: String,
-          /// User age
+          #[cfg_attr(not(doctest), doc = "User age")]
           pub age: u8,
         }
 
       }
-      /// Query parameters
+      #[cfg_attr(not(doctest), doc = "Query parameters")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct query {
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         pub notify: query_::notify,
       }
 
@@ -6722,7 +6803,7 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_camel_case_types)]
         pub enum notify {
@@ -6735,23 +6816,23 @@ pub mod user_rpc {
         }
 
       }
-      /// Path parameters
+      #[cfg_attr(not(doctest), doc = "Path parameters")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct params {
-        /// User ID
+        #[cfg_attr(not(doctest), doc = "User ID")]
         pub id: String,
       }
 
-      /// Response object
+      #[cfg_attr(not(doctest), doc = "Response object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct output {
-        /// Success status
+        #[cfg_attr(not(doctest), doc = "Success status")]
         pub success: bool,
-        /// User ID
+        #[cfg_attr(not(doctest), doc = "User ID")]
         pub id: String,
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         pub notify: output_::notify,
       }
 
@@ -6760,7 +6841,7 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_camel_case_types)]
         pub enum notify {
@@ -6775,12 +6856,12 @@ pub mod user_rpc {
       }
     }
 
-    /// Summary: Update user
-    /// Description: Update user by ID
-    /// Params: Path parameters
-    /// Body: User data object
-    /// Query: Query parameters
-    /// Returns: Response object
+    #[cfg_attr(not(doctest), doc = "Summary: Update user")]
+    #[cfg_attr(not(doctest), doc = "Description: Update user by ID")]
+    #[cfg_attr(not(doctest), doc = "Params: Path parameters")]
+    #[cfg_attr(not(doctest), doc = "Body: User data object")]
+    #[cfg_attr(not(doctest), doc = "Query: Query parameters")]
+    #[cfg_attr(not(doctest), doc = "Returns: Response object")]
     pub async fn update_user(
         body: update_user_::body,
         query: update_user_::query,
@@ -6867,7 +6948,7 @@ For a procedure that takes `multipart/form-data`, the body is a [`reqwest::multi
 
 A function without an output schema returns a `serde_json::Value`: the parsed JSON, or `null` for an empty body. A `text/*` response, or a response of any type with a charset, is a string, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, is a string that holds its bytes in base64.
 
-A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` and `cause()` hold the error the server sent. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.
+A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` holds the message the server sent. `cause()` holds the `cause` key of the error body, or the whole body when it has none: a Vovk.ts server sends a `cause` only when its [error format](https://vovk.dev/response#send-the-cause) adds one. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.
 
 The calls send their requests with a default `reqwest::Client`, which has no timeout. To set a timeout, a proxy or default headers, give `set_client_factory` a function that builds the client. The crate calls it again for each thread and tokio runtime it sends calls from, since a pooled connection works only on the runtime that opened it.
 
@@ -6974,18 +7055,18 @@ pub mod stream_rpc {
     pub mod stream_tokens_ {
       #[allow(unused_imports)]
       use serde::{Serialize, Deserialize};
-      /// Streamed token object
+      #[cfg_attr(not(doctest), doc = "Streamed token object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct iteration {
-        /// Message from the token
+        #[cfg_attr(not(doctest), doc = "Message from the token")]
         pub message: String,
       }
 
     }
 
-    /// Summary: Stream tokens
-    /// Description: Stream tokens to the client
+    #[cfg_attr(not(doctest), doc = "Summary: Stream tokens")]
+    #[cfg_attr(not(doctest), doc = "Description: Stream tokens to the client")]
     #[allow(unused_variables)]
     pub async fn stream_tokens(
         body: (),
@@ -9240,11 +9321,10 @@ The package files listed below take their metadata (`repository`, `homepage`, `b
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/react-query": "^5.108.4",
     "ajv": "^8.20.0",
-    "ajv-errors": "^3.0.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "vovk": "^4.2.0",
+    "vovk": "^4.3.1",
     "vovk-ajv": "^0.2.1",
     "zod": "^4.6.7"
   },
@@ -9728,6 +9808,8 @@ export default function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // every API path, so the proxy always resets x-subdomains
+    '/api/:path*',
     /*
      * Match all request paths except for the ones starting with:
      * - _next/static (static files)
@@ -10192,6 +10274,7 @@ It takes:
 - `onSuccess?: (result: unknown, req: VovkRequest) => void | Promise{:ts}`: called with the handler's result and the request once the handler returns. For a stream, that is when the stream starts, not when it ends.
 - `decorators?: Decorator[]{:ts}`: [custom decorators](https://vovk.dev/decorator#on-a-class-or-a-segment) that wrap every HTTP request of the segment, as in `[authGuard()]`.
 - `errorFormat?: VovkErrorFormat{:ts}`: another shape for the error responses of the segment. See [Error Format](https://vovk.dev/response#error-format).
+- `maxBodySize?: number{:ts}`: the largest request body, in bytes. A larger one gets `413`. No limit by default. See [`maxBodySize`](https://vovk.dev/procedure#maxbodysize).
 
 ### `JSONLinesResponder`
 
@@ -10257,7 +10340,7 @@ These decorators set the HTTP method of a handler. A `HEAD` request to a path wi
 - `opts?: { status?: number, cors?: boolean, headers?: Record<string, string>, staticParams?: Record<string, string>[], before?: (req: VovkRequest) => unknown }`: route options:
   - `status` is the status of the response when the handler returns data: `201` for `@post` and `200` for the other methods by default. A returned `Response` keeps its own status.
   - `cors: true` adds CORS headers to the response and answers the `OPTIONS` preflight. The preflight allows and lists only the methods whose route on that path has `cors`, so a browser can't call a route without it from another origin. The preflight skips the decorator's `before` and the segment's `onBefore` hooks.
-  - `headers` are added to the response.
+  - `headers` are added to the response. An error response leaves out the ones that describe the body, such as `content-type`, and the cache headers.
   - `staticParams` (`@get` only) is an array of path parameter values, for example `[{ id: '123' }]`.
   - `before` runs on an HTTP request before the segment's `onBefore`, the custom decorators and the handler, with the controller as `this`. An error it throws becomes the response.
 
@@ -10354,9 +10437,9 @@ export default class UserControllerV2 extends UserController {}
 The optional second argument is an object. Both of its functions get the decorator arguments:
 
 - `schema`: adds to the procedure schema, which is public.
-- `serverMeta`: returns an object to keep on the server. [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta) starts from it, and [`deriveTools`](#derivetools) gives it as `tool.serverMeta`. The objects of several decorators are merged; on a shared key the higher decorator wins.
+- `serverMeta`: returns an object to keep on the server. [`req.vovk.meta()`](https://vovk.dev/req-vovk#meta) starts from it, and [`deriveTools`](#derivetools) gives it as `tool.serverMeta`. The objects of several decorators are merged; on a shared key the higher decorator wins. To join the values, return a function `(existing, { handlerName }) => …` that gets the object collected so far and returns the keys to add.
 
-The decorator goes above a static member, above a controller class (it then wraps every route of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
+The decorator goes above a static member, above a controller class (it then wraps every route and every other procedure of the class) or into the `decorators` option of `initSegment`. `myDecorator.skip()` above a member or a class leaves it out of a decorator set on its class or its segment.
 
 ```ts showLineNumbers copy {8-13}
 import { createDecorator, get } from 'vovk';
@@ -10593,6 +10676,7 @@ Without `.handle()`, the procedure throws a Not Implemented error.
 - `validateEachIteration`: validates every streamed item, not only the first one.
 - `operationObject`: OpenAPI operation details, for when you can't use the `@operation` decorator.
 - `preferTransformed`: whether `req.vovk.*` and the response use the transformed values or the raw ones.
+- `maxBodySize`: the largest request body, in bytes. It wins over the `maxBodySize` of the segment.
 - `target`: the JSON Schema version the validation library emits for the procedure's schemas: `'draft-2020-12'` by default, or another version the library supports, such as `'draft-07'`.
 
 A procedure also has:
@@ -10623,7 +10707,7 @@ import { HttpException, HttpStatus } from 'vovk';
 throw new HttpException(HttpStatus.BAD_REQUEST, 'Invalid request', { some: 'cause' });
 ```
 
-The optional third argument holds more data for logging or debugging. The client gets it as `error.cause`.
+The optional third argument, `cause`, holds more data for the server: `onError` and your logs get it as `error.cause`. The response leaves it out unless the [error format](https://vovk.dev/response#send-the-cause) adds it.
 
 See [responses](https://vovk.dev/response).
 

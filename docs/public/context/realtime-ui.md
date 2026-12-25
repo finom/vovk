@@ -4,8 +4,8 @@ description: "Walkthrough of the Realtime Kanban example app — a live-updating
 see_also:
   label: "Vovk.ts Docs Context"
   url: https://vovk.dev/context/docs.md
-chars: 108961
-est_tokens: 27241
+chars: 109495
+est_tokens: 27374
 ---
 
 Page: https://vovk.dev/realtime-ui
@@ -109,10 +109,11 @@ The variables in `.env`:
 Optional variables:
 
 - `PASSWORD`: password protection for the app's pages and API. It doesn't cover the MCP server or the Telegram webhook, which have their own keys below. See the [Authentication](./authentication) article.
-- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
-- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key. See the [MCP](./mcp) article.
+- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app fails with an error that names the variable. Generate one with `openssl rand -base64 32`.
+- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `Authorization: Bearer your_key` header. If it isn't set, the MCP server answers `401`. See the [MCP](./mcp) article.
 - `TELEGRAM_BOT_TOKEN`: turns on the Telegram bot. See the [Telegram Integration](./telegram) article.
 - `TELEGRAM_WEBHOOK_SECRET`: the secret Telegram sends with each webhook call. The webhook answers only when both Telegram variables are set.
+- `TELEGRAM_ALLOWED_CHAT_IDS`: the chat ids the bot serves, separated by commas. Without it the bot serves no chat.
 
 ---
 
@@ -132,11 +133,11 @@ Add `OPENAI_API_KEY` to the project's environment variables. The integrations cr
 
 A `PASSWORD` variable is also recommended. It adds free password protection to the app's pages and API, with any value you choose. It doesn't cover the MCP server or the Telegram webhook.
 
-With `PASSWORD`, also add `SESSION_SECRET`, the key that signs the session cookie. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
+With `PASSWORD`, also add `SESSION_SECRET`, the key that signs the session cookie. Without it, the app fails with an error that names the variable. Generate one with `openssl rand -base64 32`.
 
-To protect the MCP server, add `MCP_ACCESS_KEY`. Clients then send the key in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key.
+To use the MCP server, add `MCP_ACCESS_KEY`. Clients send the key in the `Authorization: Bearer your_key` header. If it isn't set, the MCP server answers `401`.
 
-For the Telegram bot, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`. The webhook answers only when both are set. See the [Telegram integration](./telegram) article.
+For the Telegram bot, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`. The webhook answers only when both are set. Add `TELEGRAM_ALLOWED_CHAT_IDS` with the chat ids the bot serves. See the [Telegram integration](./telegram) article.
 
 If something doesn't work, compare your variables with the [.env.template](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/.env.template) file.
 
@@ -2416,7 +2417,8 @@ Video: https://vovk.dev/video/kanban_mcp.mp4
 
 The `deriveTools` function from the `vovk` package derives the server's tools from the controllers. See [Deriving AI Tools](https://vovk.dev/tools).
 
-```ts filename="src/app/api/mcp/route.ts" source="examples/realtime-kanban" {6}
+```ts filename="src/app/api/mcp/route.ts" source="examples/realtime-kanban" {7}
+import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
 import TaskController from '@/modules/task/task-controller';
@@ -2442,10 +2444,16 @@ const handler = createMcpHandler(() => {
 
 const authorizedHandler = (req: Request) => {
   const { MCP_ACCESS_KEY } = process.env;
-  const accessKey = new URL(req.url).searchParams.get('mcp_access_key');
-  if (MCP_ACCESS_KEY && accessKey !== MCP_ACCESS_KEY) {
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${MCP_ACCESS_KEY}`);
+  // without MCP_ACCESS_KEY the server answers nobody
+  if (
+    !MCP_ACCESS_KEY ||
+    given.length !== expected.length ||
+    !timingSafeEqual(given, expected)
+  ) {
     return new Response(
-      'Unable to authorize the MCP request: mcp_access_key query parameter is invalid',
+      'Unable to authorize the MCP request: send "Authorization: Bearer <MCP_ACCESS_KEY>"',
       { status: 401 },
     );
   }
@@ -2457,9 +2465,9 @@ export { authorizedHandler as GET, authorizedHandler as POST };
 ```
 *[The code above is fetched from GitHub repository.](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/app/api/mcp/route.ts)*
 
-For simple protection, the server authorizes requests by the `mcp_access_key` query parameter. When the `MCP_ACCESS_KEY` environment variable is set, the parameter must match it.
+For simple protection, the server authorizes requests by the `Authorization: Bearer your_access_key` header. The key must match the `MCP_ACCESS_KEY` environment variable. When the variable isn't set, the server answers `401` to every request.
 
-The MCP server runs at the `/api/mcp` endpoint. MCP clients connect to `http://localhost:3000/api/mcp?mcp_access_key=your_access_key`. Replace `your_access_key` with your key, and `localhost` with your server address if needed.
+The MCP server runs at the `/api/mcp` endpoint. MCP clients connect to `http://localhost:3000/api/mcp` and send the header. Replace `your_access_key` with your key, and `localhost` with your server address if needed.
 
 ## Running the MCP Inspector Locally
 
@@ -2577,7 +2585,7 @@ export default class TelegramController {
 ```
 *[The code above is fetched from GitHub repository.](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/telegram/telegram-controller.ts)*
 
-The app's `PASSWORD` doesn't cover this endpoint, because Telegram sends no session cookie. The `telegramGuard` decorator checks the `X-Telegram-Bot-Api-Secret-Token` header instead. The endpoint answers `404` until both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and `401` to a request whose header doesn't hold the secret.
+The app's `PASSWORD` doesn't cover this endpoint, because Telegram sends no session cookie. The `telegramGuard` decorator checks the `X-Telegram-Bot-Api-Secret-Token` header instead. The endpoint answers `404` until both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and `401` to a request whose header doesn't hold the secret. The bot serves only the chats whose ids are in `TELEGRAM_ALLOWED_CHAT_IDS`, separated by commas.
 
 ```ts showLineNumbers copy filename="src/decorators/telegram-guard.ts" source="examples/realtime-kanban" {11,14}
 import { timingSafeEqual } from 'node:crypto';

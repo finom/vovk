@@ -129,38 +129,28 @@ describe('the generated crate', () => {
       })
     );
     const source = read('src/lib.rs');
-    const docLines = [...source.matchAll(/^ *\/\/\/ ?(.*)$/gm)].map(([, line]) => line);
 
+    // every doc line, those of the templates too, is an attribute a doctest build doesn't read
+    for (const file of ['src/lib.rs', 'src/http_request.rs', 'src/read_full_schema.rs']) {
+      assert.doesNotMatch(read(file), /^ *(?:\/\/[/!]|\/\*[*!]|#!?\[doc)/m, file);
+    }
+    assert.ok(source.includes('#[cfg_attr(not(doctest), doc = "let a = ;")]'), source);
+    // a crate of its own has no doctests at all
+    assert.match(read('Cargo.toml'), /^\[lib\]\ndoctest = false$/m);
     // rustdoc would drop the module from a host crate's doctest build, and the crate's code that names it with it
     assert.ok(!source.includes('cfg(not(doctest))'), source);
-    // every fence opens a text block, and each text closes its fences: the fence of g doesn't run into the text after
-    // it; a fence with an info string inside a block is text of that block
-    const openFences = (lines: string[], onOpen: (line: string) => void) => {
-      let open: string | null = null;
-      for (const line of lines) {
-        const fence = /^[> ]*(`{3,}|~{3,})(.*)$/.exec(line);
-        if (!fence) continue;
-        if (!open) {
-          open = fence[1];
-          onOpen(line);
-        } else if (fence[1][0] === open[0] && fence[1].length >= open.length && !fence[2]) open = null;
-      }
-      return open;
-    };
-    assert.strictEqual(
-      openFences(docLines, (line) => assert.match(line, /^[> ]*(`{3,}|~{3,})text$/, line)),
-      null,
-      docLines.join('\n')
-    );
-    assert.ok(!docLines.some((line) => /^(?:[ ]*>)*[ ]{4}/.test(line)), docLines.join('\n'));
-    assert.strictEqual(
-      openFences(read('README.md').split('\n'), () => {}),
-      null,
-      read('README.md')
-    );
+    // the README closes the fence of g, so it doesn't run into the text after it
+    let open: string | null = null;
+    for (const line of read('README.md').split('\n')) {
+      const fence = /^[> ]*(`{3,}|~{3,})(.*)$/.exec(line);
+      if (!fence) continue;
+      if (!open) open = fence[1];
+      else if (fence[1][0] === open[0] && fence[1].length >= open.length && !fence[2]) open = null;
+    }
+    assert.strictEqual(open, null, read('README.md'));
   });
 
-  test('schema text of only spaces leaves no empty doc comment', () => {
+  test('schema text of only spaces leaves no empty docs', () => {
     const source = generate(
       userController({
         create: {
@@ -173,7 +163,7 @@ describe('the generated crate', () => {
       })
     )('src/lib.rs');
 
-    assert.doesNotMatch(source, /^ *\/\/\/\s*$/m, source);
+    assert.doesNotMatch(source, /^ *(?:\/\/\/|#\[cfg_attr\(not\(doctest\), doc = "\s*"\)\])\s*$/m, source);
   });
 
   test('the README adds the crate as a dependency: it is a library', () => {

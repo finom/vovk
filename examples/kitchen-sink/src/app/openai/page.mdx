@@ -41,7 +41,7 @@ export default class OpenAiController {
         .array(
           z.object({
             role: z.enum(['user', 'assistant']),
-            content: z.string().max(10_000),
+            content: z.string().max(2_000),
           })
         )
         .max(20),
@@ -55,11 +55,15 @@ export default class OpenAiController {
 
     const openai = new OpenAI();
 
-    yield* await openai.chat.completions.create({
-      messages: [{ role: 'developer', content: 'You are a helpful assistant.' }, ...messages],
-      model: 'gpt-5-nano',
-      stream: true,
-    });
+    yield* await openai.chat.completions.create(
+      {
+        messages: [{ role: 'developer', content: 'You are a helpful assistant.' }, ...messages],
+        model: 'gpt-5-nano',
+        max_completion_tokens: 2_000,
+        stream: true,
+      },
+      { signal: req.signal } // stops the model when the client disconnects
+    );
   });
 }
 ```

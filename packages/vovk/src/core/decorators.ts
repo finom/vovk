@@ -66,7 +66,7 @@ const assignSchema = ({
     _sourceMethod?: Member & { _getSchema?: (controller: VovkController) => VovkHandlerSchema };
     schema?: VovkHandlerSchema;
     _serverMeta?: Record<string, unknown>;
-    definition?: Record<string, unknown>;
+    definition?: { maxBodySize?: number };
     fn?: unknown;
   };
 
@@ -119,6 +119,7 @@ const assignSchema = ({
     return ((getDecoratedMember(controller, propertyKey) ?? member) as RouteHandler).call(this, req, params);
   } as RouteHandler;
   route._options = options;
+  route._maxBodySize = member.definition?.maxBodySize;
   route._controller = controller;
   route._propertyKey = propertyKey;
   methods[path] = route;
@@ -247,7 +248,12 @@ export function cloneControllerMetadata() {
         const serverMeta =
           ownHandlers && Object.hasOwn(ownHandlers, propertyKey)
             ? ownMember?.serverMeta
-            : withLayersServerMeta(controller, getOwnClassLayers(controller, propertyKey), parentMember?.serverMeta);
+            : withLayersServerMeta(
+                controller,
+                getOwnClassLayers(controller, propertyKey),
+                parentMember?.serverMeta,
+                propertyKey
+              );
         return [propertyKey, { ...parentMember, ...ownMember, serverMeta }];
       })
     );

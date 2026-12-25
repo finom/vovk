@@ -41,17 +41,17 @@ impl HttpException {
         HttpException { message: error.to_string(), status_code, cause: None, source: Some(Box::new(error)) }
     }
 
-    /// The error message
+    #[cfg_attr(not(doctest), doc = "The error message")]
     pub fn message(&self) -> &str {
         &self.message
     }
 
-    /// The HTTP status code, 0 when the call failed before a response came
+    #[cfg_attr(not(doctest), doc = "The HTTP status code, 0 when the call failed before a response came")]
     pub fn status_code(&self) -> i32 {
         self.status_code
     }
 
-    /// The cause the server sent with the error
+    #[cfg_attr(not(doctest), doc = "The cause the server sent with the error")]
     pub fn cause(&self) -> Option<&Value> {
         self.cause.as_ref()
     }
@@ -69,7 +69,7 @@ impl Error for HttpException {
     }
 }
 
-/// Where a handler is: the segment's root, its path in the URL and the names that find it in the schema
+#[cfg_attr(not(doctest), doc = "Where a handler is: the segment's root, its path in the URL and the names that find it in the schema")]
 pub struct Endpoint {
     pub api_root: &'static str,
     // empty for an OpenAPI mixin, whose root already points at the API
@@ -79,7 +79,7 @@ pub struct Endpoint {
     pub handler_name: &'static str,
 }
 
-/// The request body, as the handler's content type sends it
+#[cfg_attr(not(doctest), doc = "The request body, as the handler's content type sends it")]
 // a crate builds only the variants its procedures send
 #[allow(dead_code)]
 pub enum RequestBody<'a, B: ?Sized> {
@@ -109,10 +109,10 @@ type ClientFactory = Arc<dyn Fn() -> Client + Send + Sync>;
 
 static CLIENT_FACTORY: Lazy<Mutex<(u64, Option<ClientFactory>)>> = Lazy::new(|| Mutex::new((0, None)));
 
-/// Sets how the calls build their `reqwest::Client`, for example with a timeout, a proxy or default headers:
-/// `set_client_factory(|| reqwest::Client::builder().timeout(Duration::from_secs(30)).build().unwrap())`.
-/// The client is the crate's reqwest, which it re-exports as `reqwest`.
-/// It is called again for each thread and tokio runtime the calls run on, and for the calls made after it is set.
+#[cfg_attr(not(doctest), doc = "Sets how the calls build their `reqwest::Client`, for example with a timeout, a proxy or default headers:")]
+#[cfg_attr(not(doctest), doc = "`set_client_factory(|| reqwest::Client::builder().timeout(Duration::from_secs(30)).build().unwrap())`.")]
+#[cfg_attr(not(doctest), doc = "The client is the crate's reqwest, which it re-exports as `reqwest`.")]
+#[cfg_attr(not(doctest), doc = "It is called again for each thread and tokio runtime the calls run on, and for the calls made after it is set.")]
 pub fn set_client_factory(factory: impl Fn() -> Client + Send + Sync + 'static) {
     let mut slot = CLIENT_FACTORY.lock().unwrap_or_else(|e| e.into_inner());
     *slot = (slot.0 + 1, Some(Arc::new(factory)));

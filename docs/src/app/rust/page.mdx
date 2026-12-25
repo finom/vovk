@@ -269,6 +269,8 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 #![allow(unknown_lints)]
 #![allow(clippy::large_enum_variant, clippy::type_complexity)]
 #![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items, clippy::doc_suspicious_footnotes)]
+// a code block of a schema's text may be in any language
+#![allow(rustdoc::invalid_rust_codeblocks)]
 
 mod http_request;
 mod read_full_schema;
@@ -292,13 +294,13 @@ pub mod user_rpc {
     pub mod update_user_ {
       #[allow(unused_imports)]
       use serde::{Serialize, Deserialize};
-      /// User data object
+      #[cfg_attr(not(doctest), doc = "User data object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct body {
-        /// User email
+        #[cfg_attr(not(doctest), doc = "User email")]
         pub email: String,
-        /// User profile object
+        #[cfg_attr(not(doctest), doc = "User profile object")]
         pub profile: body_::profile,
       }
 
@@ -307,22 +309,22 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// User profile object
+        #[cfg_attr(not(doctest), doc = "User profile object")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_snake_case, non_camel_case_types)]
         pub struct profile {
-          /// User full name
+          #[cfg_attr(not(doctest), doc = "User full name")]
           pub name: String,
-          /// User age
+          #[cfg_attr(not(doctest), doc = "User age")]
           pub age: u8,
         }
 
       }
-      /// Query parameters
+      #[cfg_attr(not(doctest), doc = "Query parameters")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct query {
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         pub notify: query_::notify,
       }
 
@@ -331,7 +333,7 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_camel_case_types)]
         pub enum notify {
@@ -344,23 +346,23 @@ pub mod user_rpc {
         }
 
       }
-      /// Path parameters
+      #[cfg_attr(not(doctest), doc = "Path parameters")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct params {
-        /// User ID
+        #[cfg_attr(not(doctest), doc = "User ID")]
         pub id: String,
       }
 
-      /// Response object
+      #[cfg_attr(not(doctest), doc = "Response object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct output {
-        /// Success status
+        #[cfg_attr(not(doctest), doc = "Success status")]
         pub success: bool,
-        /// User ID
+        #[cfg_attr(not(doctest), doc = "User ID")]
         pub id: String,
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         pub notify: output_::notify,
       }
 
@@ -369,7 +371,7 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_camel_case_types)]
         pub enum notify {
@@ -384,12 +386,12 @@ pub mod user_rpc {
       }
     }
 
-    /// Summary: Update user
-    /// Description: Update user by ID
-    /// Params: Path parameters
-    /// Body: User data object
-    /// Query: Query parameters
-    /// Returns: Response object
+    #[cfg_attr(not(doctest), doc = "Summary: Update user")]
+    #[cfg_attr(not(doctest), doc = "Description: Update user by ID")]
+    #[cfg_attr(not(doctest), doc = "Params: Path parameters")]
+    #[cfg_attr(not(doctest), doc = "Body: User data object")]
+    #[cfg_attr(not(doctest), doc = "Query: Query parameters")]
+    #[cfg_attr(not(doctest), doc = "Returns: Response object")]
     pub async fn update_user(
         body: update_user_::body,
         query: update_user_::query,
@@ -476,7 +478,7 @@ For a procedure that takes `multipart/form-data`, the body is a [`reqwest::multi
 
 A function without an output schema returns a `serde_json::Value`: the parsed JSON, or `null` for an empty body. A `text/*` response, or a response of any type with a charset, is a string, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, is a string that holds its bytes in base64.
 
-A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` and `cause()` hold the error the server sent. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.
+A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` holds the message the server sent. `cause()` holds the `cause` key of the error body, or the whole body when it has none: a Vovk.ts server sends a `cause` only when its [error format](/response#send-the-cause) adds one. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.
 
 The calls send their requests with a default `reqwest::Client`, which has no timeout. To set a timeout, a proxy or default headers, give `set_client_factory` a function that builds the client. The crate calls it again for each thread and tokio runtime it sends calls from, since a pooled connection works only on the runtime that opened it.
 
@@ -590,18 +592,18 @@ pub mod stream_rpc {
     pub mod stream_tokens_ {
       #[allow(unused_imports)]
       use serde::{Serialize, Deserialize};
-      /// Streamed token object
+      #[cfg_attr(not(doctest), doc = "Streamed token object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct iteration {
-        /// Message from the token
+        #[cfg_attr(not(doctest), doc = "Message from the token")]
         pub message: String,
       }
 
     }
 
-    /// Summary: Stream tokens
-    /// Description: Stream tokens to the client
+    #[cfg_attr(not(doctest), doc = "Summary: Stream tokens")]
+    #[cfg_attr(not(doctest), doc = "Description: Stream tokens to the client")]
     #[allow(unused_variables)]
     pub async fn stream_tokens(
         body: (),

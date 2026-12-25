@@ -135,6 +135,9 @@ procedure({
 
   // Return the parsed/transformed result (default: true):
   preferTransformed: true,
+
+  // Largest request body in bytes, a larger one gets 413; wins over the segment's maxBodySize (default: no limit):
+  maxBodySize: 50_000_000,
 }).handle(async (req, params) => { ... });
 ```
 

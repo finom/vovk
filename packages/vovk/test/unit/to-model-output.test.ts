@@ -1,7 +1,9 @@
-import { deepStrictEqual, ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, match, ok, strictEqual } from 'node:assert';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { StandardToolV0 } from 'standard-tool';
 import { deriveTools, HttpException, HttpStatus, procedure, ToModelOutput } from 'vovk';
+import { createRPC } from 'vovk/create-rpc';
+import { validateOnClient } from '../../../vovk-ajv/index.js';
 
 const tool = {} as StandardToolV0<unknown, unknown, unknown>;
 
@@ -45,6 +47,16 @@ describe('ToModelOutput.MCP output', () => {
     deepStrictEqual(await ToModelOutput.MCP(response, tool, null), { content: [{ type: 'text', text: '"done"' }] });
   });
 });
+
+// a schema that takes any params, so the client call gets them as the model sent them
+const anyParams = {
+  '~standard': {
+    version: 1 as const,
+    vendor: 'any',
+    validate: (value: unknown) => ({ value }),
+    jsonSchema: { input: () => ({ type: 'object' }), output: () => ({ type: 'object' }) },
+  },
+};
 
 describe('ToModelOutput error messages in production', () => {
   // NODE_ENV is typed read-only by the next types
@@ -104,6 +116,69 @@ describe('ToModelOutput error messages in production', () => {
     });
     deepStrictEqual(await derived.execute({}), { error: 'Internal server error' });
     strictEqual(onError.mock.calls[0].arguments[0], internal);
+  });
+
+  describe('Of a call the client made that got no response, status 0', () => {
+    const params = { type: 'object', properties: { id: { type: 'string', pattern: '^cus_' } } };
+    const operationObject = { summary: 'Get customer' };
+    const handler = { path: '{id}', httpMethod: 'GET', operationObject, validation: { params } };
+    const schema = {
+      segments: { '': { controllers: { BillingRPC: { prefix: 'customers', handlers: { get: handler } } } } },
+    };
+    const BillingRPC = createRPC(schema as never, '', 'BillingRPC', undefined, {
+      validateOnClient,
+      apiRoot: 'http://billing.internal/SECRET',
+    }) as unknown as { get: (input: { params: object }) => Promise<unknown> };
+    const modules = {
+      rpc: { BillingRPC },
+      controller: {
+        BillingController: {
+          get: procedure({ params: anyParams, operationObject }).handle((_req, params) => BillingRPC.get({ params })),
+        },
+      },
+    };
+    const outputs = async (from: keyof typeof modules, input: object) => {
+      const errors: Error[] = [];
+      const options = { modules: modules[from], onError: (error: Error) => void errors.push(error) };
+      const run = (tool: { execute: (input: unknown) => unknown }) => tool.execute({ params: input });
+      const { error } = (await run(deriveTools(options)[0])) as { error: string };
+      const mcp = (await run(deriveTools({ ...options, toModelOutput: ToModelOutput.MCP })[0])) as {
+        content: { text: string }[];
+      };
+      const raw = await Promise.resolve(run(deriveTools({ ...options, toModelOutput: ToModelOutput.RAW })[0])).catch(
+        ({ message }: Error) => message
+      );
+      strictEqual(mcp.content[0].text, error);
+      strictEqual(raw, error);
+      // onError gets the error as it was thrown
+      deepStrictEqual(
+        errors.map((e) => e instanceof HttpException && e.statusCode),
+        [0, 0, 0]
+      );
+      return error;
+    };
+    beforeEach(() => {
+      mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError('fetch failed')));
+    });
+
+    it('Hides it from the tool of a controller, whatever the failure is', async () => {
+      strictEqual(await outputs('controller', { id: 'cus_1' }), 'Internal server error');
+      strictEqual(await outputs('controller', { id: 'wrong' }), 'Internal server error');
+      strictEqual(await outputs('controller', {}), 'Internal server error');
+    });
+
+    it('Hides a network failure from the tool of an RPC module, and tells the model what to fix in the input', async () => {
+      strictEqual(await outputs('rpc', { id: 'cus_1' }), 'Internal server error');
+      match(await outputs('rpc', { id: 'wrong' }), /^Client-side validation failed\. Invalid params/);
+      match(await outputs('rpc', {}), /^Missing params: id/);
+    });
+
+    it('Keeps it outside production', async () => {
+      env.NODE_ENV = 'development';
+      for (const from of ['controller', 'rpc'] as const) {
+        match(await outputs(from, { id: 'cus_1' }), /^fetch failed .*billing\.internal/);
+      }
+    });
   });
 
   it('Keeps the message outside production', async () => {

@@ -8,6 +8,8 @@ imports: ['vovk-rust']
 #![allow(unknown_lints)]
 #![allow(clippy::large_enum_variant, clippy::type_complexity)]
 #![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items, clippy::doc_suspicious_footnotes)]
+// a code block of a schema's text may be in any language
+#![allow(rustdoc::invalid_rust_codeblocks)]
 <% const vars = {
     convertJSONSchemasToRustTypes: t.imports['vovk-rust'].convertJSONSchemasToRustTypes,
     getBodyKind: t.imports['vovk-rust'].getBodyKind,
@@ -81,7 +83,7 @@ vars.convertJSONSchemasToRustTypes({
     validation?.body?.description ? `Body: ${validation?.body?.description}`: '',
     validation?.query?.description ? `Query: ${validation?.query?.description}`: '',
     validation?.output?.description ? `Returns: ${validation?.output?.description}`: ''
-]).filter(Boolean).flatMap((s) => vars.toRustDocLines(s)).map((s) => ' '.repeat(4) + '///' + (s ? ' ' + s : '')).join('\n') %>
+]).filter(Boolean).flatMap((s) => vars.toRustDocLines(s)).map((s) => ' '.repeat(4) + s).join('\n') %>
 <%
     const bodyKind = vars.getBodyKind(validation?.body);
     const typedBody = bodyKind === 'json' || bodyKind === 'urlencoded';
@@ -106,7 +108,7 @@ vars.convertJSONSchemasToRustTypes({
 <% functions.forEach(({ name, body, typedBody, requestBody }, index) => { if (index > 0) { -%>
 
 <%- vars.convertJSONSchemasToRustTypes({ schemas: { body: jsonFunction.body }, rootName: name, pad: 4 }) %>
-    /// Sends the branches of the body without a file as JSON
+    #[cfg_attr(not(doctest), doc = "Sends the branches of the body without a file as JSON")]
 <% } -%>
 <% // without a body the function still takes body: (), every function takes the same arguments
 if (bodyKind === 'none') { %>    #[allow(unused_variables)]

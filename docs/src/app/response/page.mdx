@@ -167,7 +167,7 @@ export default class DownloadController {
 
 ## Errors
 
-Throw HTTP errors with the `HttpException` class, in a syntax inspired by NestJS. It takes three arguments: an HTTP status from `HttpStatus`, a message and an optional `cause` object.
+Throw HTTP errors with the `HttpException` class, in a syntax inspired by NestJS. It takes three arguments: an HTTP status from `HttpStatus`, a message and an optional `cause` that stays on the server.
 
 ```ts showLineNumbers copy {6}
 import { HttpException, HttpStatus } from 'vovk';
@@ -195,7 +195,7 @@ try {
 }
 ```
 
-Other errors, such as `Error`, count as an `HttpException` with status `500`. In production, their message and cause stay on the server, and the client gets "Internal server error". The same goes for an `HttpException` with status `0`, which an RPC module throws when a call gets no response or fails client-side validation. To pass such a failure on, catch it and throw an `HttpException` with a status.
+Other errors, such as `Error`, count as an `HttpException` with status `500`. In production, their message stays on the server, and the client gets "Internal server error". The same goes for an `HttpException` with status `0`, which an RPC module throws when a call gets no response or fails client-side validation. To pass such a failure on, catch it and throw an `HttpException` with a status.
 
 ```ts showLineNumbers copy {6}
 import { HttpException, HttpStatus } from 'vovk';
@@ -207,17 +207,21 @@ static async updateUser(/* ... */) {
 }
 ```
 
-The third argument, `cause`, adds context:
+The third argument, `cause`, adds context for the server. The segment's [`onError`](/segment) gets it as `error.cause`:
 
 ```ts showLineNumbers copy
 throw new HttpException(HttpStatus.BAD_REQUEST, 'Something went wrong', { hello: 'World' });
 ```
 
-An error from a vovk client that a handler calls, such as an [OpenAPI mixin](/mixins) or another segment, is an `HttpException` with the upstream status. It reaches the handler's caller with the upstream status, message and body, in production too. Catch it if the caller shouldn't see that.
+The response leaves it out. To send it, add it in the [error format](#send-the-cause).
+
+An error from a vovk client that a handler calls, such as an [OpenAPI mixin](/mixins) or another segment, is an `HttpException` with the upstream status. It reaches the handler's caller with the upstream status and message, in production too. Catch it if the caller shouldn't see that.
 
 ## Error Format
 
-An error response is `{ statusCode, message, cause, isError: true }`. To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
+An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only. An error response adds `x-content-type-options: nosniff`.
+
+To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
 
 ```ts showLineNumbers copy filename="src/lib/error-format.ts"
 import { HttpException, type VovkErrorFormat } from 'vovk';
@@ -250,6 +254,21 @@ Every error of the segment then has that shape: a thrown error, failed validatio
 - The file runs on the server and in the browser, so it imports no server-only code.
 - A segment can have its own format: `outputConfig.segments.<name>.imports.errorFormat`.
 - The Python and Rust clients don't run `parse`.
+
+### Send the Cause
+
+The TypeScript, Python and Rust clients read a `cause` key from an error body. To send it, return it from `format`. This format needs no `parse` and no line in the config:
+
+```ts showLineNumbers copy filename="route.ts" {3-5}
+export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
+  controllers,
+  errorFormat: {
+    format: (error) => ({ ...error.toJSON(), cause: error.cause }),
+  },
+});
+```
+
+For a validation error, `error.cause.issues` holds the first 20 issues. Each one has its `message`, its `path` as a list of keys, and the library's other fields that hold text, a number or a boolean, such as Zod's `code`. Fields that copy the failed value are left out. For other errors, `format` gets the `cause` as it was thrown, so check that it holds nothing private.
 
 ## HttpStatus Enum
 

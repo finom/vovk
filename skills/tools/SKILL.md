@@ -149,10 +149,12 @@ const tools = deriveTools({
 
 ## Only the tools a person may call
 
-The guard puts its permission into `serverMeta` (**`decorators`** skill), the tool list is filtered by it:
+The guard puts its permissions into `serverMeta` (**`decorators`** skill), the tool list is filtered by them:
 
 ```ts
-// authGuard: createDecorator(handler, { serverMeta: (permission) => ({ permissions: [permission] }) })
+// authGuard: createDecorator(handler, {
+//   serverMeta: (...permissions) => (existing) => ({ permissions: [...(existing?.permissions ?? []), ...permissions] }),
+// })
 const tools = deriveTools({ modules: { UserController } }).filter(({ serverMeta }) => {
   const permissions = (serverMeta?.permissions ?? []) as Permission[];
   return permissions.every((permission) => user.permissions.includes(permission));
@@ -166,7 +168,7 @@ const tools = deriveTools({ modules: { UserController } }).filter(({ serverMeta 
 
 ## `meta` — pass context into procedures
 
-`deriveTools({ meta })` flows into every tool execution. Controllers read via `req.vovk.meta()`, on top of the procedure's `serverMeta`: on a shared key this option wins, so don't pass the whole `req.vovk.meta()` of another request here. RPC modules send as `xMetaHeader` request header.
+`deriveTools({ meta })` flows into every tool execution. Controllers read via `req.vovk.meta()`, together with the procedure's `serverMeta`: on a shared key `serverMeta` wins. RPC modules send as `xMetaHeader` request header.
 
 ```ts
 const tools = deriveTools({
@@ -269,6 +271,8 @@ const allTools = [...tools, getWeather, sendEmail];
 
 Custom formatters: write function matching `ToModelOutputFn<TInput, TOutput, TFormattedOutput>`. Returning an `Error` for a failed call makes the tool throw it.
 
+In production the built-in formatters give the model `Internal server error` for an error that is no `HttpException`, and for a call that got no response (a failed `fetch`). `onError` gets the original.
+
 ### Return binary / file content via `Response` (MCP)
 
 When `ToModelOutput.MCP` active, returning `Response` from procedure auto-converts based on `Content-Type` header:
@@ -360,10 +364,12 @@ import { streamText, tool, convertToModelMessages, type UIMessage } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
 import UserController from '@/modules/user/user-controller';
+import { authGuard } from '@/decorators/auth-guard'; // your guard, see `decorators` skill
 
 @prefix('ai-sdk')
 export default class AiSdkController {
   @post('tools')
+  @authGuard()
   static async functionCalling(req: VovkRequest<{ messages: UIMessage[] }>) {
     const { messages } = await req.json();
     const llmTools = deriveTools({ modules: { UserController } });
@@ -386,6 +392,8 @@ export default class AiSdkController {
 ```
 
 **No adapter needed** — `inputSchema` is passed as is. The AI SDK supports Standard Schema and Standard JSON Schema natively and uses it for both argument validation and JSON Schema conversion. A procedure without input has no `inputSchema`, and the SDK requires one, so pass an empty object schema then. Don't reach for `jsonSchema(...)` here; that was the v3 shape.
+
+Segment decorators (`initSegment({ decorators })`) don't run for derived tools, so guard the endpoint that serves them.
 
 ### OpenAI / Anthropic function calling
 
@@ -425,6 +433,7 @@ Works for **every** module kind in v4 — controllers, RPC modules and OpenAPI m
 `@modelcontextprotocol/server` 2.x `registerTool` accepts a Standard Schema with JSON Schema as `inputSchema`, which is what the tool carries, so pass it straight in. No `mcp-handler` needed:
 
 ```ts filename="src/app/api/mcp/route.ts"
+import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
 import TaskController from '@/modules/task/task-controller';
@@ -447,26 +456,23 @@ const mcp = createMcpHandler(() => {
 });
 
 // Next.js passes the route context as a second argument, which mcp.fetch would read as its options
-const handler = (req: Request) => mcp.fetch(req);
+const handler = (req: Request) => {
+  // shared key in "Authorization: Bearer <key>"; without MCP_ACCESS_KEY nobody gets in
+  const { MCP_ACCESS_KEY } = process.env;
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${MCP_ACCESS_KEY}`);
+  if (!MCP_ACCESS_KEY || given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+  return mcp.fetch(req);
+};
 
 export { handler as GET, handler as POST };
 ```
 
-**Demo-grade gating with query-string key.** MCP clients like Claude Desktop connect to remote MCP server by URL but don't run full OAuth flow out of box. For getting a Vovk-backed MCP server in front of real client *quickly* — local testing, throwaway demos, sharing personal endpoint with one collaborator — wrap with shared-secret check:
+**Demo-grade gating with shared key.** MCP clients like Claude Desktop connect to remote MCP server by URL but don't run full OAuth flow out of box. Bearer check above gets a Vovk-backed MCP server in front of real client *quickly*: local testing, throwaway demos, sharing personal endpoint with one collaborator.
 
-```ts
-const authorizedHandler = (req: Request) => {
-  const { MCP_ACCESS_KEY } = process.env;
-  const accessKey = new URL(req.url).searchParams.get('mcp_access_key');
-  if (MCP_ACCESS_KEY && accessKey !== MCP_ACCESS_KEY) {
-    return new Response('Invalid mcp_access_key', { status: 401 });
-  }
-  return handler(req);
-};
-export { authorizedHandler as GET, authorizedHandler as POST };
-```
-
-> **Not production auth.** Query-string secret leaks into browser history, server logs, proxy logs, bookmarks; identical for every caller. For anything user-facing or multi-tenant, use real OAuth / session cookies / header-based middleware in front of MCP route. Pattern above exists because shortest path to "Claude can talk to my server right now."
+> **Not production auth.** Key is identical for every caller. For anything user-facing or multi-tenant, use real OAuth / session cookies / header-based middleware in front of MCP route. Pattern above exists because shortest path to "Claude can talk to my server right now."
 
 Test locally with official MCP Inspector: `npx @modelcontextprotocol/inspector`. To mix derived + standalone MCP tools, register them on the same server inside the `createMcpHandler` factory. For non-Next.js MCP runtimes, the same array drops into any SDK that accepts `ListTools` / `CallTool` handlers.
 
@@ -498,12 +504,13 @@ Mixin-derived tools carry an `inputSchema` reconstructed from the OpenAPI-genera
 - **Default tool name `ModuleName_handlerName`.** Verbose but unique. Use `@operation.tool({ name: 'get_user_by_id' })` for cleaner LLM-facing name.
 - **`inputSchema` nested, not flat.** `tool.execute({ body, query, params })`, not `tool.execute({ ...flat })`. LLM sees nested JSON Schema, constructs arguments accordingly.
 - **A slot is required even when all its properties are optional.** A procedure with only optional query params still lists `query` in `required`, so the model must send `query: {}`. Mention it in the description if a model keeps omitting it.
+- **Undeclared parts are dropped.** A controller tool passes on only the `body`, `query` and `params` the procedure has a schema for. A guard that reads `req.vovk.params().id` needs a `params` schema on the procedure.
 - **`deriveTools` returns an array.** `const { tools } = deriveTools(...)` is the v3 shape and yields `undefined` in v4. Build a name map yourself if you need one.
 - **`standardTool` throws on validation failure**, unlike v3's `createTool`, which swallowed errors into `{ error }`. Wrap with `withFormattedOutput` at the consumer boundary to restore that.
 - **Output must be JSON-serializable** — except `ToModelOutput.MCP` understands `Response` with binary `Content-Type` (image/audio) and emits correct MCP block.
 - **Schema quality drives tool quality.** Use `.describe()` on every Zod field. Tight enums beat free-form strings. Applies equally to `procedure()` schemas and standalone `inputSchema`.
 - **Tool name collisions.** Two tools with the same `name` collide in whatever map you build and confuse the model. Override with `@operation.tool({ name })` if module-prefixed defaults collide.
-- **Local (`.fn()`) tools skip HTTP.** Auth decorators reading HTTP headers won't fire — use shared service layer for auth logic running both via HTTP and via local tool calls.
+- **Local (`.fn()`) tools skip HTTP.** Decorators of the class and the member run, with no `req.headers`: read headers with `headers()` from `next/headers`, or pass the user in the `meta` option. Decorators of the segment don't run.
 - **Mixing `toModelOutput` settings rarely useful.** All tools in one LLM turn should use same formatter, else call site must branch on tool identity.
 - **`hidden: true` is canonical exclusion knob** — filtered at derive time. `pick`/`omit` for coarser per-call selection, not substitute.
 - **Emitted JSON Schema carries `x-tsType` / `x-contentType`.** Harmless for normal function calling; strip them for OpenAI strict mode.

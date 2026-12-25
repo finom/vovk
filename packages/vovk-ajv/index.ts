@@ -1,6 +1,5 @@
 import { Ajv, type Options, type ValidateFunction } from 'ajv';
 import _Ajv2020 from 'ajv/dist/2020.js';
-import _ajvErrors from 'ajv-errors';
 import _ajvFormats from 'ajv-formats';
 import {
   createValidateOnClient,
@@ -13,7 +12,6 @@ import {
 // CJS packages: imported from ESM, the export may sit on .default
 const Ajv2020 = _Ajv2020.default ?? _Ajv2020;
 const ajvFormats = _ajvFormats.default ?? _ajvFormats;
-const ajvErrors = _ajvErrors.default ?? _ajvErrors;
 
 export type VovkAjvConfig = {
   options?: Options;
@@ -80,7 +78,6 @@ const createAjv = (options: Options, target: Target, coercesStrings: boolean) =>
   });
   ajvFormats(ajv);
   widenFormats(ajv);
-  ajvErrors(ajv);
   ajv.addKeyword('x-contentType');
   ajv.addKeyword('x-tsType');
   return ajv;
@@ -89,13 +86,16 @@ const createAjv = (options: Options, target: Target, coercesStrings: boolean) =>
 type AjvInstance = ReturnType<typeof createAjv>;
 
 // where Ajv can't generate code, as under a CSP without 'unsafe-eval', the whole page or process gets no Ajv and the
-// server validates alone; any other error, such as an option ajv-errors refuses, still throws
+// server validates alone; any other error, such as an option Ajv refuses, still throws
 let generatesCode = true;
 
 const tryCreateAjv = (options: Options, target: Target, coercesStrings: boolean) => {
   if (!generatesCode) return null;
   try {
-    return createAjv(options, target, coercesStrings);
+    const ajv = createAjv(options, target, coercesStrings);
+    // Ajv generates code only when it compiles a schema: the smallest one tells here whether it can
+    ajv.compile(true);
+    return ajv;
   } catch (error) {
     if ((error as Error | null)?.name !== 'EvalError') throw error;
     generatesCode = false;

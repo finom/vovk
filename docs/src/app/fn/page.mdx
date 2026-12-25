@@ -141,7 +141,7 @@ export default class UserController {
 }
 ```
 
-A local call runs the same [decorators](./decorator) as the HTTP handler. In a decorator for a handler you call with `fn`, don't use `NextRequest` properties such as `req.headers` or `req.nextUrl`.
+A local call runs the [decorators](./decorator) of the procedure and of its class. The decorators of a segment run for HTTP requests only. In a decorator for a handler you call with `fn`, don't use `NextRequest` properties such as `req.headers` or `req.nextUrl`.
 
 ```ts showLineNumbers copy {4}
 import { createDecorator } from 'vovk';

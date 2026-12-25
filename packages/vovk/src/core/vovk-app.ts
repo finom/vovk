@@ -1,3 +1,4 @@
+import { limitBody } from '../req/buffer-body.js';
 import { parseBody } from '../req/parse-body.js';
 import { reqMeta } from '../req/req-meta.js';
 import { reqQuery } from '../req/req-query.js';
@@ -103,7 +104,8 @@ type SegmentHooks = {
   onSuccess?: VovkControllerInternal['_onSuccess'];
   onBefore?: VovkControllerInternal['_onBefore'];
   decorators?: DecoratorLayer[];
-  errorFormat?: VovkErrorFormat;
+  errorFormat?: Pick<VovkErrorFormat, 'format'>;
+  maxBodySize?: number;
 };
 
 // the catch-all is the one array param, a dynamic parent folder such as [lang] adds string params
@@ -123,6 +125,26 @@ const isNextNavigationError = (error: unknown) => {
   );
 };
 
+// the headers option of a route describes its successful answer: these say what that body is and how long to cache it
+const BODY_AND_CACHE_HEADERS = new Set([
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'content-language',
+  'content-disposition',
+  'content-range',
+  'content-location',
+  'content-md5',
+  'cache-control',
+  'cdn-cache-control',
+  'vercel-cdn-cache-control',
+  'surrogate-control',
+  'age',
+  'etag',
+  'last-modified',
+  'expires',
+]);
+
 class VovkApp {
   private static getHeadersFromDecoratorOptions(options?: DecoratorOptions) {
     if (!options) return {};
@@ -140,6 +162,14 @@ class VovkApp {
     };
 
     return headers;
+  }
+
+  // the other headers of the route, as the CORS ones and content-security-policy, stay on an error answer
+  private static getErrorHeaders(options?: DecoratorOptions): Record<string, string> {
+    const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options))
+      .map(([name, value]) => [name.toLowerCase(), value])
+      .filter(([name]) => !BODY_AND_CACHE_HEADERS.has(name));
+    return { ...Object.fromEntries(routeHeaders), 'x-content-type-options': 'nosniff' };
   }
 
   // fetch() and Response.redirect() responses have immutable headers, a copy takes the extra headers then
@@ -286,6 +316,7 @@ class VovkApp {
     segmentName: string;
   }) => {
     const segment = this.#segments.get(segmentName);
+    const errorHeaders = VovkApp.getErrorHeaders(options);
     if (segment?.errorFormat) {
       try {
         const formatted = await segment.errorFormat.format(
@@ -295,11 +326,12 @@ class VovkApp {
         if (formatted instanceof Response) {
           // the headers of the error, as Allow of a 405, belong to its status: a Response with another one goes without
           return VovkApp.withHeaders(formatted, {
-            ...VovkApp.getHeadersFromDecoratorOptions(options),
+            ...errorHeaders,
+            ...(formatted.body ? { 'content-type': 'application/json' } : {}),
             ...(formatted.status === statusCode ? headers : {}),
           });
         }
-        return this.respond({ req, statusCode, responseBody: formatted, options, headers });
+        return this.respond({ req, statusCode, responseBody: formatted, headers: { ...errorHeaders, ...headers } });
       } catch (formatError) {
         // a format that throws, or returns what JSON can't hold, leaves the error in the default shape
         await VovkApp.callOnError(segment.onError, formatError, req as VovkRequest);
@@ -308,14 +340,13 @@ class VovkApp {
     return this.respond({
       req,
       statusCode,
+      // the cause stays on the server, an error format may send it
       responseBody: {
-        cause,
         statusCode,
         message,
         isError: true,
       } satisfies VovkErrorResponse,
-      options,
-      headers,
+      headers: { ...errorHeaders, ...headers },
     });
   };
 
@@ -483,7 +514,7 @@ class VovkApp {
 
   #collectHandlers = (httpMethod: HttpMethod, segmentName: string) => {
     const routes = this.routes[httpMethod];
-    const controllers = this.#segments.get(segmentName)?.controllers ?? new Set<VovkController>();
+    const { controllers = new Set<VovkController>(), decorators } = this.#segments.get(segmentName) ?? {};
 
     const handlers: Record<string, Route> = Object.create(null);
 
@@ -503,7 +534,7 @@ class VovkApp {
             ? [...(existing.conflictsWith ?? []), existing.controller]
             : existing?.conflictsWith;
         const { _controller: declaringController = controller, _propertyKey: propertyKey = '' } = staticMethod;
-        const serverMeta = getMemberServerMeta(controller, declaringController, propertyKey);
+        const serverMeta = getMemberServerMeta(controller, declaringController, propertyKey, decorators);
         handlers[fullPath] = { staticMethod, controller, serverMeta, ...(conflictsWith ? { conflictsWith } : {}) };
       });
     });
@@ -685,7 +716,8 @@ class VovkApp {
       route = handler;
       const { staticMethod, controller, serverMeta } = handler;
       const headersFromDecoratorOptions = VovkApp.getHeadersFromDecoratorOptions(staticMethod._options);
-      const { onSuccess, onBefore, onError } = this.#getHooks(segmentName, controller);
+      const segmentHooks = this.#getHooks(segmentName, controller);
+      const { onSuccess, onBefore, onError } = segmentHooks;
 
       // after x-meta, so a client can't set a key of the server meta
       reqMeta(req, serverMeta);
@@ -696,6 +728,9 @@ class VovkApp {
         params: () => methodParams,
       };
       setResponderHooks(req, { onError: (error) => void VovkApp.callOnError(onError, error, req) });
+
+      const maxBodySize = staticMethod._maxBodySize ?? segmentHooks.maxBodySize;
+      if (maxBodySize !== undefined) limitBody(req, maxBodySize, headerList?.get('content-length'));
 
       await staticMethod._options?.before?.call(controller, req);
       await onBefore?.(req);
@@ -782,18 +817,7 @@ class VovkApp {
 
       const options = route?.staticMethod._options;
 
-      try {
-        return await this.#respondWithError({ req, options, segmentName, ...VovkApp.toErrorResponse(e) });
-      } catch (serializationError) {
-        // a cause JSON can't serialize, as a cycle or a BigInt, gives a plain 500
-        await VovkApp.callOnError(onError, serializationError, req);
-        return this.#respondWithError({
-          req,
-          options,
-          segmentName,
-          ...VovkApp.toErrorResponse(serializationError),
-        });
-      }
+      return this.#respondWithError({ req, options, segmentName, ...VovkApp.toErrorResponse(e) });
     }
   };
 }
