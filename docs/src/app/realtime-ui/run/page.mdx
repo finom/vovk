@@ -45,7 +45,8 @@ The variables in `.env`:
 Optional variables:
 
 - `PASSWORD`: password protection for the app's pages and API. It doesn't cover the MCP server or the Telegram webhook, which have their own keys below. See the [Authentication](./authentication) article.
-- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
-- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key. See the [MCP](./mcp) article.
+- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app fails with an error that names the variable. Generate one with `openssl rand -base64 32`.
+- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `Authorization: Bearer your_key` header. If it isn't set, the MCP server answers `401`. See the [MCP](./mcp) article.
 - `TELEGRAM_BOT_TOKEN`: turns on the Telegram bot. See the [Telegram Integration](./telegram) article.
 - `TELEGRAM_WEBHOOK_SECRET`: the secret Telegram sends with each webhook call. The webhook answers only when both Telegram variables are set.
+- `TELEGRAM_ALLOWED_CHAT_IDS`: the chat ids the bot serves, separated by commas. Without it the bot serves no chat.
