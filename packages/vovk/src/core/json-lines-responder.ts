@@ -79,8 +79,20 @@ export class JSONLinesResponder<T> extends Responder {
 
   public onBeforeSend: (item: T, i: number) => T | Promise<T> = (item) => item;
 
-  // set by vovk to the segment's onError: a failed send ends the stream, and its caller never sees the error
-  public _onError?: (error: unknown) => void;
+  private reportError?: (error: unknown) => void;
+
+  // errors of a responder made without the request, until vovk gets it from the handler
+  private unreported: unknown[] = [];
+
+  // set by vovk to the segment's onError: a failed send or throw() ends the stream, and its caller never sees the error
+  public get _onError() {
+    return this.reportError;
+  }
+
+  public set _onError(onError: ((error: unknown) => void) | undefined) {
+    this.reportError = onError;
+    if (onError) for (const error of this.unreported.splice(0)) onError(error);
+  }
 
   constructor(request?: Request | null, getResponse?: (responder: JSONLinesResponder<T>) => Response) {
     super();
@@ -159,6 +171,7 @@ export class JSONLinesResponder<T> extends Responder {
     if (this.isClosed) return this.queue;
     const errorLine = this.toErrorLine(e);
     this.closing = true;
+    this.report(e);
     return this.enqueue(() => this.end(errorLine));
   };
 
@@ -170,11 +183,16 @@ export class JSONLinesResponder<T> extends Responder {
         await step();
       } catch (e) {
         this.closing = true;
-        this._onError?.(e);
+        this.report(e);
         this.end(this.toErrorLine(e));
       }
     });
     return this.queue;
+  }
+
+  private report(e: unknown) {
+    if (this._onError) this._onError(e);
+    else this.unreported.push(e);
   }
 
   private writeLine(data: unknown) {
