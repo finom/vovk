@@ -205,15 +205,19 @@ export const withLayersServerMeta = (
   handlerName: string
 ) => (layers ?? []).reduceRight((result, layer) => withServerMeta(controller, layer, result, handlerName), serverMeta);
 
-/** What req.vovk.meta() of a member starts from: its server meta with what the classes that inherit it add */
+/**
+ * What req.vovk.meta() of a member starts from: its server meta with what the classes that inherit it add, then what
+ * the outer layers, as those of a segment, add
+ */
 export const getMemberServerMeta = (
   servingController: VovkController,
   declaringController: VovkController,
-  propertyKey: string
+  propertyKey: string,
+  outerLayers?: DecoratorLayer[]
 ) =>
   withLayersServerMeta(
     servingController,
-    getLayers(servingController, declaringController, propertyKey, undefined, false),
+    getLayers(servingController, declaringController, propertyKey, outerLayers, false),
     getOwn(declaringController, '_handlersMetadata')?.[propertyKey]?.serverMeta,
     propertyKey
   );

@@ -307,15 +307,44 @@ describe('Server meta', () => {
     );
   });
 
-  it('Has nothing of the decorators of a segment', async () => {
+  it('Has what the decorators of a segment add in the meta of a request, and not in tools or fn()', async () => {
     class SegmentController {
-      static read = procedure().handle((req) => req.vovk.meta<Meta>());
+      static read = metaHandler();
+      static open = metaHandler();
     }
-    decorateMember(SegmentController, 'read', doc(), get('read'), guard('READ'));
-    const request = serve('server-meta-segment', { SegmentController }, [audit('segment')]);
-    const expected = { permissions: ['READ'], guard_READ: true };
-    deepStrictEqual(serverMetaOf({ S: SegmentController }), { S_read: expected });
-    deepStrictEqual(await request('read'), expected);
+    decorateMember(SegmentController, 'read', doc(), get('read'), guard('READ'), audit('member'));
+    decorateMember(SegmentController, 'open', get('open'), audit.skip());
+    const seen: Meta[] = [];
+    const look = createDecorator((req, next) => {
+      seen.push(req.vovk.meta<Meta>());
+      return next();
+    });
+    const joined = createDecorator(null, { serverMeta: () => (existing) => ({ joined: Object.keys(existing ?? {}) }) });
+    const decorators = [look(), joined(), audit('segment'), guard('SEGMENT')];
+    const request = serve('server-meta-segment', { S: SegmentController }, decorators);
+    const own = { permissions: ['READ'], guard_READ: true, audit: 'member' };
+    // over the server meta of the member, as a decorator above the class
+    const read = {
+      permissions: ['SEGMENT'],
+      guard_READ: true,
+      guard_SEGMENT: true,
+      audit: 'segment',
+      joined: ['audit', 'permissions', 'guard_READ', 'guard_SEGMENT'],
+    };
+    deepStrictEqual(await request('read'), read);
+    deepStrictEqual(seen, [read]);
+    deepStrictEqual(await request('open'), {
+      permissions: ['SEGMENT'],
+      guard_SEGMENT: true,
+      joined: ['permissions', 'guard_SEGMENT'],
+    });
+
+    const [tool] = deriveTools({ modules: { S: SegmentController } });
+    deepStrictEqual(tool.serverMeta, own);
+    deepStrictEqual(withoutInternals((await tool.execute({})) as Meta), own);
+    deepStrictEqual(withoutInternals(await (SegmentController.read as unknown as Fn).fn()), own);
+    // another segment with the same controller has its own decorators
+    deepStrictEqual(await serve('server-meta-no-segment', { S: SegmentController })('read'), own);
   });
 });
 

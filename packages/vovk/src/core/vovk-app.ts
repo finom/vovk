@@ -483,7 +483,7 @@ class VovkApp {
 
   #collectHandlers = (httpMethod: HttpMethod, segmentName: string) => {
     const routes = this.routes[httpMethod];
-    const controllers = this.#segments.get(segmentName)?.controllers ?? new Set<VovkController>();
+    const { controllers = new Set<VovkController>(), decorators } = this.#segments.get(segmentName) ?? {};
 
     const handlers: Record<string, Route> = Object.create(null);
 
@@ -503,7 +503,7 @@ class VovkApp {
             ? [...(existing.conflictsWith ?? []), existing.controller]
             : existing?.conflictsWith;
         const { _controller: declaringController = controller, _propertyKey: propertyKey = '' } = staticMethod;
-        const serverMeta = getMemberServerMeta(controller, declaringController, propertyKey);
+        const serverMeta = getMemberServerMeta(controller, declaringController, propertyKey, decorators);
         handlers[fullPath] = { staticMethod, controller, serverMeta, ...(conflictsWith ? { conflictsWith } : {}) };
       });
     });
