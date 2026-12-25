@@ -14,7 +14,7 @@ import type { VovkRequest } from '../types/request.js';
 import type { KnownAny } from '../types/utils.js';
 import type { BodyTypeFromContentType, ContentType, VovkTypedProcedure } from '../types/validation.js';
 import { fileNameToDisposition } from '../utils/file-name-to-disposition.js';
-import { isJSONObject } from '../utils/map-json-schema-refs.js';
+import { isJSONObject, resolveLocalRef } from '../utils/map-json-schema-refs.js';
 import { getBinaryContentType } from '../utils/media-types.js';
 
 const validationTypes: VovkValidationType[] = ['body', 'query', 'params', 'output', 'iteration'] as const;
@@ -63,9 +63,11 @@ const parseFnBody = async (body: unknown, contentType: string[] | undefined) => 
   return parseBody(new Request('http://localhost', { method: 'POST', body: body as BodyInit, headers }));
 };
 
-// whether a JSON Schema takes an array, or null, and no single value
-const takesArray = (schema: unknown): boolean => {
-  if (!isJSONObject(schema)) return false;
+// whether a JSON Schema takes an array, or null, and no single value; parents stops a schema that refers to itself
+const takesArray = (given: unknown, root: unknown, parents: unknown[] = []): boolean => {
+  // a type next to the $ref counts first
+  const schema = isJSONObject(given) && given.type !== undefined ? given : resolveLocalRef(given, root);
+  if (!isJSONObject(schema) || parents.includes(schema)) return false;
   if (schema.type !== undefined) {
     const types = [schema.type].flat();
     return types.includes('array') && types.every((type) => type === 'array' || type === 'null');
@@ -73,20 +75,27 @@ const takesArray = (schema: unknown): boolean => {
   const branches = schema.anyOf ?? schema.oneOf;
   return (
     Array.isArray(branches) &&
-    branches.some(takesArray) &&
-    branches.every((branch) => takesArray(branch) || (isJSONObject(branch) && branch.type === 'null'))
+    branches.some((branch) => takesArray(branch, root, [...parents, schema])) &&
+    branches.every(
+      (branch) => takesArray(branch, root, [...parents, schema]) || (isJSONObject(branch) && branch.type === 'null')
+    )
   );
 };
 
 // the query keys whose schema takes an array (nested: null), or holds such keys (nested: their plan)
 type ArrayPlan = { key: string; nested: ArrayPlan | null }[];
 
-const toArrayPlan = (schema: unknown): ArrayPlan | null => {
+// a recursive schema gets a plan that holds itself: plans has the plan of each schema met so far
+const toArrayPlan = (given: unknown, root = given, plans = new Map<unknown, ArrayPlan>()): ArrayPlan | null => {
+  const schema = isJSONObject(given) && given.properties ? given : resolveLocalRef(given, root);
   if (!isJSONObject(schema) || !isJSONObject(schema.properties)) return null;
+  const known = plans.get(schema);
+  if (known) return known;
   const plan: ArrayPlan = [];
+  plans.set(schema, plan);
   for (const [key, property] of Object.entries(schema.properties)) {
-    const isArray = takesArray(property);
-    const nested = isArray ? null : toArrayPlan(property);
+    const isArray = takesArray(property, root);
+    const nested = isArray ? null : toArrayPlan(property, root, plans);
     if (isArray || nested) plan.push({ key, nested });
   }
   return plan.length ? plan : null;
