@@ -220,6 +220,47 @@ function setServerMeta(controller: VovkController, propertyKey: string, serverMe
   };
 }
 
+type Member = ((...args: KnownAny[]) => unknown) & {
+  _controller?: VovkController;
+  _sourceMethod?: Member;
+  _createFn?: (run: Member) => unknown;
+  _serverMeta?: ServerMeta;
+  schema?: VovkHandlerSchema;
+  definition?: Record<string, unknown>;
+  fn?: unknown;
+};
+
+/**
+ * Gives a decorated class its own copy of each procedure that no decorator above the member made one of, so fn(), and
+ * a tool, runs the decorators above the class. Returns the names of the members that hold a procedure.
+ */
+function adoptProcedures(controller: VovkController) {
+  const procedureKeys: string[] = [];
+  for (const [propertyKey, { value }] of Object.entries(Object.getOwnPropertyDescriptors(controller))) {
+    const target = value as Member | undefined;
+    const sourceMethod = typeof target === 'function' ? (target._sourceMethod ?? target) : undefined;
+    if (!target || !sourceMethod?._createFn) continue;
+    procedureKeys.push(propertyKey);
+    const { _controller: holder } = target;
+    if (holder === controller || getDecoratedMember(controller, propertyKey)) continue;
+
+    // a member of another class keeps the decorators above that class too
+    const holderKey = holder && Object.keys(holder).find((key) => holder[key] === target);
+    const member: Member = (req: VovkRequest, params?: unknown) =>
+      runLayers(holder && holderKey ? getLayers(holder, holder, holderKey) : undefined, controller, req, () =>
+        target.call(controller, req, params)
+      );
+    member._controller = controller;
+    member._sourceMethod = sourceMethod;
+    member.definition = target.definition;
+    member.schema = target.schema;
+    member._serverMeta = target._serverMeta;
+    member.fn = sourceMethod._createFn(withClassLayers(controller, propertyKey, member));
+    controller[propertyKey] = member;
+  }
+  return procedureKeys;
+}
+
 /** The layers above a class itself, for the members it gets from its parent */
 export const getOwnClassLayers = (controller: VovkController, propertyKey: string) =>
   classLayers.get(controller)?.filter((layer) => !isSkipped(layer, [controller], propertyKey));
@@ -315,27 +356,32 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
       function applyClassDecorator(controller: VovkController) {
         // a decorator placed higher is applied later and runs first
         classLayers.set(controller, [layer, ...(classLayers.get(controller) ?? [])]);
+        const procedureKeys = adoptProcedures(controller);
         if (!initHandler && !serverMetaHandler) return;
         const handlers = getOwn(controller, '_handlers');
-        if (!handlers) return;
         const described = { ...handlers };
-        for (const propertyKey of Object.keys(handlers)) {
+        for (const propertyKey of new Set([...Object.keys(described), ...procedureKeys])) {
           if (isSkipped(layer, [controller], propertyKey)) continue;
-          described[propertyKey] = withInit(controller, layer, handlers[propertyKey], propertyKey);
+          // the member's own schema and server meta follow, unless the member is the parent's
+          const member = (getDecoratedMember(controller, propertyKey) ??
+            (Object.hasOwn(controller, propertyKey) ? controller[propertyKey] : undefined)) as Member | undefined;
+          // a procedure with no HTTP decorator is not in the schema of the controller, which lists its routes
+          const handlerSchema = handlers?.[propertyKey];
           const serverMeta = withServerMeta(
             controller,
             layer,
-            getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta
+            handlerSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : member?._serverMeta
           );
           setServerMeta(controller, propertyKey, serverMeta);
-          // the member's own schema and server meta follow, unless the member is the parent's
-          const member =
-            getDecoratedMember(controller, propertyKey) ??
-            (Object.hasOwn(controller, propertyKey) ? controller[propertyKey] : undefined);
+          if (handlerSchema) described[propertyKey] = withInit(controller, layer, handlerSchema, propertyKey);
           if (typeof member === 'function') {
-            Object.assign(member, { schema: described[propertyKey], _serverMeta: serverMeta });
+            Object.assign(member, {
+              ...(handlerSchema ? { schema: described[propertyKey] } : {}),
+              _serverMeta: serverMeta,
+            });
           }
         }
+        if (!handlers) return;
         controller._handlers = described;
       }
 

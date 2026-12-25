@@ -1,8 +1,9 @@
-import { deepStrictEqual, strictEqual, throws } from 'node:assert';
+import { deepStrictEqual, rejects, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import {
   cloneControllerMetadata,
   createDecorator,
+  deriveTools,
   get,
   HttpException,
   HttpStatus,
@@ -290,6 +291,116 @@ await describe('A decorator above a class', async () => {
     strictEqual(schema.controllers.ChildRPC.handlers.own.operationObject?.summary, 'Child');
     strictEqual(schema.controllers.ChildRPC.handlers.open.operationObject?.summary, 'Child');
     strictEqual(schema.controllers.BaseRPC.handlers.read.operationObject, undefined);
+  });
+
+  await describe('Over a procedure with no HTTP decorator', async () => {
+    const guard = createDecorator(
+      (_req, next, name: string) => {
+        log.push(name);
+        return next();
+      },
+      { serverMeta: (name: string) => ({ [name]: true }) }
+    );
+    const makeTool = (name: string) =>
+      procedure({ operationObject: { summary: name } }).handle(({ vovk }) => {
+        log.push(name);
+        return { x: vovk.meta<Record<string, unknown>>().class };
+      });
+    const run = async (callback: () => unknown) => {
+      log = [];
+      const result = await callback();
+      return { result, log };
+    };
+
+    await it('Runs in fn() and in a derived tool, and gives the tool its server meta', async () => {
+      const shared = makeTool('shared');
+      class ToolController {
+        static wipe = shared;
+        static helper = procedure().handle(() => 'helper');
+        static open = makeTool('open');
+        static list = makeTool('list');
+      }
+      decorateMember(ToolController, 'open', guard.skip());
+      decorateMember(ToolController, 'list', get('list'));
+      decorateClass(ToolController, guard('class'), guard('second'));
+
+      const tools = deriveTools({ modules: { T: ToolController } });
+      // the helper has no operation, so it is no tool
+      deepStrictEqual(tools.map(({ name }) => name).sort(), ['T_list', 'T_open', 'T_wipe']);
+      const wipe = tools.find(({ name }) => name === 'T_wipe');
+      deepStrictEqual(wipe?.serverMeta, { second: true, class: true });
+      deepStrictEqual(await run(async () => wipe?.execute({})), {
+        result: { x: true },
+        log: ['class', 'second', 'shared'],
+      });
+      deepStrictEqual(await run(() => ToolController.wipe.fn()), {
+        result: { x: true },
+        log: ['class', 'second', 'shared'],
+      });
+      deepStrictEqual((await run(() => ToolController.helper.fn())).log, ['class', 'second']);
+
+      const open = tools.find(({ name }) => name === 'T_open');
+      strictEqual(open?.serverMeta, undefined);
+      deepStrictEqual((await run(async () => open?.execute({}))).log, ['open']);
+      // the procedure itself has no class
+      deepStrictEqual((await run(() => shared.fn())).log, ['shared']);
+      // and the schema of the controller lists its routes only
+      const schema = await getSchema({ segmentName: 'tools', controllers: { T: ToolController } });
+      deepStrictEqual(Object.keys(schema.controllers.T.handlers), ['list']);
+    });
+
+    await it('Answers for the procedure when it does not call next()', async () => {
+      class LockedController {
+        static wipe = makeTool('wipe');
+      }
+      decorateClass(LockedController, authGuard());
+      const [wipe] = deriveTools({ modules: { L: LockedController } });
+      deepStrictEqual(await run(() => wipe.execute({})), { result: { error: 'Unauthorized' }, log: [] });
+      await rejects(LockedController.wipe.fn(), /Unauthorized/);
+    });
+
+    await it("Joins the decorators of a member another controller holds, and leaves that controller's member", async () => {
+      class SourceController {
+        static wipe = makeTool('wipe');
+      }
+      decorateMember(SourceController, 'wipe', guard('member'));
+      decorateClass(SourceController, guard('source'));
+      class ReusingController {
+        static again = SourceController.wipe;
+      }
+      decorateClass(ReusingController, guard('class'));
+
+      const [again] = deriveTools({ modules: { R: ReusingController } });
+      deepStrictEqual(again.serverMeta, { member: true, source: true, class: true });
+      deepStrictEqual((await run(() => again.execute({}))).log, ['class', 'source', 'member', 'wipe']);
+      const [source] = deriveTools({ modules: { S: SourceController } });
+      deepStrictEqual(source.serverMeta, { member: true, source: true });
+      deepStrictEqual((await run(() => source.execute({}))).log, ['source', 'member', 'wipe']);
+    });
+
+    await it('Applies under TC39 Stage 3 and 2018-09 class decorators', async () => {
+      class Stage3Controller {
+        static wipe = makeTool('wipe');
+      }
+      const initializers: (() => void)[] = [];
+      (guard('class') as (value: unknown, context: unknown) => unknown)(Stage3Controller, {
+        kind: 'class',
+        name: 'Stage3Controller',
+        addInitializer: (fn: () => void) => initializers.push(fn),
+      });
+      for (const initializer of initializers) initializer.call(Stage3Controller);
+      deepStrictEqual((await run(() => Stage3Controller.wipe.fn())).log, ['class', 'wipe']);
+
+      class Descriptor2018Controller {
+        static wipe = makeTool('wipe');
+      }
+      const { finisher } = (guard('class') as (descriptor: object) => { finisher: (klass: unknown) => void })({
+        kind: 'class',
+        elements: [],
+      });
+      finisher(Descriptor2018Controller);
+      deepStrictEqual((await run(() => Descriptor2018Controller.wipe.fn())).log, ['class', 'wipe']);
+    });
   });
 });
 
