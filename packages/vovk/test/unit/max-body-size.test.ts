@@ -18,7 +18,7 @@ const json = (body: string) => ({
 
 // a chunked body, which has no Content-Length, of 10 byte chunks: '"', then a's
 const chunked = (chunkCount: number) => {
-  const state = { pulled: 0, isCancelled: false };
+  const state = { pulled: 0 };
   const body = new ReadableStream(
     {
       pull(controller) {
@@ -27,9 +27,6 @@ const chunked = (chunkCount: number) => {
         const isLast = state.pulled === chunkCount;
         controller.enqueue(new TextEncoder().encode(`${isFirst ? '"' : 'a'}aaaaaaaa${isLast ? '"' : 'a'}`));
         if (isLast) controller.close();
-      },
-      cancel() {
-        state.isCancelled = true;
       },
     },
     { highWaterMark: 0 }
@@ -104,8 +101,26 @@ describe('maxBodySize', () => {
     for (const url of ['save', 'early', 'plain']) {
       const { state, init } = chunked(50);
       deepStrictEqual(await call(handlers, url, init), tooLarge(100), url);
-      deepStrictEqual(state, { pulled: 11, isCancelled: true }, url);
+      deepStrictEqual(state, { pulled: 11 }, url);
     }
+  });
+
+  it('Leaves no unhandled rejection behind a form that is not read to its end', async () => {
+    // the body stream undici makes of a FormData goes on adding chunks, and throws if it was cancelled
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => void rejections.push(reason);
+    process.on('unhandledRejection', onRejection);
+    try {
+      for (const fileCount of [1, 5]) {
+        const form = new FormData();
+        for (let i = 0; i < fileCount; i++) form.append(`file${i}`, new File(['a'.repeat(200_000)], 'a.txt'));
+        deepStrictEqual(await call(segment({ maxBodySize: 100 }), 'upload', { body: form }), tooLarge(100));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
+    deepStrictEqual(rejections, []);
   });
 
   it('Takes a body of exactly the limit', async () => {

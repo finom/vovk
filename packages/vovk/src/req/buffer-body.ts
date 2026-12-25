@@ -27,7 +27,8 @@ async function readLimitedBody(req: Request, maxBodySize: number): Promise<Blob>
     if (done) break;
     size += value.byteLength;
     if (size > maxBodySize) {
-      reader.cancel().catch(() => {});
+      // not cancel(): undici goes on adding the chunks of a FormData to its stream, which throws once it is cancelled
+      reader.releaseLock();
       throw bodyTooLarge(maxBodySize);
     }
     chunks.push(value);
