@@ -5,6 +5,15 @@ import { HttpStatus } from '../types/enums.js';
 const HTTP_EXCEPTION_BRAND = Symbol.for('vovk.HttpException');
 // a response sends it in place of the error's cause, which stays on the server, as a validation error's trimmed issues
 const RESPONSE_CAUSE = Symbol.for('vovk.responseCause');
+// the client marks the error of a request that got no response, whose message holds the URL
+const NETWORK_FAILURE = Symbol.for('vovk.networkFailure');
+
+export function asNetworkFailure<T extends Error>(error: T): T {
+  Object.defineProperty(error, NETWORK_FAILURE, { value: true });
+  return error;
+}
+
+export const isNetworkFailure = (error: Error) => NETWORK_FAILURE in error;
 
 export function withResponseCause<T extends Error>(error: T, cause: unknown): T {
   Object.defineProperty(error, RESPONSE_CAUSE, { value: cause });

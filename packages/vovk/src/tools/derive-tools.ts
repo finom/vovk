@@ -13,7 +13,7 @@ import {
 } from '../validation/json-schema-only-spec.js';
 import type { procedure } from '../validation/procedure.js';
 import { validationSchemasObjectToSingleValidationSchema } from '../validation/validation-schemas-object-to-single-validation-schema.js';
-import { responseErrorMessage } from './to-model-error-message.js';
+import { markControllerTool, responseErrorMessage } from './to-model-error-message.js';
 import { ToModelOutput } from './to-model-output.js';
 import type { DefaultModelOutput } from './to-model-output-default.js';
 
@@ -257,6 +257,7 @@ const makeTool = <TOutput, TFormattedOutput>({
         .join('\n') ||
         handlerName),
   };
+  if (!handler.isRPC) markControllerTool(tool);
 
   return tool;
 };

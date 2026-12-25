@@ -1,4 +1,4 @@
-import { HttpException } from '../core/http-exception.js';
+import { asNetworkFailure, HttpException } from '../core/http-exception.js';
 import type { VovkFetcher, VovkFetcherOptions, VovkStreamAsyncIterable } from '../types/client.js';
 import type { VovkErrorFormat, VovkHandlerSchema } from '../types/core.js';
 import { HttpStatus } from '../types/enums.js';
@@ -231,7 +231,9 @@ export function createFetcher<T>({
         if (requestInit.signal?.aborted) throw e;
         const message = String((e as Error)?.message ?? DEFAULT_ERROR_MESSAGE);
         // a URL the runtime can't parse, as one without an origin on the server, is in its message already
-        throw new HttpException(HttpStatus.NULL, message.includes(endpoint) ? message : `${message} ${endpoint}`, e);
+        throw asNetworkFailure(
+          new HttpException(HttpStatus.NULL, message.includes(endpoint) ? message : `${message} ${endpoint}`, e)
+        );
       }
 
       const mediaType = getMediaType(interpretAs ?? response.headers.get('content-type'));

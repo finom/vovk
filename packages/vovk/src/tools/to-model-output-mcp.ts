@@ -82,14 +82,17 @@ function withMeta(output: MCPModelOutput, meta: MCPOutputMeta | undefined): MCPM
   return { ...result, content: content as MCPModelOutput['content'] };
 }
 
-export const toModelOutputMCP: ToModelOutputMCPFn = async (result: unknown, _tool, req): Promise<MCPModelOutput> => {
+export const toModelOutputMCP: ToModelOutputMCPFn = async (result: unknown, tool, req): Promise<MCPModelOutput> => {
   const mcpOutputMeta = req ? (reqMeta(req).mcpOutput as MCPOutputMeta | undefined) : undefined;
   if (result instanceof Response) {
     return withMeta(await responseToMCP(result), mcpOutputMeta);
   }
 
   if (result instanceof Error) {
-    return withMeta({ content: [{ type: 'text', text: toModelErrorMessage(result) }], isError: true }, mcpOutputMeta);
+    return withMeta(
+      { content: [{ type: 'text', text: toModelErrorMessage(result, tool) }], isError: true },
+      mcpOutputMeta
+    );
   }
 
   return withMeta(
