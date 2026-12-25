@@ -250,21 +250,31 @@ function generateDocComment(schema: VovkJSONSchemaBase, level: number, pad: numb
 // rustc denies bidirectional control characters in comments and literals, they make code read differently
 const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/gu;
 
-// an opening or closing code fence, after the > of a quote and the indent of a list item
-const FENCE = /^((?:[ ]*>)*[ ]*)(`{3,}|~{3,})(.*)$/;
+// a code fence, after the > of a quote, the marker of a list item and an indent
+const FENCE = /^((?:[ ]*(?:>|(?:[-*+]|\d{1,9}[.)])[ ]{1,4}(?![ ])))*[ ]*)(`{3,}|~{3,})(.*)$/;
 
 // Markdown from a schema for the README, with a fence it leaves open closed, so it doesn't take in the text after it
 export function toMarkdownBlock(text: unknown): string {
   const lines = String(text).split(/\r\n|\r|\n/);
-  let open: { prefix: string; fence: string } | null = null;
+  // the prefix is that of the lines after the fence: spaces stand for the marker of its list item
+  let open: { prefix: string; fence: string; quotes: number; itemIndent: number } | null = null;
   for (const line of lines) {
-    const match = FENCE.exec(line);
-    if (!match) continue;
-    const [, prefix, fence, info] = match;
     if (open) {
-      if (fence[0] === open.fence[0] && fence.length >= open.fence.length && !info.trim()) open = null;
-      // a backtick fence's info has no backtick, "```a```" is inline code
-    } else if (fence[0] !== '`' || !info.includes('`')) open = { prefix, fence };
+      // the line without the quotes the block is in; a line outside them or outside the list item ends the block
+      const inner = new RegExp(`^(?:[ ]*>){${open.quotes}}(.*)$`).exec(line)?.[1];
+      if (inner !== undefined && (!inner.trim() || inner.search(/[^ ]/) >= open.itemIndent)) {
+        const closing = /^[ ]*(`{3,}|~{3,})\s*$/.exec(inner)?.[1];
+        if (closing?.startsWith(open.fence)) open = null;
+        continue;
+      }
+      open = null;
+    }
+    const [, start, fence, info] = FENCE.exec(line) ?? [];
+    // a backtick fence's info has no backtick, "```a```" is inline code
+    if (!fence || (fence[0] === '`' && info.includes('`'))) continue;
+    const prefix = start.replace(/[^> ]/g, ' ');
+    const quotes = prefix.split('>').length - 1;
+    open = { prefix, fence, quotes, itemIndent: prefix === start ? 0 : prefix.length - prefix.lastIndexOf('>') - 1 };
   }
   return [...lines, ...(open ? [`${open.prefix}${open.fence}`] : [])].join('\n');
 }

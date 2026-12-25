@@ -4,6 +4,7 @@ import type { VovkJSONSchemaBase } from '../../vovk/src/index.js';
 import {
   convertJSONSchemasToRustTypes,
   getBodyKind,
+  toMarkdownBlock,
   toRustCommentText,
   toRustDocLines,
   toRustString,
@@ -537,6 +538,34 @@ describe('schema text is never a doctest', () => {
       assert.deepEqual(toRustDocLines(text).map(shownText), text.split('\n'));
     });
   }
+});
+
+describe('Markdown for the README', () => {
+  const kept = {
+    'a fenced block': 'A:\n\n```json\n{}\n```\n\nMore.',
+    'a fence in a bullet list': 'A:\n\n- ```\n  {}\n  ```\n\nMore.',
+    'a fence in a numbered list': 'A:\n\n1. ~~~\n   {}\n   ~~~\n\nMore.',
+    'a fence in a list in a quote': '> - ```\n>   {}\n>   ```\n\nMore.',
+    'a list item inside a fence': '```\n- ```\n```\n\nMore.',
+    'a quote inside a fence': '```\n> ```\n```\n\nMore.',
+    'a fence that ends with its list item': '- ```\n  {}\n\nMore.',
+    'a fence that ends with its quote': '> ```\n> {}\n\nMore.',
+    'inline code in a list': '- ```a```\n- b',
+    'an indented block in a list, which is no fence': '-     ```\n\nMore.',
+  };
+  for (const [name, text] of Object.entries(kept)) {
+    test(`${name} is kept as written`, () => {
+      assert.equal(toMarkdownBlock(text), text);
+    });
+  }
+
+  test('a fence left open is closed inside its list item or quote', () => {
+    assert.equal(toMarkdownBlock('A:\n\n```\n{}'), 'A:\n\n```\n{}\n```');
+    assert.equal(toMarkdownBlock('- ```\n  {}'), '- ```\n  {}\n  ```');
+    assert.equal(toMarkdownBlock('1. ~~~\n   {}'), '1. ~~~\n   {}\n   ~~~');
+    assert.equal(toMarkdownBlock('> ```\n> {}'), '> ```\n> {}\n> ```');
+    assert.equal(toMarkdownBlock('- ```\n  {}\n- ```\n  {}'), '- ```\n  {}\n- ```\n  {}\n  ```');
+  });
 });
 
 describe('type arrays', () => {
