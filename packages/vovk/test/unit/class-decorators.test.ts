@@ -2,6 +2,7 @@ import { deepStrictEqual, rejects, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import {
   cloneControllerMetadata,
+  controllersToStaticParams,
   createDecorator,
   deriveTools,
   get,
@@ -14,6 +15,7 @@ import {
   procedure,
   type VovkRequest,
 } from 'vovk';
+import { vovkSchemaToOpenAPI } from 'vovk/internal';
 import { getSchema } from '../../dist/core/get-schema.js';
 
 type Handlers = ReturnType<typeof initSegment>;
@@ -347,6 +349,62 @@ await describe('A decorator above a class', async () => {
       // and the schema of the controller lists its routes only
       const schema = await getSchema({ segmentName: 'tools', controllers: { T: ToolController } });
       deepStrictEqual(Object.keys(schema.controllers.T.handlers), ['list']);
+    });
+
+    await it('Leaves a decorated one out of the schema, OpenAPI and static params, and keeps its tool', async () => {
+      class MixedController {
+        static list = makeTool('list');
+        static suspend = makeTool('suspend');
+        static count = procedure().handle(() => 1);
+      }
+      decorateMember(MixedController, 'list', operation({ summary: 'List' }), get('list'));
+      decorateMember(MixedController, 'suspend', operation({ summary: 'Suspend' }), guard('member'));
+      decorateMember(MixedController, 'count', guard('member'));
+      decorateClass(MixedController, guard('class'), prefix('mixed'));
+      const controllers = { M: MixedController };
+
+      const schema = await getSchema({ segmentName: '', controllers });
+      deepStrictEqual(Object.keys(schema.controllers.M.handlers), ['list']);
+      const { openAPIObject } = vovkSchemaToOpenAPI({
+        config: undefined,
+        schema: { $schema: '', segments: { '': schema } } as never,
+        outputConfigs: [],
+        isBundle: false,
+        segmentName: null,
+        projectPackageJson: undefined,
+      });
+      deepStrictEqual(Object.keys(openAPIObject.paths ?? {}), ['/api/mixed/list']);
+      deepStrictEqual(controllersToStaticParams(controllers), [{ vovk: ['mixed', 'list'] }]);
+
+      const suspend = deriveTools({ modules: controllers }).find(({ name }) => name === 'M_suspend');
+      strictEqual(suspend?.description, 'Suspend');
+      deepStrictEqual(suspend?.serverMeta, { member: true, class: true });
+      deepStrictEqual((await run(async () => suspend?.execute({}))).log, ['class', 'member', 'suspend']);
+    });
+
+    await it('Leaves the route of the parent class in the schema when a child overrides it with one', async () => {
+      class ParentController {
+        static read = makeTool('parent read');
+      }
+      decorateMember(ParentController, 'read', get('read/{id}', { staticParams: [{ id: '1' }] }));
+      decorateClass(ParentController, prefix('parent'));
+      class ChildController extends ParentController {
+        static read = makeTool('child read');
+      }
+      decorateMember(ChildController, 'read', operation({ summary: 'Child read' }), guard('member'));
+      decorateClass(ChildController, prefix('child'));
+      const controllers = { P: ParentController, C: ChildController };
+
+      // GET child/read/1 is the parent's route
+      const handlers = initSegment({ segmentName: segmentName(), controllers });
+      deepStrictEqual((await logged(handlers, 'GET', 'child/read/1')).log, ['parent read']);
+      const schema = await getSchema({ segmentName: '', controllers });
+      strictEqual(schema.controllers.C.handlers.read.path, 'read/{id}');
+      strictEqual(schema.controllers.C.handlers.read.operationObject?.summary, 'parent read');
+      deepStrictEqual(controllersToStaticParams(controllers), [
+        { vovk: ['parent', 'read', '1'] },
+        { vovk: ['child', 'read', '1'] },
+      ]);
     });
 
     await it('Answers for the procedure when it does not call next()', async () => {

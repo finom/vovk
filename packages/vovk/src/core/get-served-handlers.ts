@@ -20,7 +20,8 @@ export function getServingClasses(controller: VovkController, controllers: Reado
 }
 
 // the handlers of a controller that its segment serves, which its schema lists; a handler of a parent class is
-// described by the decorators above the classes that inherit it, and each handler by those of the segment
+// described by the decorators above the classes that inherit it, and each handler by those of the segment; a member
+// with no HTTP decorator, as a procedure that is only a tool, is no handler
 export function getServedHandlers(
   controller: VovkController,
   controllers: ReadonlySet<VovkController>,
@@ -28,19 +29,19 @@ export function getServedHandlers(
 ) {
   const classes = getServingClasses(controller, controllers);
   const handlers: VovkControllerInternal['_handlers'] = {};
+  const handlersMetadata: NonNullable<VovkControllerInternal['_handlersMetadata']> = {};
   for (const servingClass of classes) {
     const own = getOwn(servingClass, '_handlers');
     if (!own) continue;
+    const ownMetadata = getOwn(servingClass, '_handlersMetadata');
     for (const [propertyKey, handlerSchema] of Object.entries(own)) {
+      if (!handlerSchema.httpMethod) continue;
       const layers = getLayers(controller, servingClass, propertyKey, segmentLayers, false);
       handlers[propertyKey] = layers?.length
         ? withLayersInit(controller, layers, handlerSchema, propertyKey)
         : handlerSchema;
+      handlersMetadata[propertyKey] = ownMetadata?.[propertyKey] ?? {};
     }
   }
-  const handlersMetadata: NonNullable<VovkControllerInternal['_handlersMetadata']> = Object.assign(
-    {},
-    ...classes.map((servingClass) => getOwn(servingClass, '_handlersMetadata'))
-  );
   return { handlers, handlersMetadata };
 }
