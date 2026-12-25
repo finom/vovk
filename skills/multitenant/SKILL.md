@@ -74,7 +74,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { multitenant } from 'vovk';
 
 export default function proxy(request: NextRequest) {
-  const { action, destination } = multitenant({
+  const { action, destination, subdomains } = multitenant({
     requestUrl: request.url,
     requestHost: request.headers.get('host') ?? '',
     targetHost: process.env.VERCEL ? 'example.com' : 'localhost:3000',
@@ -98,13 +98,21 @@ export default function proxy(request: NextRequest) {
     },
   });
 
-  if (action === 'rewrite' && destination) return NextResponse.rewrite(new URL(destination));
+  // the API reads the tenant from this header; only the proxy sets it, not the client
+  const headers = new Headers(request.headers);
+  headers.delete('x-subdomains');
+  if (subdomains) headers.set('x-subdomains', new URLSearchParams(subdomains).toString());
+
+  if (action === 'rewrite' && destination) return NextResponse.rewrite(new URL(destination), { request: { headers } });
   if (action === 'redirect' && destination) return NextResponse.redirect(new URL(destination));
-  return NextResponse.next();
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
-  matcher: ['/((?!static|.*\\.png|.*\\.svg|.*\\.ico|.well-known|_next/image|_next/static).*)'],
+  matcher: [
+    '/api/:path*', // every API path, so the proxy always resets x-subdomains
+    '/((?!static|.*\\.png|.*\\.svg|.*\\.ico|.well-known|_next/image|_next/static).*)',
+  ],
 };
 ```
 
@@ -229,7 +237,7 @@ Short version: `npx vovk new segment admin` → `src/app/admin/page.tsx` → `ov
 
 ### "Each customer gets their own subdomain"
 
-Use dynamic override: `'[customer_name].customer': [...]` with `customer/[customer_name]` on frontend. One segment (`customer`) serves them all; per-customer logic reads subdomain from `request` or `subdomains` field returned by `multitenant()`.
+Use dynamic override: `'[customer_name].customer': [...]` with `customer/[customer_name]` on frontend. One segment (`customer`) serves them all; per-customer logic reads subdomain from `request` or `subdomains` field returned by `multitenant()`. Host only says which tenant was asked for: a guard must check that signed-in user belongs to it.
 
 ### "Self-hosted per-tenant database"
 
