@@ -8,8 +8,16 @@ import BlogIndexArticle from '../../components/blog-index-article';
 import { metadata as comparisonMetadata } from './backend-framework-comparison/page.mdx';
 import { metadata as v3Metadata } from './announcement/page.mdx';
 import { metadata as v4Metadata } from './v4/page.mdx';
+import { metadata as nestMetadata } from './migrating-from-nestjs/page.mdx';
 
 # Blog
+
+<BlogIndexArticle
+  title={nestMetadata.title}
+  description={nestMetadata.description}
+  date={nestMetadata.date}
+  href="/blog/migrating-from-nestjs"
+/>
 
 <BlogIndexArticle
   title={v4Metadata.title}
