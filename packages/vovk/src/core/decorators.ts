@@ -2,6 +2,7 @@ import type { DecoratorOptions, RouteHandler, VovkController, VovkHandlerSchema 
 import { HttpMethod } from '../types/enums.js';
 import type { VovkRequest } from '../types/request.js';
 import type { KnownAny } from '../types/utils.js';
+import { resolveLocalRef } from '../utils/map-json-schema-refs.js';
 import { toKebabCase } from '../utils/to-kebab-case.js';
 import { trimPath } from '../utils/trim-path.js';
 import { applyDecoratorAdapter } from './apply-decorator-adapter.js';
@@ -166,7 +167,11 @@ function createHTTPDecorator<T extends HttpMethod>(httpMethod: T) {
         const paramsSchema =
           validation?.params ??
           (definition?.params && definition.toJSONSchema?.(definition.params, { validationType: 'params' }));
-        const properties = Object.keys(paramsSchema?.properties ?? {});
+        // a schema with an id is a $ref to its definition
+        const paramsObject = paramsSchema?.properties
+          ? paramsSchema
+          : (resolveLocalRef(paramsSchema, paramsSchema) as KnownAny);
+        const properties = Object.keys(paramsObject?.properties ?? {});
         const kebabCasePath = toKebabCase(propertyKey);
         const path = properties.length
           ? `${kebabCasePath}/${properties.map((prop) => `{${prop}}`).join('/')}`

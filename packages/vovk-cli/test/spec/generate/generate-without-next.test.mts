@@ -7,6 +7,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { get, initSegment, operation, prefix, procedure } from 'vovk';
 import { createProject, runCLI, startCLI, userSegmentSchema } from '../../lib/minimal-project.mts';
 
 const projectDir = path.join(process.cwd(), 'tmp_generate_without_next');
@@ -411,6 +412,55 @@ await describe('vovk generate in a project without Next.js', async () => {
       await assert.rejects(runCLI(['generate'], { cwd: projectDir }), (error: Error) =>
         error.message.includes(path.join(projectDir, file))
       );
+    }
+  });
+
+  await it('Generates every client from a controller with a procedure that is only a tool', async () => {
+    class UserController {
+      static list = procedure().handle(() => []);
+      static suspend = procedure().handle(() => null);
+    }
+    class ToolController {
+      static wipe = procedure().handle(() => null);
+    }
+    get()(UserController, 'list');
+    for (const [controller, name] of [
+      [UserController, 'list'],
+      [UserController, 'suspend'],
+      [ToolController, 'wipe'],
+    ] as const) {
+      operation({ summary: name })(controller, name);
+    }
+    prefix('users')(UserController);
+    // the segment answers its schema in development only, as to vovk dev
+    const env = process.env as Record<string, string | undefined>;
+    const { NODE_ENV } = env;
+    env.NODE_ENV = 'development';
+    const response = await initSegment({
+      controllers: { UserRPC: UserController, ToolRPC: ToolController },
+    }).GET(new Request('http://localhost/api/_schema_'), { params: Promise.resolve({ vovk: ['_schema_'] }) });
+    env.NODE_ENV = NODE_ENV;
+    const { schema } = (await response.json()) as { schema: object };
+
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+      'vovk.config.mjs': configFile({ composedClient: { prettifyClient: false } }),
+      '.vovk-schema/root.json': schema,
+    });
+    await runCLI(['generate', '--out', 'out'], { cwd: projectDir });
+    await runCLI(['generate', '--from', 'py', '--out', 'py'], { cwd: projectDir });
+    await runCLI(['generate', '--from', 'rs', '--out', 'rs'], { cwd: projectDir });
+
+    assert.deepStrictEqual(Object.keys(JSON.parse(await read('out/openapi.json')).paths), ['/api/users']);
+    const files = await fs.readdir(projectDir, { recursive: true });
+    const [python] = files.filter((file) => file.endsWith('__init__.py'));
+    const [rust] = files.filter((file) => file.endsWith('lib.rs'));
+    for (const [file, list] of [
+      [python, 'def list('],
+      [rust, 'pub async fn list('],
+    ]) {
+      const code = await read(file);
+      assert.ok(code.includes(list) && !/suspend|wipe/.test(code), code);
     }
   });
 

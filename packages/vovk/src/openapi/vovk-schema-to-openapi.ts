@@ -15,12 +15,12 @@ import { type HttpMethod, HttpStatus } from '../types/enums.js';
 import type { VovkJSONSchemaBase } from '../types/json-schema.js';
 import { camelCase } from '../utils/camel-case.js';
 import {
-  decodeJSONPointerToken,
   encodeJSONPointerToken,
   isJSONObject,
   isLocalJSONSchemaRef,
   mapJSONSchemaRefs,
   parseDefinitionRef,
+  resolveLocalRef,
 } from '../utils/map-json-schema-refs.js';
 import { upperFirst } from '../utils/upper-first.js';
 
@@ -103,22 +103,9 @@ function extractComponents(
   return result;
 }
 
-// a schema that is only a $ref to a component, as a library writes a schema with an id, reads as the component
-function resolveComponentRef(schema: unknown, components: Record<string, VovkJSONSchemaBase>): unknown {
-  const seen = new Set<string>();
-  let resolved = schema;
-  while (
-    isJSONObject(resolved) &&
-    typeof resolved.$ref === 'string' &&
-    resolved.$ref.startsWith('#/components/schemas/')
-  ) {
-    if (seen.has(resolved.$ref)) return undefined;
-    seen.add(resolved.$ref);
-    const name = decodeJSONPointerToken(resolved.$ref.slice('#/components/schemas/'.length));
-    resolved = name === null ? undefined : components[name];
-  }
-  return resolved;
-}
+// a schema that is only a $ref to a component reads as the component
+const resolveComponentRef = (schema: unknown, components: Record<string, VovkJSONSchemaBase>) =>
+  resolveLocalRef(schema, { components: { schemas: components } });
 
 // an object, or a union with one, in the query
 function isObjectSchema(schema: unknown, components: Record<string, VovkJSONSchemaBase>, seen = new Set()): boolean {

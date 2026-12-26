@@ -36,6 +36,25 @@ describe('vovk-ajv', () => {
     await rejects(validateBody({ name: 'Robert' }, schema), /data\/name must NOT have more than 5 characters/);
   });
 
+  it('Validates a schema that refers to itself, as a tree used as the whole body', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const Category = z.object({
+      name: z.string(),
+      get children() {
+        return z.array(Category);
+      },
+    });
+    const schema = z.toJSONSchema(Category);
+    strictEqual(JSON.stringify(schema).includes('"$ref":"#"'), true);
+
+    await validateBody({ name: 'a', children: [{ name: 'b', children: [] }] }, schema);
+    await rejects(
+      validateBody({ name: 'a', children: [{ name: 1, children: [] }] }, schema),
+      /children\/0\/name must be string/
+    );
+    strictEqual(warn.mock.callCount(), 0);
+  });
+
   it('Skips client-side validation for a schema Ajv cannot compile', async (t) => {
     const warn = t.mock.method(console, 'warn', () => {});
     const schema = { $schema, type: 'object', properties: { a: { $ref: '#/$defs/Missing' } } };

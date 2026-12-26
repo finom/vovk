@@ -792,6 +792,8 @@ class VovkApp {
           } catch (e) {
             // the outer catch already returned the response, so onError has to run here
             await VovkApp.callOnError(onError, e, req);
+            // throw() doesn't report the error again
+            responder._onError = undefined;
             return responder.throw(e);
           }
 
