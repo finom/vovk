@@ -48,7 +48,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vovk": "^4.4.0",
-    "vovk-ajv": "^0.2.1",
+    "vovk-ajv": "^0.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
