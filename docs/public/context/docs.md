@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 431802
-est_tokens: 107951
+chars: 431812
+est_tokens: 107953
 ---
 
 Page: https://vovk.dev/about
