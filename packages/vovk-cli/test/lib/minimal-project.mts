@@ -160,3 +160,31 @@ import('node:http').then(({ default: http }) => {
 });
 `;
 }
+
+// Windows names it Path, and two keys that differ in case would give the child two entries
+export const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
+
+// a stand-in npx first on PATH: it writes its arguments to a log and exits with the code, so no network is needed
+export async function fakeNpx(dir: string, exitCode = 0) {
+  const binDir = path.join(dir, 'fake-npx-bin');
+  const logPath = path.join(dir, 'fake-npx.log');
+  await fs.mkdir(binDir, { recursive: true });
+  await fs.rm(logPath, { force: true });
+  if (process.platform === 'win32') {
+    await fs.writeFile(path.join(binDir, 'npx.cmd'), `@echo %*>> "${logPath}"\r\n@exit /b ${exitCode}\r\n`);
+  } else {
+    await fs.writeFile(path.join(binDir, 'npx'), `#!/bin/sh\necho "$*" >> "${logPath}"\nexit ${exitCode}\n`, {
+      mode: 0o755,
+    });
+  }
+  return {
+    PATH: `${binDir}${path.delimiter}${process.env[pathKey]}`,
+    reset: () => fs.rm(logPath, { force: true }),
+    calls: async () =>
+      (await fs.readFile(logPath, 'utf-8').catch(() => ''))
+        .split(/\r?\n/)
+        .filter(Boolean)
+        // cmd.exe echoes the quotes around "*"
+        .map((line) => line.replace(/"/g, '').trim()),
+  };
+}
