@@ -48,7 +48,10 @@ describe('vovk-ajv', () => {
     strictEqual(JSON.stringify(schema).includes('"$ref":"#"'), true);
 
     await validateBody({ name: 'a', children: [{ name: 'b', children: [] }] }, schema);
-    await rejects(validateBody({ name: 'a', children: [{ name: 1, children: [] }] }, schema), /children\/0\/name must be string/);
+    await rejects(
+      validateBody({ name: 'a', children: [{ name: 1, children: [] }] }, schema),
+      /children\/0\/name must be string/
+    );
     strictEqual(warn.mock.callCount(), 0);
   });
 

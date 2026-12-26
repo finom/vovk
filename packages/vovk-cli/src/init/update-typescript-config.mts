@@ -10,7 +10,10 @@ export async function updateTypeScriptConfig(root: string, compilerOptions: { ex
 
   // new lines get the indentation the file already has
   const { indent } = getJSONFileFormat(tsconfigContent);
-  const formattingOptions = { insertSpaces: !indent.includes('\t'), tabSize: indent.includes('\t') ? 1 : indent.length };
+  const formattingOptions = {
+    insertSpaces: !indent.includes('\t'),
+    tabSize: indent.includes('\t') ? 1 : indent.length,
+  };
   let updatedContent = tsconfigContent;
 
   for (const [key, value] of Object.entries(compilerOptions)) {
