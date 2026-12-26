@@ -39,10 +39,11 @@ export default class OpenAiController {
     body: z.object({
       messages: z
         .array(
-          z.object({
-            role: z.enum(['user', 'assistant']),
-            content: z.string().max(2_000),
-          })
+          z.union([
+            z.object({ role: z.literal('user'), content: z.string().max(2_000) }),
+            // an answer comes back with the history, and it can be longer than a question
+            z.object({ role: z.literal('assistant'), content: z.string().max(10_000) }),
+          ])
         )
         .max(20),
     }),
