@@ -4,6 +4,30 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.4.0 - 2026-12-26
+
+### Added
+
+- `maxBodySize` (bytes) on `initSegment` and `procedure`: a larger body gets 413. Off unless set ([#198](https://github.com/finom/vovk/pull/198))
+- `serverMeta` of `createDecorator` takes a second form, as `schema` does: `(...args) => (existing, { handlerName }) => piece`, so stacked decorators can join their values ([#198](https://github.com/finom/vovk/pull/198))
+
+### Changed
+
+- **Breaking:** an error answer has no `cause`, validation errors included. To send it: `errorFormat: { format: (error) => ({ ...error.toJSON(), cause: error.cause }) }` ([#198](https://github.com/finom/vovk/pull/198))
+- `parse` of `errorFormat` is optional ([#198](https://github.com/finom/vovk/pull/198))
+- Server meta is frozen. `vovk.meta({ ... })` still writes to the request, and the `meta` option of `fn()` and `deriveTools` no longer replaces a key of the procedure's server meta ([#198](https://github.com/finom/vovk/pull/198))
+- A decorator above a class also covers procedures with no HTTP decorator (tools, `fn()`), and they get its `serverMeta` ([#198](https://github.com/finom/vovk/pull/198))
+- A tool drops `body`, `query` or `params` the procedure declares no schema for ([#198](https://github.com/finom/vovk/pull/198))
+- Error answers are `application/json`, don't take the route's body and cache headers, and send `x-content-type-options: nosniff` ([#198](https://github.com/finom/vovk/pull/198))
+- In production a tool answers a failed nested call with "Internal server error", as HTTP does ([#198](https://github.com/finom/vovk/pull/198))
+- `onError` of the segment also gets an error passed to `responder.throw` ([#199](https://github.com/finom/vovk/pull/199))
+
+### Fixed
+
+- `serverMeta` of a decorator given to `initSegment({ decorators })` is in `req.vovk.meta()` ([#198](https://github.com/finom/vovk/pull/198))
+- A procedure with a decorator and no HTTP decorator no longer breaks `vovk generate`: it stays a tool and stays out of the schema, the client and OpenAPI ([#199](https://github.com/finom/vovk/pull/199))
+- A query schema with a Zod `id` takes a lone value for an array (`?status=open`), and `.auto()` keeps the params of a params schema with an `id` ([#199](https://github.com/finom/vovk/pull/199))
+
 ## 4.3.1 - 2026-12-25
 
 ### Fixed

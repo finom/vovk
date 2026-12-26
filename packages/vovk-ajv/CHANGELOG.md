@@ -4,6 +4,17 @@ All notable changes to `vovk-ajv` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.0 - 2026-12-26
+
+### Removed
+
+- **Breaking:** `ajv-errors` and with it the `errorMessage` keyword. It let a key of an `errorMessage` map in a third-party schema run as code ([#198](https://github.com/finom/vovk/pull/198))
+
+### Fixed
+
+- `libs.ajv.options.allErrors: false` works ([#198](https://github.com/finom/vovk/pull/198))
+- A schema that refers to itself as a whole (`"$ref": "#"`) is validated on the client; it was skipped with a warning ([#199](https://github.com/finom/vovk/pull/199))
+
 ## 0.2.1 - 2026-10-19
 
 ### Changed
