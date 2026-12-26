@@ -323,7 +323,7 @@ cargo add jsonschema@0.57 --no-default-features
 cargo add futures-util@0.3 urlencoding@2.1 once_cell@1.17
 ```
 
-Schema descriptions are doc comments whose code blocks are text, so the host crate's `cargo test` (doctests included) builds them.
+Schema descriptions are doc comments that doctests don't see, so the host crate's `cargo test` never builds or runs code from them.
 
 ## Gotchas
 

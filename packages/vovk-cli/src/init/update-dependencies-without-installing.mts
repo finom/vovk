@@ -5,6 +5,7 @@ import type { PackageJson } from 'type-fest';
 import type { InitOptions } from '../types.mjs';
 import type { getLogger } from '../utils/get-logger.mjs';
 import { getNPMPackageMetadata } from '../utils/get-npm-package-metadata.mjs';
+import { getJSONFileFormat } from '../utils/json-file-format.mjs';
 
 // the monorepo's packages/ folder, seen from the compiled file in dist/init/
 const packagesRoot = path.resolve(import.meta.dirname, '../../..');
@@ -171,7 +172,8 @@ export async function updateDependenciesWithoutInstalling({
   channel: InitOptions['channel'];
 }) {
   const packageJsonPath = path.join(dir, 'package.json');
-  const packageJson = JSON.parse(await fs.readFile(packageJsonPath, 'utf-8')) as PackageJson;
+  const packageJsonText = await fs.readFile(packageJsonPath, 'utf-8');
+  const packageJson = JSON.parse(packageJsonText) as PackageJson;
   const updates = {
     dependencies: await updateDeps({
       packageJson,
@@ -190,7 +192,9 @@ export async function updateDependenciesWithoutInstalling({
       dir,
     }),
   };
-  await fs.writeFile(packageJsonPath, JSON.stringify(packageJson, null, 2));
+  // the file keeps its own indentation and final newline
+  const { indent, finalNewline } = getJSONFileFormat(packageJsonText);
+  await fs.writeFile(packageJsonPath, JSON.stringify(packageJson, null, indent) + finalNewline);
 
   for (const [key, keyUpdates] of Object.entries(updates)) {
     const added = keyUpdates.filter(({ status }) => status === 'added');

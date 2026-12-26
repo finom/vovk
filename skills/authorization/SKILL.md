@@ -47,7 +47,7 @@ type Check = (req: VovkRequest, user: User) => boolean | Promise<boolean>;
 const loadPage = async (req: VovkRequest) => {
   const { id } = (req as VovkRequest<unknown, unknown, { id: string }>).vovk.params();
   const page = req.vovk.meta<AuthMeta>().page ?? (await PageService.find(id));
-  if (page) req.vovk.meta<AuthMeta>({ page });
+  if (page) req.vovk.meta<Partial<AuthMeta>>({ page });
   return page;
 };
 

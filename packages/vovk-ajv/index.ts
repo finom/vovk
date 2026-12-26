@@ -185,7 +185,12 @@ const getValidator = (
     if (validator === undefined) {
       allowUnknownFormats(cached.ajv, schema);
       try {
-        validator = cached.ajv.compile(toNumericBounds(schema) as VovkJSONSchemaBase);
+        const bounded = toNumericBounds(schema) as VovkJSONSchemaBase;
+        // Ajv resolves "$ref": "#", which a schema that refers to itself has, only in a schema with an $id;
+        // with addUsedSchema set by the user the id would be registered, and two schemas would collide
+        validator = cached.ajv.compile(
+          cached.ajv.opts.addUsedSchema ? bounded : ({ $id: 'vovk', ...bounded } as VovkJSONSchemaBase)
+        );
       } catch (error) {
         console.warn(`[[v]] Client-side validation of ${description} is skipped, Ajv can't compile its schema:`, error);
         validator = null;
