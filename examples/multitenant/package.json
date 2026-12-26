@@ -28,7 +28,7 @@
     "prettier": "^3.10.2",
     "tailwindcss": "^4",
     "typescript": "^7",
-    "vovk-cli": "^0.3.10",
+    "vovk-cli": "^0.3.11",
     "vovk-python": "^0.0.6",
     "vovk-rust": "^0.0.8"
   }

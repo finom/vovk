@@ -63,7 +63,7 @@
     "tsdown": "^0.23.8",
     "tsx": "^4.23.15",
     "typescript": "^7",
-    "vovk-cli": "^0.3.10",
+    "vovk-cli": "^0.3.11",
     "vovk-hello-world-published": "npm:vovk-hello-world@^0.0.88",
     "vovk-python": "^0.0.6",
     "vovk-rust": "^0.0.8"
