@@ -372,7 +372,7 @@ describe('Error response headers', () => {
   const kept = {
     'content-security-policy': "default-src 'none'",
     'content-security-policy-report-only': "script-src 'none'",
-    'access-control-allow-headers': 'content-type, authorization, x-meta',
+    'access-control-allow-headers': 'content-type, content-disposition, authorization, x-meta',
     'access-control-allow-origin': '*',
     'x-content-type-options': 'nosniff',
     'x-custom': 'kept',

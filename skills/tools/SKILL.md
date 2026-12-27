@@ -283,6 +283,7 @@ When `ToModelOutput.MCP` active, returning `Response` from procedure auto-conver
 | `audio/*` | `{ type: 'audio', mimeType, data: <base64> }` |
 | `application/json` | `{ type: 'text', text: <stringified> }` + `structuredContent` from parsed JSON |
 | `text/*`, `application/xml`, `application/javascript`, `application/yaml` | `{ type: 'text', text }` |
+| no body (e.g. 204) | `{ type: 'text', text: '' }` |
 | anything else | `isError: true` with "Unsupported response content type" message |
 
 ```ts

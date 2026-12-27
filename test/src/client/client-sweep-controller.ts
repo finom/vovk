@@ -211,4 +211,10 @@ export default class ClientSweepController {
       smile: z.string().regex(/^\u{1F600}$/u),
     }),
   }).handle(async (req) => req.vovk.body());
+
+  // a price: 19.99 / 0.01 is not a whole number in floating point
+  @post('price')
+  static postPrice = procedure({
+    body: z.object({ price: z.number().multipleOf(0.01) }),
+  }).handle(async (req) => req.vovk.body());
 }

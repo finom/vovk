@@ -38,6 +38,9 @@ const toBase64 = (buf: ArrayBuffer) =>
 async function responseContentToMCP(res: Response): Promise<MCPModelOutput> {
   const mimeType = res.headers.get('Content-Type')?.split(';')[0].trim() || '';
 
+  // a response with no body, such as a 204, reads as a handler that returns nothing
+  if (res.body === null) return { content: [{ type: 'text', text: '' }] };
+
   if (mimeType.startsWith('audio/')) {
     return { content: [{ type: 'audio', mimeType, data: toBase64(await res.arrayBuffer()) }] };
   }

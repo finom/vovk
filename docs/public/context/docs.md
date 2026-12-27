@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 431812
-est_tokens: 107953
+chars: 431881
+est_tokens: 107971
 ---
 
 Page: https://vovk.dev/about
@@ -3869,7 +3869,7 @@ With the `ToModelOutput.MCP` formatter, the tool's output is:
 }
 ```
 
-A `Response` of any other content type, such as `application/pdf`, gives `isError: true` and the text `Unsupported response content type application/pdf`.
+A `Response` of any other content type, such as `application/pdf`, gives `isError: true` and the text `Unsupported response content type application/pdf`. A `Response` with no body, such as a 204, gives an empty text block.
 
 ## `annotations`
 

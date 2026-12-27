@@ -173,7 +173,7 @@ A client without `parse` still throws `HttpException` with the HTTP status and t
 
 ## CORS
 
-`@get('x', { cors: true })` adds `access-control-allow-origin: *` and `access-control-allow-headers: content-type, authorization, x-meta` to that route's responses, errors included, and answers its preflight (200, with `access-control-allow-methods`). `route.ts` must export `OPTIONS`. A 404 for an unknown path gets no CORS headers. For every route at once, add the headers in Next.js middleware (`proxy.ts`).
+`@get('x', { cors: true })` adds `access-control-allow-origin: *` and `access-control-allow-headers: content-type, content-disposition, authorization, x-meta` to that route's responses, errors included, and answers its preflight (200, with `access-control-allow-methods`). `route.ts` must export `OPTIONS`. A 404 for an unknown path gets no CORS headers. For every route at once, add the headers in Next.js middleware (`proxy.ts`).
 
 ## Decorators
 

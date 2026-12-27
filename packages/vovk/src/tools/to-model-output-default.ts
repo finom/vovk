@@ -19,6 +19,9 @@ const toBase64 = (buf: ArrayBuffer) =>
 export async function responseToData(res: Response): Promise<unknown> {
   const mimeType = res.headers.get('Content-Type')?.split(';')[0].trim() || '';
 
+  // a response with no body, such as a 204, reads as a handler that returns nothing
+  if (res.body === null) return undefined;
+
   if (mimeType === 'application/json' || mimeType.endsWith('+json')) {
     return res.json();
   }
