@@ -124,7 +124,7 @@ With the `ToModelOutput.MCP` formatter, the tool's output is:
 }
 ```
 
-A `Response` of any other content type, such as `application/pdf`, gives `isError: true` and the text `Unsupported response content type application/pdf`.
+A `Response` of any other content type, such as `application/pdf`, gives `isError: true` and the text `Unsupported response content type application/pdf`. A `Response` with no body, such as a 204, gives an empty text block.
 
 ## `annotations`
 

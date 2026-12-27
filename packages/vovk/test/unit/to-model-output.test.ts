@@ -13,6 +13,13 @@ describe('ToModelOutput.MCP output', () => {
     deepStrictEqual(output, { content: [{ type: 'text', text: '' }] });
   });
 
+  it('Reads a successful response with no body as a handler that returns nothing', async () => {
+    const output = await ToModelOutput.MCP(new Response(null, { status: 204 }), tool, null);
+    deepStrictEqual(output, { content: [{ type: 'text', text: '' }] });
+    strictEqual(await ToModelOutput.DEFAULT(new Response(null, { status: 204 }), tool, null), undefined);
+    strictEqual(await ToModelOutput.RAW(new Response(null, { status: 204 }), tool, null), undefined);
+  });
+
   it('Reads a +json response as JSON', async () => {
     const body = { data: { id: '1', type: 'things' } };
     const response = new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/vnd.api+json' } });

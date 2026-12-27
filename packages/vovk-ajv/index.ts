@@ -71,6 +71,8 @@ const createAjv = (options: Options, target: Target, coercesStrings: boolean) =>
     addUsedSchema: false,
     // strict mode refuses keywords JSON Schema doesn't define, such as Zod's example or OpenAPI's discriminator and x-*
     strict: false,
+    // multipleOf is checked to six decimal places: 19.99 / 0.01 is not a whole number in floating point
+    multipleOfPrecision: 6,
     // a form, the query and params hold strings, so "5" is checked as the number the server reads it as
     ...(coercesStrings && { coerceTypes: true }),
     ...options,

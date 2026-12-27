@@ -64,6 +64,13 @@ await describe('CLI dev', async () => {
                 controllers, 
             });`,
         ]);
+        // Next.js ranks .env.local over .env; under NODE_ENV=test, which this run has, it skips .env.local and reads .env.test
+        const envRoute = 'export const GET = () => Response.json(process.env.FROM_FILE ?? null);\n';
+        await fs.mkdir(path.join(cwd, dir, 'src/app/env'), { recursive: true });
+        await fs.writeFile(path.join(cwd, dir, 'src/app/env/route.ts'), envRoute);
+        await fs.writeFile(path.join(cwd, dir, '.env'), 'FROM_FILE=env\n');
+        await fs.writeFile(path.join(cwd, dir, '.env.local'), 'FROM_FILE=ranked-higher\n');
+        await fs.writeFile(path.join(cwd, dir, '.env.test'), 'FROM_FILE=ranked-higher\n');
         dev = runAtProjectDir(devCommand, { env: { PORT } });
         await new Promise((resolve) => setTimeout(resolve, 10_000));
 
@@ -113,6 +120,8 @@ await describe('CLI dev', async () => {
           message: 'TODO: get single user',
           id: '123',
         });
+        const fromFile = await (await fetch(`${protocol}://localhost:${PORT}/env`)).json();
+        assert.strictEqual(fromFile, 'ranked-higher', 'the .env of the project must not win over .env.local');
         dev.kill();
       } catch (error) {
         dev.kill();

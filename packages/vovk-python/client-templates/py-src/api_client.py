@@ -7,6 +7,7 @@ import datetime
 import functools
 import ipaddress
 import requests
+from decimal import Decimal
 from contextvars import ContextVar
 from http.cookiejar import DefaultCookiePolicy
 from urllib.parse import quote, unquote
@@ -192,9 +193,21 @@ def _pattern(validator: Any, pattern: str, instance: Any, schema: Dict[str, Any]
     if validator.is_type(instance, 'string') and compiled is not None and not compiled.search(instance):
         yield ValidationError(f'{instance!r} does not match {pattern!r}')
 
+def _multiple_of(validator: Any, divisor: Any, instance: Any, schema: Dict[str, Any]) -> Iterator[ValidationError]:
+    # in decimal, as the server checks it: 19.99 / 0.01 is not a whole number in floating point
+    if not validator.is_type(instance, 'number'):
+        return
+    try:
+        failed = bool(Decimal(str(instance)) % Decimal(str(divisor)))
+    except ArithmeticError:
+        # infinity, NaN or a zero divisor: the server checks this value
+        return
+    if failed:
+        yield ValidationError(f'{instance!r} is not a multiple of {divisor!r}')
+
 @functools.lru_cache(maxsize=None)
 def _validator_class(base: Any) -> Any:
-    return validators.extend(base, {'pattern': _pattern})  # type: ignore[no-untyped-call, unused-ignore]
+    return validators.extend(base, {'pattern': _pattern, 'multipleOf': _multiple_of})  # type: ignore[no-untyped-call, unused-ignore]
 
 _SPECIAL_SCHEMES = ('http', 'https', 'ws', 'wss', 'ftp', 'file')
 

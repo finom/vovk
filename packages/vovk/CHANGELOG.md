@@ -4,6 +4,13 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.4.1 - 2026-12-27
+
+### Fixed
+
+- With `cors: true`, the client can upload a `File` from another origin: `content-disposition` is in `access-control-allow-headers` ([#202](https://github.com/finom/vovk/pull/202))
+- A tool whose procedure returns a `Response` with no body, such as a 204, gets an empty result, not "Unsupported response content type" ([#202](https://github.com/finom/vovk/pull/202))
+
 ## 4.4.0 - 2026-12-26
 
 ### Added

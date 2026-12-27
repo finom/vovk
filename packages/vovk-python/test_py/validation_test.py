@@ -328,6 +328,14 @@ class TestValidation(unittest.TestCase):
         body: ClientSweepRPC.PostPatternsBody = {'emoji': '😀', 'letters': 'Zoë', 'user': 'ab@x', 'smile': '😀'}
         self.assertEqual(ClientSweepRPC.post_patterns(body=body), body)
 
+    def test_multiple_of_decimal(self) -> None:
+        # 19.99 / 0.01 is not a whole number in floating point; the check is decimal, as on the server
+        for price in (19.99, 4.35, 0.07, 20):
+            with fake_transport(json_response({'price': price})):
+                self.assertEqual(ClientSweepRPC.post_price(body={'price': price}), {'price': price})
+        with self.assertRaises(ValidationError):
+            ClientSweepRPC.post_price(body={'price': 19.999})
+
     def test_javascript_pattern_properties(self) -> None:
         with fake_transport(json_response(None)) as sent:
             PetstoreAPI.create_tags(body={'Zoë': 'x'})

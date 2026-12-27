@@ -292,6 +292,14 @@ describe('vovk-ajv', () => {
     );
   });
 
+  it('Checks multipleOf in decimal, as the server does', async () => {
+    const schema = { $schema, type: 'number', multipleOf: 0.01 } as VovkJSONSchemaBase;
+    const validate = (body: number) => validateOnClient({ body }, { body: schema }, { fullSchema, endpoint: '/x' });
+
+    for (const price of [19.99, 4.35, 0.07, 20]) await validate(price);
+    await rejects(validate(19.999), ({ message }: Error) => message.includes('multiple of 0.01'));
+  });
+
   it('Never runs code from an errorMessage keyword', async () => {
     const holder = globalThis as { errorMessageRan?: string[] };
     // a key that is code when the validator writes it unquoted, and a message that makes it write the key

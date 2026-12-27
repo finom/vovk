@@ -153,7 +153,8 @@ class VovkApp {
     const corsHeaders = {
       'access-control-allow-origin': '*',
       // x-meta is ours, the client sends it whenever meta is set
-      'access-control-allow-headers': 'content-type, authorization, x-meta',
+      // content-disposition: the client sends it with a File body
+      'access-control-allow-headers': 'content-type, content-disposition, authorization, x-meta',
     };
 
     const headers = {
