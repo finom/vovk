@@ -201,9 +201,11 @@ export function vovkSchemaToOpenAPI({
     ...openAPIObject?.components?.schemas,
   } as { [key: string]: VovkJSONSchemaBase };
   const components: { [key: string]: VovkJSONSchemaBase } = { ...declaredSchemas };
-  const segmentEntries = givenSegmentName
-    ? ([[givenSegmentName, fullSchema.segments[givenSegmentName]]] as const)
-    : Object.entries(fullSchema.segments ?? {});
+  // the root segment's name is an empty string
+  const segmentEntries =
+    typeof givenSegmentName === 'string'
+      ? ([[givenSegmentName, fullSchema.segments[givenSegmentName]]] as const)
+      : Object.entries(fullSchema.segments ?? {});
   // the Python and Rust samples name each module as the package and the crate built from these segments do
   const controllerSchemas = segmentEntries.flatMap(([, segmentSchema]) => Object.values(segmentSchema.controllers));
   const rustModuleNames = getRustModuleNames(controllerSchemas.map(({ rpcModuleName }) => rpcModuleName));

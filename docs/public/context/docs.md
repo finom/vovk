@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 431881
-est_tokens: 107971
+chars: 432049
+est_tokens: 108013
 ---
 
 Page: https://vovk.dev/about
@@ -3316,7 +3316,7 @@ const config = {
 
 ## Using the OpenAPI Specification
 
-The generated RPC client exports an `openapi` object from its `openapi` module. For the [composed client](https://vovk.dev/composed), it holds the specification of the whole back end. With the [segmented client](https://vovk.dev/segmented), each [segment](https://vovk.dev/segment) also exports its own specification.
+The generated RPC client exports an `openapi` object from its `openapi` module. For the [composed client](https://vovk.dev/composed), it holds the specification of the segments the client includes: all of them, unless you set [includeSegments](https://vovk.dev/composed#includesegments) or [excludeSegments](https://vovk.dev/composed#excludesegments). With the [segmented client](https://vovk.dev/segmented), each [segment](https://vovk.dev/segment) also exports its own specification.
 
 ```ts showLineNumbers copy
 import { openapi } from '@/client/openapi'; // composed client
