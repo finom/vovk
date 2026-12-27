@@ -79,10 +79,19 @@ export function multitenant(config: Config) {
   }
 
   const reservedPaths = getReservedPaths(overrides);
+  const rules = Object.values(overrides).flat();
+  // the folder of a tenant starts at the root, after a from prefix (api/admin), or where a to path has its name; further
+  // in the path the same word is a param or a page, as in /api/users/admin
+  const startsTenant = (index: number) =>
+    index === 0 ||
+    rules.some(({ from, to }) => {
+      const before = decodedSegments.slice(0, index).join('/');
+      return from === before || `${to}/`.startsWith(`${before}/${decodedSegments[index]}/`);
+    });
 
   for (let i = 0; i < pathSegments.length; i++) {
     const segment = decodedSegments[i];
-    if (reservedPaths.includes(segment)) {
+    if (reservedPaths.includes(segment) && startsTenant(i)) {
       const destinationHost = `${segment}.${targetHost}`;
 
       const beforeSegments = pathSegments.slice(0, i);

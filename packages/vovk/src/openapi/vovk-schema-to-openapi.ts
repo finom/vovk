@@ -119,6 +119,43 @@ function isObjectSchema(schema: unknown, components: Record<string, VovkJSONSche
   );
 }
 
+// the fields of an object schema, or of every branch of an intersection or a union, with the ones a request must have
+function collectFields(
+  schema: unknown,
+  components: Record<string, VovkJSONSchemaBase>,
+  seen = new Set()
+): { properties: Record<string, VovkJSONSchemaBase>; required: string[] } {
+  const resolved = resolveComponentRef(schema, components);
+  if (!isJSONObject(resolved) || seen.has(resolved)) return { properties: {}, required: [] };
+  const collect = (key: string) =>
+    ((resolved[key] ?? []) as unknown[]).map((branch) =>
+      collectFields(branch, components, new Set([...seen, resolved]))
+    );
+  const all = collect('allOf');
+  const unions = [collect('anyOf'), collect('oneOf')].filter((branches) => branches.length);
+  const properties: Record<string, VovkJSONSchemaBase> = { ...(resolved.properties as object) };
+  for (const branch of all) for (const [name, field] of Object.entries(branch.properties)) properties[name] ??= field;
+  for (const branches of unions) {
+    for (const name of new Set(branches.flatMap((branch) => Object.keys(branch.properties)))) {
+      if (Object.hasOwn(properties, name)) continue;
+      const fields = branches.flatMap((branch) => branch.properties[name] ?? []);
+      const variants = [...new Map(fields.map((field) => [JSON.stringify(field), field])).values()];
+      properties[name] = variants.length > 1 ? { anyOf: variants } : variants[0];
+    }
+  }
+  return {
+    properties,
+    required: [
+      ...((resolved.required as string[] | undefined) ?? []),
+      ...all.flatMap((branch) => branch.required),
+      // a union asks for what each of its branches does
+      ...unions.flatMap(([first, ...others]) =>
+        first.required.filter((name) => others.every((branch) => branch.required.includes(name)))
+      ),
+    ],
+  };
+}
+
 export function vovkSchemaToOpenAPI({
   config,
   rootEntry = 'api',
@@ -162,6 +199,7 @@ export function vovkSchemaToOpenAPI({
     forceOutputConfigs,
     isBundle,
     segmentName: givenSegmentName ?? null,
+    segmentNames: Object.keys(fullSchema.segments ?? {}),
     projectPackageJson,
   });
   // the config's schemas win over the built-in ones, and a derived schema never takes a declared name
@@ -235,12 +273,12 @@ export function vovkSchemaToOpenAPI({
             rustModuleName: rustModuleNames[controllerSchemas.indexOf(c)],
             pythonClassName: pythonClassNames[controllerSchemas.indexOf(c)],
           });
-          const queryObject = resolveComponentRef(queryValidation, components) as VovkJSONSchemaBase | undefined;
-          const queryParameters = isJSONObject(queryObject?.properties)
-            ? Object.entries(queryObject.properties).map(([propName, propSchema]) => ({
+          const queryFields = collectFields(queryValidation, components);
+          const queryParameters = queryValidation
+            ? Object.entries(queryFields.properties).map(([propName, propSchema]) => ({
                 name: propName,
                 in: 'query',
-                required: queryObject.required ? queryObject.required.includes(propName) : false,
+                required: queryFields.required.includes(propName),
                 // the server reads an object from brackets, filter[status]=sold
                 ...(isObjectSchema(propSchema, components) && { style: 'deepObject', explode: true }),
                 schema: propSchema,

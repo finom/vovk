@@ -144,11 +144,88 @@ fn compile_schema(schema: &Value) -> Result<Validator, String> {
         .should_validate_formats(true)
         // as zod checks them, so the client takes what the server takes
         .with_format("uri", is_url)
+        .with_format("time", is_iso_time)
+        .with_format("date-time", is_iso_date_time)
+        .with_format("email", is_email)
         .with_format("duration", is_duration)
         .with_format("hostname", is_hostname)
         .offline()
         .build(&with_rust_patterns(schema))
         .map_err(|e| e.to_string())
+}
+
+// the +json type the procedure declares when it doesn't take application/json
+fn json_content_type(body_schema: Option<&Value>) -> &str {
+    let declared: Vec<&str> = body_schema
+        .and_then(|schema| schema.get("x-contentType"))
+        .and_then(Value::as_array)
+        .map(|types| types.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    if declared.iter().any(|t| matches!(*t, "application/json" | "application/*" | "*/*")) {
+        return "application/json";
+    }
+    declared.into_iter().find(|t| is_json(t)).unwrap_or("application/json")
+}
+
+// a clock time; Valibot's isoTime() takes no seconds and no time zone
+fn is_iso_time(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let number = |at: usize, max: u8| {
+        matches!(bytes.get(at..at + 2), Some([a, b]) if a.is_ascii_digit() && b.is_ascii_digit() && (a - b'0') * 10 + (b - b'0') <= max)
+    };
+    if !number(0, 23) {
+        return false;
+    }
+    let mut at = 2;
+    for max in [59, 60] {
+        if bytes.get(at) != Some(&b':') {
+            break;
+        }
+        if !number(at + 1, max) {
+            return false;
+        }
+        at += 3;
+    }
+    if at == 8 && matches!(bytes.get(at), Some(b'.' | b',')) {
+        let digits = bytes[at + 1..].iter().take_while(|b| b.is_ascii_digit()).count();
+        if digits == 0 {
+            return false;
+        }
+        at += 1 + digits;
+    }
+    match &bytes[at..] {
+        [] | [b'Z' | b'z'] => true,
+        [b'+' | b'-', ..] => number(at + 1, 23) && match bytes.len() - at {
+            3 => true,
+            5 => number(at + 3, 59),
+            6 => bytes[at + 3] == b':' && number(at + 4, 59),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+// a date with a time; Valibot's isoDateTime() takes no seconds and no time zone, ArkType's string.date.iso a date alone
+fn is_iso_date_time(value: &str) -> bool {
+    static DATE: Lazy<Validator> = Lazy::new(|| {
+        jsonschema::options()
+            .should_validate_formats(true)
+            .build(&serde_json::json!({ "type": "string", "format": "date" }))
+            .expect("a valid schema")
+    });
+    let (Some(date), Some(rest)) = (value.get(..10), value.get(10..)) else { return false };
+    DATE.is_valid(&Value::String(date.to_string()))
+        && (rest.is_empty() || rest.strip_prefix(['T', 't', ' ']).is_some_and(is_iso_time))
+}
+
+// one @ between a name and a host with a dot, in any letters, as Zod's unicodeEmail takes
+fn is_email(value: &str) -> bool {
+    let Some((name, host)) = value.split_once('@') else { return false };
+    !name.is_empty()
+        && !value.contains(char::is_whitespace)
+        && !host.contains('@')
+        && host.contains('.')
+        && host.split('.').all(|label| !label.is_empty())
 }
 
 // what new URL() parses, as z.url() checks it
@@ -367,6 +444,10 @@ fn deep_fields(key: &str, value: &Value, fields: &mut Vec<StyledField>) {
 // a query parameter or a form property in the style and explode an OpenAPI document declares, as the TypeScript client
 // sends it; without either, form and exploded
 fn styled_fields(name: &str, value: &Value, style: Option<&Value>) -> Vec<StyledField> {
+    // the document gives the parameter a JSON media type
+    if style.and_then(|s| s.get("json")) == Some(&Value::Bool(true)) {
+        return vec![StyledField { key: name.to_string(), parts: vec![value.to_string()], delimiter: "" }];
+    }
     let style_name = style.and_then(|s| s.get("style")).and_then(Value::as_str).unwrap_or("form");
     let explode = style.and_then(|s| s.get("explode")).and_then(Value::as_bool).unwrap_or(style_name == "form");
     let mut fields = Vec::new();
@@ -583,7 +664,7 @@ where
     let mut headers_map = reqwest::header::HeaderMap::new();
     headers_map.insert("Accept", "application/jsonl, application/json".parse().unwrap());
     let content_type = match &body {
-        RequestBody::Json(_) => Some("application/json"),
+        RequestBody::Json(_) => Some(json_content_type(validation.get("body"))),
         RequestBody::UrlEncoded(_) => Some("application/x-www-form-urlencoded"),
         RequestBody::Text(_, content_type) | RequestBody::Binary(_, content_type) => Some(*content_type),
         // reqwest writes the multipart boundary itself

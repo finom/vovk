@@ -4,8 +4,8 @@ description: "Walkthrough of the Realtime Kanban example app — a live-updating
 see_also:
   label: "Vovk.ts Docs Context"
   url: https://vovk.dev/context/docs.md
-chars: 109495
-est_tokens: 27374
+chars: 109613
+est_tokens: 27404
 ---
 
 Page: https://vovk.dev/realtime-ui
@@ -1761,7 +1761,7 @@ Page: https://vovk.dev/realtime-ui/authentication
 
 # Basic Authentication and Authorization for Password Protection
 
-The app has simple authentication with an optional `PASSWORD` in the `.env` file. When the user enters the password, the app creates a session cookie that authorizes the next requests. The session's `userId` is a hash of the password, so changing the `PASSWORD` variable in production ends all sessions.
+The app has simple authentication with an optional `PASSWORD` in the `.env` file. When the user enters the password, the app creates a session cookie that authorizes the next requests. To end all sessions in production, change the `SESSION_SECRET` variable, which signs the cookies: a new `PASSWORD` alone leaves the open sessions working for up to 7 days.
 
 The flow is a simpler version of the one in the official [Next.js authentication documentation](https://nextjs.org/docs/app/guides/authentication). A [login page](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/app/login/page.tsx) has a form that calls a [login server action](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/app/actions/auth.ts). [src/lib/session.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/lib/session.ts) creates the session, and [src/lib/dal.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/lib/dal.ts) is the Data Access Layer (DAL).
 
@@ -2059,6 +2059,7 @@ export default class RealtimeController {
         },
         body: fd,
       });
+      if (!r.ok) throw new Error(`OpenAI answered ${r.status}`);
       // Send back the SDP we received from the OpenAI REST API
       const sdp = await r.text();
       return { sdp };

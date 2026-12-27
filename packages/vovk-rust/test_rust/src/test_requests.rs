@@ -426,7 +426,8 @@ pub mod test_requests {
                         }
                     };
                     let target = head.split(' ').nth(1).unwrap_or("").to_string();
-                    let answer = json!({ "target": target, "body": body }).to_string();
+                    let content_type = head.lines().find_map(|line| line.strip_prefix("content-type: "));
+                    let answer = json!({ "target": target, "body": body, "contentType": content_type }).to_string();
                     let response = format!(
                         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
                         answer.len(),
@@ -441,10 +442,20 @@ pub mod test_requests {
         api_root
     }
 
+    // a body whose document declares only a +json type goes out under that type
+    #[tokio::test]
+    async fn test_mixin_plus_json_body() {
+        let api_root = echo().await;
+        let body = mixin_rpc::merge_styled_::body { name: Some("a".to_string()) };
+        let data = mixin_rpc::merge_styled(body, (), (), None, Some(&api_root), false).await.unwrap();
+        assert_eq!(data["contentType"], "application/merge-patch+json");
+        assert_eq!(data["body"], "{\"name\":\"a\"}");
+    }
+
     // as the TypeScript client sends them
     #[tokio::test]
     async fn test_mixin_query_and_form_styles() {
-        use mixin_rpc::get_styled_::{query as Query, query_::{filter as Filter, obj as Obj}};
+        use mixin_rpc::get_styled_::{query as Query, query_::{criteria as Criteria, filter as Filter, obj as Obj}};
 
         let api_root = echo().await;
         let strings = |items: &[&str]| Some(items.iter().map(|item| item.to_string()).collect());
@@ -455,12 +466,13 @@ pub mod test_requests {
             pipe: strings(&["a", "b"]),
             space: strings(&["a", "b"]),
             obj: Some(Obj { k: Some("v".to_string()) }),
+            criteria: Some(Criteria { k: Some("v".to_string()) }),
         };
         let data = mixin_rpc::get_styled((), query, (), None, Some(&api_root), false).await.unwrap();
         // in the order the type declares the fields
         assert_eq!(
             data["target"],
-            "/api/styled?tags=a&tags=b%20c&ids=1,2&filter%5Bstatus%5D=sold&filter%5Btag%5D=x%2Cy&pipe=a|b&space=a%20b&k=v"
+            "/api/styled?tags=a&tags=b%20c&ids=1,2&filter%5Bstatus%5D=sold&filter%5Btag%5D=x%2Cy&pipe=a|b&space=a%20b&k=v&criteria=%7B%22k%22%3A%22v%22%7D"
         );
 
         let body = mixin_rpc::post_styled_::body {

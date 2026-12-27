@@ -163,6 +163,30 @@ describe('Multitenant', async () => {
     assert.strictEqual(result.destination, 'https://admin.example.com/dash%20board');
   });
 
+  await it('should redirect a reserved name only where a tenant folder starts', async () => {
+    const actionOf = (url: string, overrides: typeof testConfig.overrides | object = testConfig.overrides) =>
+      multitenant({
+        targetHost: 'example.com',
+        overrides: overrides as never,
+        requestUrl: url,
+        requestHost: new URL(url).host,
+      }).destination;
+
+    assert.strictEqual(actionOf('https://example.com/api/admin/users'), 'https://admin.example.com/api/users');
+    assert.strictEqual(actionOf('https://www.example.com/admin/users'), 'https://admin.example.com/users');
+    // a param or a page with the same word
+    assert.strictEqual(
+      actionOf('https://acme.customer.example.com/api/tags/admin'),
+      'https://acme.customer.example.com/api/customer/tags/admin'
+    );
+    assert.strictEqual(actionOf('https://example.com/blog/admin'), null);
+    // the folder a to path names
+    assert.strictEqual(
+      actionOf('https://example.com/internal/admin/users', { admin: [{ from: '', to: 'internal/admin' }] }),
+      'https://admin.example.com/internal/users'
+    );
+  });
+
   await it('should match a percent-encoded prefix and keep the rest of the path as sent', async () => {
     const encoded = multitenant({
       ...testConfig,

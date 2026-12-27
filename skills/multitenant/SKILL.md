@@ -188,7 +188,7 @@ Each value is list of `{ from, to }` path rewrites applied when host matches. Co
 
 ### Reserved-path guard
 
-If request arrives on **root host** with path starting with reserved tenant name (e.g. `example.com/admin/...`), `multitenant()` returns `redirect` (not rewrite) to proper subdomain (`admin.example.com/...`). Keeps root tenant from accidentally serving tenant-scoped URLs and stops users from bookmarking wrong form of link.
+If request arrives on **root host** with path starting with reserved tenant name (e.g. `example.com/admin/...`), `multitenant()` returns `redirect` (not rewrite) to proper subdomain (`admin.example.com/...`). Keeps root tenant from accidentally serving tenant-scoped URLs and stops users from bookmarking wrong form of link. Same after a `from` prefix (`example.com/api/admin/...`) and where a `to` path has the name. Deeper in path the word is a plain param or page: `/api/users/admin` isn't redirected.
 
 "Reserved" = any `overrides` key without dynamic `[placeholders]`. Dynamic keys (`[customer_name].customer`) don't count as reserved paths.
 

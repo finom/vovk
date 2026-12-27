@@ -164,9 +164,9 @@ describe('openAPIToVovkSchema — request body types', () => {
     strictEqual(body?.$ref, '#/$defs/Thing');
   });
 
-  it('Reads a +json body as JSON', () => {
+  it('Keeps the media type of a +json body, typed as JSON', () => {
     const body = bodyOf({ 'application/merge-patch+json': { schema: { $ref: '#/components/schemas/Thing' } } });
-    deepStrictEqual(body?.['x-contentType'], ['application/json']);
+    deepStrictEqual(body?.['x-contentType'], ['application/merge-patch+json']);
     strictEqual(body?.$ref, '#/$defs/Thing');
   });
 

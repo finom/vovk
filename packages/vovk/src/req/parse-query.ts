@@ -16,8 +16,13 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // brackets in one key; no client nests this deep, and toValue() recurses once per level
 const MAX_DEPTH = 32;
 
+// a name with whole brackets after it
+const BRACKET_KEY = /^[^[\]]+(?:\[[^[\]]*\])*$/;
+
 // bracket key to path segments: "z[d][0][x]" => ["z", "d", "0", "x"], "arr[]" => ["arr", ""] ("" means push)
 function parseKey(key: string): string[] {
+  // "orgId]" is a name of its own, as in URLSearchParams: read as "orgId", it would pass a check of the raw query
+  if (!key.startsWith('[') && !BRACKET_KEY.test(key)) return [key];
   const segments: string[] = [];
   const topKeyMatch = key.match(/^([^[\]]+)/);
   if (topKeyMatch) {

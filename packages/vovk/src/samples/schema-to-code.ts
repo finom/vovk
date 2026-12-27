@@ -1,4 +1,5 @@
 import type { VovkJSONSchemaBase } from '../types/json-schema.js';
+import { getSampleNumber } from './get-sample-number.js';
 import { createSampleBudget, type SampleBudget, spend } from './sample-budget.js';
 
 interface SamplerOptions {
@@ -207,7 +208,7 @@ function toSampleValue(
         return handleString(schema);
       case 'number':
       case 'integer':
-        return handleNumber(schema);
+        return getSampleNumber(schema);
       case 'boolean':
         return handleBoolean();
       case 'object':
@@ -446,17 +447,6 @@ function stringSample(schema: VovkJSONSchemaBase): string {
   }
 
   return 'string';
-}
-
-function handleNumber(schema: VovkJSONSchemaBase): number {
-  if (schema.minimum !== undefined && schema.maximum !== undefined) {
-    return schema.minimum;
-  } else if (schema.minimum !== undefined) {
-    return schema.minimum;
-  } else if (schema.maximum !== undefined) {
-    return schema.maximum;
-  }
-  return 0;
 }
 
 function handleBoolean(): boolean {

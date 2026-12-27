@@ -17,6 +17,13 @@ const typeListKey = (schema: VovkJSONSchemaBase, type: unknown): string => {
   return String(type);
 };
 
+// "a" | "b"[] would be "a" or a list of "b"
+const toArrayType = (items: VovkJSONSchemaBase | boolean) => {
+  const type = schemaToTsType(items);
+  const isUnion = typeof items === 'object' && ((items.enum?.length ?? 0) > 1 || items['x-tsType']?.includes(' | '));
+  return isUnion ? `(${type})[]` : `${type}[]`;
+};
+
 export function schemaToTsType(jsonSchema: VovkJSONSchemaBase | boolean): string {
   if (jsonSchema === true) return 'unknown';
   if (jsonSchema === false) return 'never';
@@ -32,6 +39,14 @@ export function schemaToTsType(jsonSchema: VovkJSONSchemaBase | boolean): string
 
   if (jsonSchema.enum) {
     return jsonSchema.enum.map((v: VovkJSONSchemaBase) => JSON.stringify(v)).join(' | ') || 'never';
+  }
+
+  const { allOf, anyOf, oneOf, ...rest } = jsonSchema;
+  // the fields next to allOf, anyOf or oneOf belong to every branch
+  if ((allOf || anyOf || oneOf) && rest.properties) {
+    return `(${[...[{ allOf }, { anyOf }, { oneOf }].filter((part) => Object.values(part)[0]), rest]
+      .map((part) => schemaToTsType(part as VovkJSONSchemaBase))
+      .join(' & ')})`;
   }
 
   if (jsonSchema.allOf) {
@@ -109,8 +124,8 @@ export function schemaToTsType(jsonSchema: VovkJSONSchemaBase | boolean): string
       if (jsonSchema.items === false) {
         return `[${tupleTypes.join(', ')}]`;
       }
-      const restType = jsonSchema.items ? schemaToTsType(jsonSchema.items) : 'unknown';
-      return `[${tupleTypes.join(', ')}, ...${restType}[]]`;
+      const restType = jsonSchema.items ? toArrayType(jsonSchema.items) : 'unknown[]';
+      return `[${tupleTypes.join(', ')}, ...${restType}]`;
     }
 
     if (jsonSchema.items) {
@@ -120,10 +135,10 @@ export function schemaToTsType(jsonSchema: VovkJSONSchemaBase | boolean): string
         if (jsonSchema.additionalItems === false) {
           return `[${tupleTypes.join(', ')}]`;
         }
-        const restType = jsonSchema.additionalItems ? schemaToTsType(jsonSchema.additionalItems) : 'unknown';
-        return `[${tupleTypes.join(', ')}, ...${restType}[]]`;
+        const restType = jsonSchema.additionalItems ? toArrayType(jsonSchema.additionalItems) : 'unknown[]';
+        return `[${tupleTypes.join(', ')}, ...${restType}]`;
       }
-      return `${schemaToTsType(jsonSchema.items)}[]`;
+      return toArrayType(jsonSchema.items);
     }
 
     return 'unknown[]';

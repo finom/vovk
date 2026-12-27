@@ -116,6 +116,8 @@ export class JSONLinesResponder<T> extends Responder {
       'content-type': accept?.includes('application/jsonl')
         ? 'application/jsonl; charset=utf-8'
         : 'text/plain; charset=utf-8',
+      // a cache keeps the answer for the client apart from the one for a browser tab
+      vary: 'Accept',
     };
 
     this.headers = headers;

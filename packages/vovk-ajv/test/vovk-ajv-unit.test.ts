@@ -375,4 +375,23 @@ describe('vovk-ajv', () => {
     for (const duration of ['P1D', 'PT1,5S', 'P2W']) await validateBody({ url: 'https://a.b', duration }, schema);
     await rejects(validateBody({ url: 'https://a.b', duration: 'P' }, schema), /must match format "duration"/);
   });
+
+  it('Accepts the dates, times and emails the validation libraries accept', async () => {
+    const check = (format: string, value: string) =>
+      validateBody({ value }, { type: 'object', properties: { value: { type: 'string', format } } });
+    const accepted: [string, string[]][] = [
+      ['date-time', ['2026-01-01T10:30', '2026-01-01 10:30:05', '2026-01-01T10:30:05.123Z', '2026-01-01']],
+      ['time', ['09:00', '09:00:30', '09:00:30.5+02:00']],
+      ['email', ['user@example.com', 'юзер@пример.рф']],
+    ];
+    const refused: [string, string[]][] = [
+      ['date-time', ['2026-13-01T10:30', '2026-02-30', '2026-01-01T25:00', 'today', '10:30']],
+      ['time', ['24:00', '9:00', '09:60', 'noon']],
+      ['email', ['user', 'user@', 'user@example', 'a b@example.com', 'a@b@example.com', 'user@example..com']],
+    ];
+    for (const [format, values] of accepted) for (const value of values) await check(format, value);
+    for (const [format, values] of refused) {
+      for (const value of values) await rejects(check(format, value), /must match format/, `${format} ${value}`);
+    }
+  });
 });

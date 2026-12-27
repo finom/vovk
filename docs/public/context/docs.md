@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 432049
-est_tokens: 108013
+chars: 432417
+est_tokens: 108105
 ---
 
 Page: https://vovk.dev/about
@@ -2159,7 +2159,7 @@ An error from a vovk client that a handler calls, such as an [OpenAPI mixin](htt
 
 ## Error Format
 
-An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only. An error response adds `x-content-type-options: nosniff`.
+An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only. A `Response` with an error status that a handler returns, such as a proxied 503, also goes without the route's cache headers. An error response adds `x-content-type-options: nosniff`.
 
 To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
 
@@ -6942,6 +6942,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The client uses [reqwest](https://docs.rs/reqwest/latest/reqwest/) for HTTP and [jsonschema](https://docs.rs/jsonschema/latest/jsonschema/) for client-side validation. Client-side validation reads a schema as JSON Schema 2020-12, or as draft 7 when the schema declares it. It checks formats such as `email` and `uuid`. It checks `uri`, `duration` and `hostname` as zod does, so it takes what a zod server takes.
 
+The type of an object with named fields holds only those fields: the extra keys of a `z.looseObject` or `.catchall()` are dropped, both from a response and from a request.
+
 The crate needs Rust 1.85 or later. Its `Cargo.toml` sets `rust-version = "1.85"` and resolver 3, so Cargo locks dependency versions that support Rust 1.85. A project that depends on the crate resolves dependencies with its own resolver. With edition 2024, or with `resolver = "3"` (Cargo 1.84+), it builds on Rust 1.85. An edition 2021 project without that resolver gets the newest versions, which need Rust 1.88.
 
 For a procedure that takes `multipart/form-data`, the body is a [`reqwest::multipart::Form`](https://docs.rs/reqwest/latest/reqwest/multipart/struct.Form.html). Field names go out as written, in quotes, as browsers send them. Give files names without `"`, `\` or line breaks. reqwest escapes these with a backslash, which the server keeps in the name, and a `"` makes the form unreadable.
@@ -8196,7 +8198,7 @@ Sets the log level: `trace`, `debug`, `info`, `warn`, `error`, `silent`. Default
 
 ### `--use-npm`, `--use-yarn`, `--use-pnpm`, `--use-bun`
 
-Sets the package manager that installs the dependencies, so `init` doesn't detect it. Without these flags, `init` takes the `packageManager` field of **package.json**, then the project's lockfile (**pnpm-lock.yaml**, **yarn.lock**, **bun.lock**, **package-lock.json**), then the package manager that runs it (`pnpm dlx`, `yarn dlx`, `bunx`), and npm otherwise.
+Sets the package manager that installs the dependencies, so `init` doesn't detect it. Without these flags, `init` takes the `packageManager` field of **package.json**, then the project's lockfile (**pnpm-lock.yaml**, **yarn.lock**, **bun.lock**, **package-lock.json**), both looked for in the project and then at the root of its monorepo, then the package manager that runs it (`pnpm dlx`, `yarn dlx`, `bunx`), and npm otherwise.
 
 ### `--skip-install`
 

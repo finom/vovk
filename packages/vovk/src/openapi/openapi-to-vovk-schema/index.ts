@@ -14,7 +14,8 @@ import type { VovkHandlerSchema, VovkSchema } from '../../types/core.js';
 import { type HttpMethod, VovkSchemaIdEnum } from '../../types/enums.js';
 import type { VovkJSONSchemaBase } from '../../types/json-schema.js';
 import type { ContentType } from '../../types/validation.js';
-import { JSON_LINES_MEDIA_TYPES } from '../../utils/media-types.js';
+import { resolveLocalRef } from '../../utils/map-json-schema-refs.js';
+import { isJSONMediaType, JSON_LINES_MEDIA_TYPES } from '../../utils/media-types.js';
 import { applyComponentsSchemas } from './apply-components-schemas.js';
 import { inlineRefs } from './inline-refs.js';
 import { mapSubschemas, SUBSCHEMA_MAP_KEYWORDS } from './map-subschemas.js';
@@ -36,13 +37,27 @@ const BODY_CONTENT_TYPES: ContentType[] = [
 
 const mediaTypeEssence = (mediaType: string) => mediaType.split(';')[0].trim().toLowerCase();
 
+// a parameter has a schema, or a content with one media type that says how its value is written
+const getParameterMedia = (parameter: ParameterObject) => Object.entries(parameter.content ?? {})[0] ?? [];
+const getParameterSchema = (parameter: ParameterObject) =>
+  (parameter.schema ?? getParameterMedia(parameter)[1]?.schema ?? {}) as VovkJSONSchemaBase;
+
 // the style and explode each field declares, for the client to serialize the request with; null when none does
-function pickStyles(fields: [string, { style?: string; explode?: boolean } | undefined][]) {
+function pickStyles(fields: [string, { style?: string; explode?: boolean; json?: boolean } | undefined][]) {
   const styles = Object.fromEntries(
-    fields.flatMap(([name, { style, explode } = {}]) =>
-      style === undefined && explode === undefined
+    fields.flatMap(([name, { style, explode, json } = {}]) =>
+      style === undefined && explode === undefined && !json
         ? []
-        : [[name, { ...(style !== undefined && { style }), ...(explode !== undefined && { explode }) }]]
+        : [
+            [
+              name,
+              {
+                ...(style !== undefined && { style }),
+                ...(explode !== undefined && { explode }),
+                ...(json && { json }),
+              },
+            ],
+          ]
     )
   );
   return Object.keys(styles).length ? styles : null;
@@ -77,7 +92,8 @@ function makeResponseSchemaPicker(operation: OperationObject, openAPIObject: Ope
   };
 }
 
-// one schema per body content type; media type parameters are ignored and a `+json` media type is sent as JSON
+// one schema per body content type; media type parameters are ignored and a `+json` media type is a JSON body under its
+// own name
 function pickBodySchemas(content: ContentObject): VovkJSONSchemaBase[] {
   const media = Object.entries(content).flatMap(([mediaType, mediaTypeObject]) =>
     mediaTypeObject?.schema ? [{ essence: mediaTypeEssence(mediaType), schema: mediaTypeObject.schema }] : []
@@ -86,16 +102,15 @@ function pickBodySchemas(content: ContentObject): VovkJSONSchemaBase[] {
     const match =
       media.find(({ essence }) => essence === contentType) ??
       (contentType === 'application/json' ? media.find(({ essence }) => essence.endsWith('+json')) : undefined);
-    return match ? [{ ...(match.schema as VovkJSONSchemaBase), 'x-contentType': [contentType] }] : [];
+    return match ? [{ ...(match.schema as VovkJSONSchemaBase), 'x-contentType': [match.essence as ContentType] }] : [];
   });
 }
 
 function getTsTypeString(contentType: ContentType[], schema: VovkJSONSchemaBase): string {
   const tsTypes = new Set(
     contentType.flatMap((ct) => {
+      if (isJSONMediaType(ct)) return [schemaToTsType(schema)];
       switch (ct) {
-        case 'application/json':
-          return [schemaToTsType(schema)];
         case 'multipart/form-data':
           return ['FormData', schemaToTsType(schema)];
         case 'application/x-www-form-urlencoded':
@@ -112,7 +127,7 @@ function getTsTypeString(contentType: ContentType[], schema: VovkJSONSchemaBase)
 
 // a form, text or binary body also takes the JS types the client sends; a JSON body is typed from its schema only
 function withBodyTsType(body: VovkJSONSchemaBase, contentTypes: ContentType[]): VovkJSONSchemaBase {
-  if (contentTypes.every((contentType) => contentType === 'application/json')) return body;
+  if (contentTypes.every(isJSONMediaType)) return body;
   return { ...body, 'x-tsType': getTsTypeString(contentTypes, body) };
 }
 
@@ -120,7 +135,7 @@ type Defs = VovkJSONSchemaBase['$defs'];
 
 // a property marked readOnly itself or through a component in $defs
 const isReadOnly = (property: VovkJSONSchemaBase | undefined, defs: Defs) =>
-  [property, property?.$ref ? defs?.[property.$ref.replace('#/$defs/', '')] : undefined].some(
+  [property, property?.$ref ? resolveLocalRef(property, { $defs: defs }) : undefined].some(
     (schema) => (schema as { readOnly?: unknown } | undefined)?.readOnly === true
   );
 
@@ -244,14 +259,14 @@ export function openAPIToVovkSchema({
       const query: VovkJSONSchemaBase | null = queryProperties.length
         ? {
             type: 'object',
-            properties: Object.fromEntries(queryProperties.map((p) => [p.name, p.schema as VovkJSONSchemaBase])),
+            properties: Object.fromEntries(queryProperties.map((p) => [p.name, getParameterSchema(p)])),
             required: queryProperties.filter((p) => p.required).map((p) => p.name),
           }
         : null;
       const params: VovkJSONSchemaBase | null = pathProperties.length
         ? {
             type: 'object',
-            properties: Object.fromEntries(pathProperties.map((p) => [p.name, p.schema as VovkJSONSchemaBase])),
+            properties: Object.fromEntries(pathProperties.map((p) => [p.name, getParameterSchema(p)])),
             required: pathProperties.filter((p) => p.required).map((p) => p.name),
           }
         : null;
@@ -262,14 +277,24 @@ export function openAPIToVovkSchema({
       // the clients pick the encoding from the body's own x-contentType, as for a procedure that takes several
       const body: VovkJSONSchemaBase | null =
         bodySchemas.length > 1 ? { anyOf: bodySchemas, 'x-contentType': bodyContentTypes } : (bodySchemas[0] ?? null);
-      const queryStyles = pickStyles(queryProperties.map((p) => [p.name, p]));
+      const queryStyles = pickStyles(
+        queryProperties.map((p) => [
+          p.name,
+          {
+            style: p.style,
+            explode: p.explode,
+            json: isJSONMediaType(mediaTypeEssence(getParameterMedia(p)[0] ?? '')),
+          },
+        ])
+      );
       // OpenAPI applies a style to an urlencoded body only
       const formEncoding = Object.entries(requestBodyContent).find(
         ([mediaType]) => mediaTypeEssence(mediaType) === 'application/x-www-form-urlencoded'
       )?.[1]?.encoding;
       const formStyles = pickStyles(Object.entries(formEncoding ?? {}));
       const pickResponseSchema = makeResponseSchemaPicker(operation, openAPIObject);
-      const output = pickResponseSchema(['application/json'], '+json');
+      // */* is what springdoc writes for a controller that names no media type
+      const output = pickResponseSchema(['application/json'], '+json') ?? pickResponseSchema(['*/*']);
       const iteration = pickResponseSchema(JSON_LINES_MEDIA_TYPES);
 
       if (errorMessageKey) {

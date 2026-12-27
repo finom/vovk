@@ -55,10 +55,24 @@ const canParseURL = (value: string) => {
 // Zod's duration, which also takes a fraction of a second (PT0.5S)
 const ZOD_DURATION = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
 
+// Valibot's isoDateTime() and isoTime() take no time zone and no seconds, ArkType's string.date.iso a date alone
+const ZONE = '(?:Z|[+-]\\d{2}(?::?\\d{2})?)?';
+const LOCAL_TIME = `(?:[01]\\d|2[0-3])(?::[0-5]\\d(?::(?:[0-5]\\d|60)(?:[.,]\\d+)?)?)?${ZONE}`;
+const ISO_TIME = new RegExp(`^${LOCAL_TIME}$`, 'i');
+const ISO_DATE_TIME = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})(?:[T ]${LOCAL_TIME})?$`, 'i');
+// a letter outside ASCII, which Zod's unicodeEmail takes
+const UNICODE_EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u;
+
 // Zod's z.url() takes what the URL parser takes, such as an IRI host or a space in the path, and z.iso.duration() a
-// fraction of a second: a value that either ajv-formats or Zod takes passes
+// fraction of a second: a value that either ajv-formats or the validation library takes passes
 const widenFormats = (ajv: Ajv) => {
-  const { uri, duration } = ajv.formats;
+  const { uri, duration, date, time, email, 'date-time': dateTime } = ajv.formats;
+  ajv.addFormat('time', (value: string) => testFormat(time, value) || ISO_TIME.test(value));
+  ajv.addFormat('date-time', (value: string) => {
+    const [, day] = ISO_DATE_TIME.exec(value) ?? [];
+    return testFormat(dateTime, value) || (day !== undefined && testFormat(date, day));
+  });
+  ajv.addFormat('email', (value: string) => testFormat(email, value) || UNICODE_EMAIL.test(value));
   ajv.addFormat('uri', (value: string) => testFormat(uri, value) || canParseURL(value));
   ajv.addFormat('duration', (value: string) => testFormat(duration, value) || ZOD_DURATION.test(value));
 };

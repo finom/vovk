@@ -98,11 +98,17 @@ type CreateFetcherOnError<T> = (
   }
 ) => void | Promise<void>;
 
+// a JSON body goes out as the +json type the procedure declares when it doesn't take application/json
+const getJSONContentType = (declared: string[]) =>
+  declared.some((type) => ['application/json', 'application/*', '*/*'].includes(type))
+    ? 'application/json'
+    : (declared.find(isJSONMediaType) ?? 'application/json');
+
 // a string goes out raw as the text type the procedure declares, e.g. application/jsonl; with JSON declared, or
 // nothing, it's a JSON value; a wildcard or form type says nothing about it, so it's text/plain
 const getStringBodyContentType = (declared: string[]) =>
   declared.find((type) => !type.includes('*') && !FORM_MEDIA_TYPES.includes(type) && !isJSONMediaType(type)) ??
-  (!declared.length || declared.some(isJSONMediaType) ? 'application/json' : 'text/plain');
+  (!declared.length || declared.some(isJSONMediaType) ? getJSONContentType(declared) : 'text/plain');
 
 // spelled out, so the declaration a client bundle ships imports nothing from the server side of the package
 type CreatedFetcher<T> = VovkFetcher<VovkFetcherOptions<T>> & {
@@ -190,7 +196,7 @@ export function createFetcher<T>({
               ? getStringBodyContentType(declaredContentTypes)
               : isBinary
                 ? getBinaryContentType(body instanceof Blob ? body.type : '', declaredContentTypes)
-                : 'application/json';
+                : getJSONContentType(declaredContentTypes);
       const resolvedFileName = body instanceof File ? body.name : undefined;
 
       const defaultHeaders: Record<string, string> = {
@@ -212,7 +218,7 @@ export function createFetcher<T>({
       if (body instanceof FormData || body instanceof URLSearchParams || isBinary) {
         requestInit.body = body as BodyInit;
       } else if (typeof body === 'string') {
-        requestInit.body = resolvedContentType === 'application/json' ? JSON.stringify(body) : body;
+        requestInit.body = isJSONMediaType(resolvedContentType ?? '') ? JSON.stringify(body) : body;
       } else if (hasBody) {
         requestInit.body = JSON.stringify(body);
       }

@@ -33,6 +33,7 @@ export default class RealtimeController {
         },
         body: fd,
       });
+      if (!r.ok) throw new Error(`OpenAI answered ${r.status}`);
       // Send back the SDP we received from the OpenAI REST API
       const sdp = await r.text();
       return { sdp };

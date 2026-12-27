@@ -41,7 +41,7 @@ export namespace Types {
           <% for (const [handlerName, handlerSchema] of Object.entries(controllerSchema.handlers)) { %>
             <% const { body, query, params, output, iteration } = handlerSchema.validation ?? {};
             // a form, text or binary body has the type vovk gives it
-            const isJSONBody = (body?.['x-contentType'] ?? ['application/json']).every((contentType) => contentType === 'application/json'); %>
+            const isJSONBody = (body?.['x-contentType'] ?? ['application/json']).every((contentType) => contentType === 'application/json' || contentType.endsWith('+json')); %>
             export namespace <%= handlerNamespaces.get(controllerSchema).get(handlerName) %> {
               <%- t.compileJSONSchemaToTypeScriptType(body, 'Body', components, { direction: isJSONBody ? 'request' : undefined }) %>
               <%- t.compileJSONSchemaToTypeScriptType(query, 'Query') %>

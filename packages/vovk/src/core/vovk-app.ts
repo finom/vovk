@@ -126,7 +126,7 @@ const isNextNavigationError = (error: unknown) => {
 };
 
 // the headers option of a route describes its successful answer: these say what that body is and how long to cache it
-const BODY_AND_CACHE_HEADERS = new Set([
+const BODY_HEADERS = new Set([
   'content-type',
   'content-length',
   'content-encoding',
@@ -135,15 +135,11 @@ const BODY_AND_CACHE_HEADERS = new Set([
   'content-range',
   'content-location',
   'content-md5',
-  'cache-control',
-  'cdn-cache-control',
-  'vercel-cdn-cache-control',
-  'surrogate-control',
-  'age',
-  'etag',
-  'last-modified',
-  'expires',
 ]);
+const CACHE_HEADERS = new Set(['cache-control', 'surrogate-control', 'age', 'etag', 'last-modified', 'expires']);
+
+// a CDN has a header of its own, as vercel-cdn-cache-control or cloudflare-cdn-cache-control
+const isCacheHeader = (name: string) => CACHE_HEADERS.has(name) || name.endsWith('cdn-cache-control');
 
 class VovkApp {
   private static getHeadersFromDecoratorOptions(options?: DecoratorOptions): Record<string, string> {
@@ -167,14 +163,19 @@ class VovkApp {
   // the other headers of the route, as the CORS ones and content-security-policy, stay on an error answer
   private static getErrorHeaders(options?: DecoratorOptions): Record<string, string> {
     const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options)).filter(
-      ([name]) => !BODY_AND_CACHE_HEADERS.has(name)
+      ([name]) => !BODY_HEADERS.has(name) && !isCacheHeader(name)
     );
     return { ...Object.fromEntries(routeHeaders), 'x-content-type-options': 'nosniff' };
   }
 
   // fetch() and Response.redirect() responses have immutable headers, a copy takes the extra headers then
   private static withHeaders(response: Response, headers: Record<string, string>) {
-    const missing = Object.entries(headers).filter(([key]) => !response.headers.has(key));
+    const missing = Object.entries(headers)
+      // the cache headers of a route are for its successful answer, a returned 401 or 503 goes without
+      .filter(([key]) => !response.headers.has(key) && !(response.status >= 400 && isCacheHeader(key)));
+    // a stream varies on Accept, and a route may name more headers its answer depends on
+    const vary = response.headers.get('vary');
+    if (vary && headers.vary) missing.push(['vary', `${vary}, ${headers.vary}`]);
     if (!missing.length) return response;
     try {
       for (const [key, value] of missing) response.headers.set(key, value);
@@ -769,14 +770,12 @@ class VovkApp {
             typeof (result as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function'));
 
       if (isIterator) {
-        const responder = new JSONLinesResponder(
-          req,
-          ({ headers, readableStream }) =>
-            new Response(readableStream, {
-              // a stream is 200 unless the route sets its status
-              status: staticMethod._options?.status,
-              headers: { ...headersFromDecoratorOptions, ...headers },
-            })
+        const responder = new JSONLinesResponder(req, ({ headers, readableStream }) =>
+          VovkApp.withHeaders(
+            // a stream is 200 unless the route sets its status
+            new Response(readableStream, { status: staticMethod._options?.status, headers }),
+            headersFromDecoratorOptions
+          )
         );
         responder._onError = (error) => void VovkApp.callOnError(onError, error, req);
 

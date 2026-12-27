@@ -782,6 +782,28 @@ await describe('vovk generate in a project without Next.js', async () => {
     assert.ok(readme.includes(`\n# Install the package\n${installCommand}\n`), readme);
   });
 
+  await it('Writes the URLs the client calls into the README', async () => {
+    const cases: [object, string][] = [
+      [{}, 'https://example.com/api/admin/users/{id}'],
+      [{ origin: 'https://admin.example.com' }, 'https://admin.example.com/api/admin/users/{id}'],
+      [{ rootEntry: 'backend' }, 'https://example.com/backend/admin/users/{id}'],
+      [{ segmentNameOverride: '' }, 'https://example.com/api/users/{id}'],
+    ];
+    for (const [admin, url] of cases) {
+      await createProject(projectDir, {
+        'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+        'vovk.config.mjs': configFile({
+          composedClient: { prettifyClient: false },
+          outputConfig: { origin: 'https://example.com', segments: { admin } },
+        }),
+        '.vovk-schema/admin.json': segmentSchema('admin', 'AdminRPC'),
+      });
+      await runCLI(['generate', '--from', 'readme', '--out', 'dist_readme'], { cwd: projectDir });
+      const readme = await read('dist_readme/README.md');
+      assert.ok(readme.includes(`\`GET ${url}\``), readme);
+    }
+  });
+
   await it('Replaces the files it generated before', async () => {
     const schemaWith = (handlerName: string) => ({
       ...userSegmentSchema,
