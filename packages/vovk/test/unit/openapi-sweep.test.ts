@@ -1,7 +1,7 @@
-import { deepStrictEqual, match, ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, match, ok, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import type { OpenAPIObject } from 'openapi3-ts/oas31';
-import { HttpException, initSegment, operation, post, procedure, type VovkSchema } from 'vovk';
+import { deriveTools, HttpException, initSegment, operation, post, procedure, type VovkSchema } from 'vovk';
 import { createRPC } from 'vovk/create-rpc';
 import {
   createCodeSamples,
@@ -80,14 +80,41 @@ describe('OpenAPI mixin — refs', () => {
     }
   });
 
-  it('Puts the schema a ref into a component points to in its place, a loop of them too', () => {
-    const body = (ref: string) =>
-      handlerOf({
-        paths: { '/a': { post: jsonBody({ type: 'object', properties: { x: { $ref: ref } } }) } },
-        components: { schemas: { User: user, Node: node } },
-      }).validation?.body?.properties?.x;
-    deepStrictEqual(body('#/components/schemas/User/properties/tag'), { type: 'string' });
-    deepStrictEqual(body('#/components/schemas/Node/properties/children'), { type: 'array', items: {} });
+  it('Makes a component of the schema a ref into a component points to', () => {
+    const document = (ref: string) => ({
+      paths: { '/a': { post: jsonBody({ type: 'object', properties: { x: { $ref: ref } } }) } },
+      components: { schemas: { User: user, Node: node, User_tag: { type: 'number' } } },
+    });
+    const { segments } = readMixin(document('#/components/schemas/User/properties/tag'));
+    const { body } = segments.test.controllers.TestAPI.handlers.op.validation ?? {};
+    deepStrictEqual(body?.properties?.x, { $ref: '#/$defs/User_tag_2', 'x-tsType': 'Mixins.Test.UserTag2' });
+    deepStrictEqual(body?.$defs, { User_tag_2: { type: 'string' } });
+    deepStrictEqual(segments.test.meta?.openAPIObject?.components?.schemas?.User_tag_2, { type: 'string' });
+
+    const looped = handlerOf(document('#/components/schemas/Node/properties/children')).validation?.body;
+    deepStrictEqual(looped?.$defs?.Node_children, {
+      type: 'array',
+      items: { $ref: '#/$defs/Node_children', 'x-tsType': 'Mixins.Test.NodeChildren' },
+    });
+    // a ref to nothing takes anything
+    strictEqual(
+      'x-tsType' in
+        (handlerOf(document('#/components/schemas/User/properties/no')).validation?.body?.properties?.x ?? {}),
+      false
+    );
+  });
+
+  it('Keeps entities that refer to each other small', () => {
+    // as a bundler joins them when only one of them is a component
+    const names = Array.from({ length: 30 }, (_, i) => `e${i}`);
+    const link = (name: string) => ({ $ref: `#/components/schemas/Root/properties/${name}` });
+    const entity = { type: 'object', properties: Object.fromEntries(names.map((name) => [name, link(name)])) };
+    const Root = { type: 'object', properties: Object.fromEntries(names.map((name) => [name, entity])) };
+    const schema = readMixin({
+      paths: { '/a': { post: jsonBody({ $ref: '#/components/schemas/Root' }) } },
+      components: { schemas: { Root } },
+    });
+    ok(JSON.stringify(schema).length < 500_000);
   });
 });
 
@@ -136,15 +163,111 @@ describe('OpenAPI mixin — media types', () => {
     strictEqual(await request.text(), '{"title":"a"}');
   });
 
-  it('Types a */* response, after a JSON one', () => {
+  it('Types a */* response, after a JSON one, unless it is text or a file', () => {
     const outputOf = (content: object) =>
       handlerOf({ paths: { '/a': { get: { responses: { 200: { description: 'ok', content } } } } } }).validation
         ?.output;
-    deepStrictEqual(outputOf({ '*/*': { schema: { type: 'string' } } }), { type: 'string' });
+    deepStrictEqual(outputOf({ '*/*': { schema: { type: 'number' } } }), { type: 'number' });
+    strictEqual(outputOf({ '*/*': { schema: { type: 'string' } } }), undefined);
+    strictEqual(outputOf({ '*/*': { schema: { type: 'string', format: 'binary' } } }), undefined);
     deepStrictEqual(
       outputOf({ '*/*': { schema: { type: 'string' } }, 'application/json': { schema: { type: 'number' } } }),
       { type: 'number' }
     );
+  });
+});
+
+describe('OpenAPI mixin — bodies', () => {
+  const requestFor = async (content: object, body: unknown) => {
+    const { request } = await callMixin(
+      { paths: { '/a': { put: { requestBody: { content }, responses: {} } } } },
+      { body }
+    );
+    return [request.headers.get('content-type'), await request.text()];
+  };
+  const bodyOf = (requestBody: object) =>
+    handlerOf({ paths: { '/a': { put: { requestBody, responses: {} } } } }).validation?.body;
+
+  it('Go out under the type the document declares, with or without a schema', async () => {
+    const order = { schema: { type: 'object', properties: { id: { type: 'number' } } } };
+    deepStrictEqual(await requestFor({ 'application/xml': order }, '<a/>'), ['application/xml', '<a/>']);
+    deepStrictEqual(await requestFor({ 'text/csv': {} }, 'a,b'), ['text/csv', 'a,b']);
+    deepStrictEqual(await requestFor({ 'image/png': {} }, new Uint8Array([65])), ['image/png', 'A']);
+    deepStrictEqual(await requestFor({ 'application/octet-stream': {} }, new Uint8Array([65])), [
+      'application/octet-stream',
+      'A',
+    ]);
+    deepStrictEqual(await requestFor({ '*/*': order }, { id: 1 }), ['application/json', '{"id":1}']);
+    strictEqual(bodyOf({ content: { 'application/xml': order } })?.['x-tsType'], 'string');
+    strictEqual(bodyOf({ content: { 'application/json': {} } })?.['x-tsType'], '{} | null');
+    // a type nobody needs next to JSON adds nothing
+    deepStrictEqual(bodyOf({ content: { 'application/json': order, 'text/json': order } })?.['x-contentType'], [
+      'application/json',
+    ]);
+  });
+
+  it('Have a file for a string with a binary contentMediaType', () => {
+    const file = { type: 'string', contentMediaType: 'application/octet-stream' };
+    const schema = {
+      type: 'object',
+      properties: { file, encoded: { ...file, contentEncoding: 'base64' }, more: { type: 'array', items: file } },
+    };
+    strictEqual(
+      bodyOf({ content: { 'multipart/form-data': { schema } } })?.['x-tsType'],
+      'FormData | { file?: Blob; encoded?: string; more?: Blob[] }'
+    );
+  });
+});
+
+describe('OpenAPI mixin — servers', () => {
+  const get = { operationId: 'op', responses: {} };
+  const urlOf = async (document: object) => (await callMixin(document, {})).request.url;
+
+  it('Calls the server a path or an operation has of its own', async () => {
+    const uploads = [{ url: 'https://uploads.example.com' }];
+    strictEqual(
+      await urlOf({ paths: { '/a': { get: { ...get, servers: uploads } } } }),
+      'https://uploads.example.com/a'
+    );
+    strictEqual(await urlOf({ paths: { '/a': { get, servers: uploads } } }), 'https://uploads.example.com/a');
+    strictEqual(await urlOf({ paths: { '/a': { get, servers: [{ url: '/v2' }] } } }), 'https://api.example.com/v2/a');
+    strictEqual(
+      await urlOf({ servers: undefined, paths: { '/a': { get, servers: uploads } } }),
+      'https://uploads.example.com/a'
+    );
+    throws(() => readMixin({ servers: undefined, paths: { '/a': { get } } }), /API root URL is required/);
+  });
+
+  it('Calls the apiRoot of the config whatever server the operation has', () => {
+    const schema = openAPIToVovkSchema({
+      apiRoot: 'https://proxy.example.com',
+      source: {
+        object: {
+          openapi: '3.1.0',
+          info: { title: 'Test', version: '1' },
+          paths: { '/a': { get, servers: [{ url: 'https://uploads.example.com' }] } },
+        } as OpenAPIObject,
+      },
+      getModuleName: () => 'TestAPI',
+      getMethodName: () => 'op',
+      segmentName: 'test',
+    });
+    strictEqual(schema.segments.test.controllers.TestAPI.handlers.op.misc?.apiRoot, undefined);
+  });
+});
+
+describe('OpenAPI mixin — tools', () => {
+  it('Have an output schema whose refs lead somewhere', () => {
+    const Item = { type: 'object', properties: { name: { type: 'string' } } };
+    const content = { 'application/json': { schema: { $ref: '#/components/schemas/Item' } } };
+    const schema = readMixin({
+      paths: { '/a': { get: { summary: 'Get', responses: { 200: { description: 'ok', content } } } } },
+      components: { schemas: { Item } },
+    });
+    const TestAPI = createRPC(schema, 'test', 'TestAPI');
+    const [tool] = deriveTools({ modules: { TestAPI } as never });
+    const output = tool.outputSchema?.['~standard'].jsonSchema.output({ target: 'draft-2020-12' });
+    deepStrictEqual([output?.$ref, output?.$defs], ['#/$defs/Item', { Item }]);
   });
 });
 
@@ -158,7 +281,7 @@ describe('OpenAPI mixin — error message', () => {
 
   it('Is a string when the API sends a list', async () => {
     strictEqual(await messageFor({ detail: [{ msg: 'not a number' }] }), '[{"msg":"not a number"}]');
-    strictEqual(await messageFor({ message: ['a', 'b'], error: 'Bad Request' }), '["a","b"]');
+    strictEqual(await messageFor({ message: ['a', 'b'], error: 'Bad Request' }), 'a, b');
     strictEqual(await messageFor({ detail: 'Item not found' }), 'Item not found');
     match(await messageFor({}), /^Unknown error/);
   });
@@ -256,6 +379,26 @@ describe('Code samples', () => {
       const value = Number(new RegExp(`${name}: (-?[\\d.]+)`).exec(ts)?.[1]);
       ok(schema.safeParse(value).success, `${name}: ${value}`);
     }
+  });
+
+  it('Follow a percent-encoded $ref', () => {
+    const { ts } = createCodeSamples({
+      handlerName: 'save',
+      handlerSchema: {
+        path: '',
+        httpMethod: 'POST',
+        validation: {
+          body: {
+            $ref: '#/$defs/Page%5BUser%5D',
+            $defs: { 'Page[User]': { type: 'object', properties: { total: { type: 'number' } } } },
+          } as never,
+        },
+      },
+      controllerSchema: { rpcModuleName: 'PageRPC', prefix: '', handlers: {} } as never,
+      package: { name: 'app' },
+      config: {},
+    });
+    ok(ts.includes('total: 0'), ts);
   });
 
   it('Fill the form of a body that is a $ref', () => {

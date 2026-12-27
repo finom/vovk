@@ -141,6 +141,8 @@ export type RouteHandler = ((
   _options?: DecoratorOptions;
   // the maxBodySize option of the procedure
   _maxBodySize?: number;
+  // the content types the procedure declares
+  _contentType?: string[];
   // the class whose HTTP decorator made the route, and its member
   _controller?: VovkController;
   _propertyKey?: string;

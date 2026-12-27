@@ -277,7 +277,8 @@ const validate = ({
   target: VovkAjvConfig['target'] | undefined;
 }) => {
   // a falsy value is checked, but no value and binary data are not
-  if (input === undefined || !schema || input instanceof Blob) return;
+  const isBinary = input instanceof Blob || input instanceof ArrayBuffer || ArrayBuffer.isView(input);
+  if (input === undefined || !schema || isBinary) return;
   const schemaTarget = schema.$schema?.includes('://json-schema.org/draft-07/schema') ? 'draft-07' : 'draft-2020-12';
   const isForm = input instanceof FormData || input instanceof URLSearchParams;
   // a URL carries the query and params as strings

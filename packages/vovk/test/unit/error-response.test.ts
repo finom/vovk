@@ -481,6 +481,27 @@ describe('Cache headers of a route', () => {
     strictEqual((await request('ownCache')).headers.get('cache-control'), 'max-age=5');
   });
 
+  it('Keep no-store on an error, and Vary once on a Response sent twice', async () => {
+    const reused = new Response(null, { status: 404, headers: { vary: 'Accept' } });
+    class PrivateController {
+      static missing = () => reused;
+      static thrown = () => {
+        throw new HttpException(HttpStatus.NOT_FOUND, 'gone');
+      };
+    }
+    for (const name of ['missing', 'thrown'] as const) {
+      get(name, { headers: { 'cache-control': 'private, no-store', vary: 'Origin, accept' } })(PrivateController, name);
+    }
+    const handlers = initSegment({ segmentName: 'private', controllers: { PrivateRPC: PrivateController } });
+    const send = (path: string) =>
+      handlers.GET(new Request('http://localhost/api'), { params: Promise.resolve({ vovk: [path] }) });
+    await send('missing');
+    const response = await send('missing');
+    strictEqual(response.headers.get('vary'), 'Accept, Origin');
+    strictEqual(response.headers.get('cache-control'), 'private, no-store');
+    strictEqual((await send('thrown')).headers.get('cache-control'), 'private, no-store');
+  });
+
   it('Come with a Vary: Accept on a stream, next to what the route varies on', async () => {
     const response = await request('stream');
     strictEqual(response.headers.get('vary'), 'Accept, Cookie');

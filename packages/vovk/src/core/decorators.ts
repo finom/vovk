@@ -67,7 +67,7 @@ const assignSchema = ({
     _sourceMethod?: Member & { _getSchema?: (controller: VovkController) => VovkHandlerSchema };
     schema?: VovkHandlerSchema;
     _serverMeta?: Record<string, unknown>;
-    definition?: { maxBodySize?: number };
+    definition?: { maxBodySize?: number; contentType?: string[] };
     fn?: unknown;
   };
 
@@ -121,6 +121,7 @@ const assignSchema = ({
   } as RouteHandler;
   route._options = options;
   route._maxBodySize = member.definition?.maxBodySize;
+  route._contentType = member.definition?.contentType;
   route._controller = controller;
   route._propertyKey = propertyKey;
   methods[path] = route;

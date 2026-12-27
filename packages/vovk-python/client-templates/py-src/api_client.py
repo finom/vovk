@@ -514,7 +514,7 @@ class ApiClient:
         # an OpenAPI mixin sends its query and an urlencoded body in the styles its document declares
         is_mixin = misc.get('isOpenAPIMixin') is True
         default_root, segment_path = self._segment_base(segment_name)
-        url = self._join_url(api_root or default_root, segment_path, controller.get('prefix') or '', handler['path'])
+        url = self._join_url(api_root or misc.get('apiRoot') or default_root, segment_path, controller.get('prefix') or '', handler['path'])
 
         return self.make_api_request(
             url=url,

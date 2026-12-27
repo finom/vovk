@@ -2,6 +2,7 @@ import { readableStreamToAsyncIterable } from '../client/default-stream-handler.
 import { getOwn } from '../core/get-served-handlers.js';
 import { HttpException } from '../core/http-exception.js';
 import { JSONLinesResponder } from '../core/json-lines-responder.js';
+import { reattachMixinDefs } from '../openapi/openapi-to-vovk-schema/apply-components-schemas.js';
 import type { VovkController, VovkHandlerSchema, VovkSegmentSchema } from '../types/core.js';
 import type { VovkRequest } from '../types/request.js';
 import type { StandardToolV0 } from '../types/standard-tool.js';
@@ -22,7 +23,7 @@ type Handler = ((...args: unknown[]) => unknown) & {
   isRPC?: boolean;
   schema?: VovkHandlerSchema;
   _serverMeta?: Record<string, unknown>;
-  segmentSchema?: Pick<VovkSegmentSchema, 'segmentType'>;
+  segmentSchema?: VovkSegmentSchema;
   definition?: Parameters<typeof procedure>[0];
 };
 
@@ -205,9 +206,14 @@ const makeTool = <TOutput, TFormattedOutput>({
             params: schema?.validation?.params,
           },
         });
+  const { segmentSchema } = handler;
+  const output = schema?.validation?.output;
   const outputSchema =
     definition?.output ??
-    (schema?.validation?.output ? jsonSchemaToJSONSchemaOnlySpec({ jsonSchema: schema.validation.output }) : undefined);
+    (output
+      ? // the output of a mixin refers to the components its segment keeps
+        jsonSchemaToJSONSchemaOnlySpec(() => (segmentSchema && reattachMixinDefs(output, segmentSchema)) ?? output)
+      : undefined);
 
   // the input is untrusted, as the model wrote it: the procedure validates it
   const execute = async (input: unknown): Promise<TFormattedOutput> => {

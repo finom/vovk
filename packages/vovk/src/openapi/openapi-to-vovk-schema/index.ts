@@ -15,10 +15,13 @@ import { type HttpMethod, VovkSchemaIdEnum } from '../../types/enums.js';
 import type { VovkJSONSchemaBase } from '../../types/json-schema.js';
 import type { ContentType } from '../../types/validation.js';
 import { resolveLocalRef } from '../../utils/map-json-schema-refs.js';
-import { isJSONMediaType, JSON_LINES_MEDIA_TYPES } from '../../utils/media-types.js';
+import { FORM_MEDIA_TYPES, isJSONMediaType, isTextMediaType, JSON_LINES_MEDIA_TYPES } from '../../utils/media-types.js';
 import { applyComponentsSchemas } from './apply-components-schemas.js';
+import { hoistDeepRefs } from './hoist-deep-refs.js';
 import { inlineRefs } from './inline-refs.js';
+import { mapDocumentSchemas } from './map-document-schemas.js';
 import { mapSubschemas, SUBSCHEMA_MAP_KEYWORDS } from './map-subschemas.js';
+import { markBinaryStrings } from './mark-binary-strings.js';
 import { normalizeOpenAPI30 } from './normalize-openapi-30.js';
 import { normalizeSwagger2 } from './normalize-swagger-2.js';
 import { pruneComponentsSchemas } from './prune-components-schemas.js';
@@ -34,6 +37,10 @@ const BODY_CONTENT_TYPES: ContentType[] = [
   'text/plain',
   'application/octet-stream',
 ];
+
+const NO_API_ROOT = 'API root URL is required in OpenAPI configuration';
+
+const getTypes = (schema: unknown): unknown[] => [(schema as { type?: unknown } | null | undefined)?.type].flat();
 
 const mediaTypeEssence = (mediaType: string) => mediaType.split(';')[0].trim().toLowerCase();
 
@@ -95,15 +102,34 @@ function makeResponseSchemaPicker(operation: OperationObject, openAPIObject: Ope
 // one schema per body content type; media type parameters are ignored and a `+json` media type is a JSON body under its
 // own name
 function pickBodySchemas(content: ContentObject): VovkJSONSchemaBase[] {
-  const media = Object.entries(content).flatMap(([mediaType, mediaTypeObject]) =>
-    mediaTypeObject?.schema ? [{ essence: mediaTypeEssence(mediaType), schema: mediaTypeObject.schema }] : []
-  );
-  return BODY_CONTENT_TYPES.flatMap((contentType) => {
-    const match =
-      media.find(({ essence }) => essence === contentType) ??
-      (contentType === 'application/json' ? media.find(({ essence }) => essence.endsWith('+json')) : undefined);
-    return match ? [{ ...(match.schema as VovkJSONSchemaBase), 'x-contentType': [match.essence as ContentType] }] : [];
+  const media = Object.entries(content).map(([mediaType, mediaTypeObject]) => {
+    const essence = mediaTypeEssence(mediaType);
+    const schema = mediaTypeObject?.schema as VovkJSONSchemaBase | undefined;
+    // */* takes anything, a file or else JSON; application/*+json is no type to send
+    if (essence === '*/*') {
+      return { essence: schema?.format === 'binary' ? 'application/octet-stream' : 'application/json', schema };
+    }
+    return { essence: isJSONMediaType(essence) && essence.includes('*') ? 'application/json' : essence, schema };
   });
+  const known = BODY_CONTENT_TYPES.flatMap(
+    (contentType) =>
+      media.find(({ essence }) => essence === contentType) ??
+      (contentType === 'application/json' ? media.find(({ essence }) => essence.endsWith('+json')) : undefined) ??
+      []
+  );
+  // a type such as application/xml or image/png counts when the body has none of the known ones
+  return (known.length ? known : media).map(({ essence, schema }) => ({
+    ...toBodySchema(essence, schema),
+    'x-contentType': [essence as ContentType],
+  }));
+}
+
+// text and bytes go out as they are, whatever the schema says they hold
+function toBodySchema(mediaType: string, schema: VovkJSONSchemaBase | undefined): VovkJSONSchemaBase {
+  if (isJSONMediaType(mediaType)) return schema ?? {};
+  if (FORM_MEDIA_TYPES.includes(mediaType)) return schema ?? { type: 'object' };
+  if (schema?.type === 'string') return schema;
+  return isTextMediaType(mediaType) ? { type: 'string' } : { type: 'string', format: 'binary' };
 }
 
 function getTsTypeString(contentType: ContentType[], schema: VovkJSONSchemaBase): string {
@@ -115,10 +141,8 @@ function getTsTypeString(contentType: ContentType[], schema: VovkJSONSchemaBase)
           return ['FormData', schemaToTsType(schema)];
         case 'application/x-www-form-urlencoded':
           return ['FormData', 'URLSearchParams', schemaToTsType(schema)];
-        case 'text/plain':
-          return ['string'];
         default:
-          return ['Blob', 'ArrayBuffer', 'Uint8Array'];
+          return isTextMediaType(ct) ? ['string'] : ['Blob', 'ArrayBuffer', 'Uint8Array'];
       }
     })
   );
@@ -127,7 +151,11 @@ function getTsTypeString(contentType: ContentType[], schema: VovkJSONSchemaBase)
 
 // a form, text or binary body also takes the JS types the client sends; a JSON body is typed from its schema only
 function withBodyTsType(body: VovkJSONSchemaBase, contentTypes: ContentType[]): VovkJSONSchemaBase {
-  if (contentTypes.every(isJSONMediaType)) return body;
+  if (contentTypes.every(isJSONMediaType)) {
+    // a body of any JSON: the input type drops one that is unknown
+    const { 'x-contentType': _contentType, $defs: _defs, ...schema } = body;
+    return Object.keys(schema).length ? body : { ...body, 'x-tsType': '{} | null' };
+  }
   return { ...body, 'x-tsType': getTsTypeString(contentTypes, body) };
 }
 
@@ -187,12 +215,18 @@ export function openAPIToVovkSchema({
   if (String((openAPIObject as { swagger?: unknown }).swagger).startsWith('2.')) {
     openAPIObject = normalizeSwagger2(openAPIObject);
   }
-  if (String(openAPIObject.openapi).startsWith('3.0')) openAPIObject = normalizeOpenAPI30(openAPIObject);
-  const forceApiRoot = apiRoot || resolveServerURL(openAPIObject.servers?.[0]);
-
-  if (!forceApiRoot) {
-    throw new Error('API root URL is required in OpenAPI configuration');
-  }
+  openAPIObject = hoistDeepRefs(openAPIObject);
+  openAPIObject = String(openAPIObject.openapi).startsWith('3.0')
+    ? normalizeOpenAPI30(openAPIObject)
+    : mapDocumentSchemas(openAPIObject, markBinaryStrings);
+  const documentRoot = apiRoot || resolveServerURL(openAPIObject.servers?.[0]);
+  // a path or an operation may live on a server of its own, as the uploads of GitHub's API do
+  const getOwnRoot = (servers: ServerObject[] | undefined) => {
+    const url = apiRoot ? undefined : resolveServerURL(servers?.[0]);
+    // a relative URL starts at the document's server
+    const isRelative = !!url && !!documentRoot && !URL.canParse(url) && URL.canParse(url, documentRoot);
+    return isRelative ? new URL(url, documentRoot).href : url;
+  };
 
   const { paths, ...noPathsOpenAPIObject } = openAPIObject;
   const schema: VovkSchema = {
@@ -204,7 +238,7 @@ export function openAPIToVovkSchema({
         segmentName,
         segmentType: 'mixin',
         controllers: {},
-        forceApiRoot,
+        forceApiRoot: documentRoot,
         meta: {
           openAPIObject: noPathsOpenAPIObject,
         },
@@ -250,6 +284,10 @@ export function openAPIToVovkSchema({
         );
       }
 
+      const ownRoot = getOwnRoot(operation.servers ?? pathItem.servers);
+      if (!documentRoot && !ownRoot) throw new Error(NO_API_ROOT);
+      segment.forceApiRoot ??= ownRoot;
+
       const operationParameters = inlineRefs<ParameterObject[]>(operation.parameters ?? [], openAPIObject) ?? [];
       const isRedefined = (p: ParameterObject) => operationParameters.some((o) => o.name === p.name && o.in === p.in);
       // a path-level parameter applies to every operation of the path unless the operation redefines it
@@ -271,7 +309,8 @@ export function openAPIToVovkSchema({
           }
         : null;
 
-      const requestBodyContent = inlineRefs<RequestBodyObject>(operation.requestBody, openAPIObject)?.content ?? {};
+      const requestBody = inlineRefs<RequestBodyObject>(operation.requestBody, openAPIObject);
+      const requestBodyContent = requestBody?.content ?? {};
       const bodySchemas = pickBodySchemas(requestBodyContent);
       const bodyContentTypes = bodySchemas.flatMap((s) => s['x-contentType'] ?? []);
       // the clients pick the encoding from the body's own x-contentType, as for a procedure that takes several
@@ -294,7 +333,10 @@ export function openAPIToVovkSchema({
       const formStyles = pickStyles(Object.entries(formEncoding ?? {}));
       const pickResponseSchema = makeResponseSchemaPicker(operation, openAPIObject);
       // */* is what springdoc writes for a controller that names no media type
-      const output = pickResponseSchema(['application/json'], '+json') ?? pickResponseSchema(['*/*']);
+      const wildcardOutput = pickResponseSchema(['*/*']);
+      // a string there is text or a file, which the clients don't read as JSON
+      const isJSONOutput = ![resolveLocalRef(wildcardOutput, openAPIObject)].flatMap(getTypes).includes('string');
+      const output = pickResponseSchema(['application/json'], '+json') ?? (isJSONOutput ? wildcardOutput : null);
       const iteration = pickResponseSchema(JSON_LINES_MEDIA_TYPES);
 
       if (errorMessageKey) {
@@ -310,12 +352,16 @@ export function openAPIToVovkSchema({
           originalPath: path,
           ...(queryStyles && { queryStyles }),
           ...(formStyles && { formStyles }),
+          ...(body && requestBody?.required !== true && { isBodyOptional: true }),
+          ...(ownRoot && ownRoot !== documentRoot && { apiRoot: ownRoot }),
         },
       };
       handlers[handlerName] = handler;
       operations.push({ handler, slots: { query, params, body, output, iteration }, bodyContentTypes });
     }
   }
+
+  if (!segment.forceApiRoot) throw new Error(NO_API_ROOT);
 
   // Mixins types are named from the components the segment keeps, as vovk-cli declares them;
   // the closure of every operation and slot keeps each $ref resolvable

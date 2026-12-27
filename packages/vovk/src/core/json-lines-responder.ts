@@ -81,6 +81,9 @@ export class JSONLinesResponder<T> extends Responder {
 
   private reportError?: (error: unknown) => void;
 
+  // set by vovk to release the iterator a stream reads, once the client goes away
+  public _onStop?: () => void;
+
   // errors of a responder made without the request, until vovk gets it from the handler
   private unreported: unknown[] = [];
 
@@ -256,8 +259,10 @@ export class JSONLinesResponder<T> extends Responder {
 
   // the client went away, nothing more is sent and a send waiting for room returns
   private stop() {
+    if (this.closed) return;
     this.closed = true;
     this.resume();
+    this._onStop?.();
   }
 
   private readonly abort = () => {

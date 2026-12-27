@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type NPMCliPackageJson from '@npmcli/package-json';
 import { getNextDevPort } from '../dev/get-next-dev-port.mjs';
-import { getWorkspaceRoot, readPackageJson } from './install-dependencies.mjs';
+import { getLockfilePackageManager, getWorkspaceRoot, readPackageJson } from './install-dependencies.mjs';
 
 type UpdateScriptsMode = 'implicit' | 'explicit';
 
@@ -40,7 +40,8 @@ export function isYarnBerry({
 }) {
   // "yarn@4.9.2" in package.json, "yarn/4.9.2 npm/? node/v24.1.0 darwin arm64" in npm_config_user_agent
   const getYarnMajor = (spec?: string) => Number(spec?.match(/^yarn[@/](\d+)/)?.[1] ?? 0);
-  const workspaceRoot = getWorkspaceRoot(path.resolve(root));
+  // a project with a lockfile of its own is installed apart from the monorepo it lies in
+  const workspaceRoot = getLockfilePackageManager(root) ? null : getWorkspaceRoot(path.resolve(root));
   const packageManager =
     pkgJson.content.packageManager ?? (workspaceRoot ? readPackageJson(workspaceRoot)?.packageManager : undefined);
   if (packageManager) return getYarnMajor(packageManager) >= 2;

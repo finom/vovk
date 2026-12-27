@@ -478,6 +478,8 @@ The crate needs Rust 1.85 or later. Its `Cargo.toml` sets `rust-version = "1.85"
 
 For a procedure that takes `multipart/form-data`, the body is a [`reqwest::multipart::Form`](https://docs.rs/reqwest/latest/reqwest/multipart/struct.Form.html). Field names go out as written, in quotes, as browsers send them. Give files names without `"`, `\` or line breaks. reqwest escapes these with a backslash, which the server keeps in the name, and a `"` makes the form unreadable.
 
+A `POST`, `PUT` or `PATCH` procedure without a body schema has a second function, with `_json` after its name, that takes any `serde_json::Value` as the body.
+
 A function without an output schema returns a `serde_json::Value`: the parsed JSON, or `null` for an empty body. A `text/*` response, or a response of any type with a charset, is a string, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, is a string that holds its bytes in base64.
 
 A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` holds the message the server sent. `cause()` holds the `cause` key of the error body, or the whole body when it has none: a Vovk.ts server sends a `cause` only when its [error format](/response#send-the-cause) adds one. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.

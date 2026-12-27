@@ -139,7 +139,9 @@ const BODY_HEADERS = new Set([
 const CACHE_HEADERS = new Set(['cache-control', 'surrogate-control', 'age', 'etag', 'last-modified', 'expires']);
 
 // a CDN has a header of its own, as vercel-cdn-cache-control or cloudflare-cdn-cache-control
-const isCacheHeader = (name: string) => CACHE_HEADERS.has(name) || name.endsWith('cdn-cache-control');
+// no-store is as right for an error as it is for a successful answer
+const isCacheHeader = ([name, value]: [string, string]) =>
+  (CACHE_HEADERS.has(name) || name.endsWith('cdn-cache-control')) && !/\bno-store\b/i.test(value);
 
 class VovkApp {
   private static getHeadersFromDecoratorOptions(options?: DecoratorOptions): Record<string, string> {
@@ -163,7 +165,7 @@ class VovkApp {
   // the other headers of the route, as the CORS ones and content-security-policy, stay on an error answer
   private static getErrorHeaders(options?: DecoratorOptions): Record<string, string> {
     const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options)).filter(
-      ([name]) => !BODY_HEADERS.has(name) && !isCacheHeader(name)
+      (header) => !BODY_HEADERS.has(header[0]) && !isCacheHeader(header)
     );
     return { ...Object.fromEntries(routeHeaders), 'x-content-type-options': 'nosniff' };
   }
@@ -172,10 +174,13 @@ class VovkApp {
   private static withHeaders(response: Response, headers: Record<string, string>) {
     const missing = Object.entries(headers)
       // the cache headers of a route are for its successful answer, a returned 401 or 503 goes without
-      .filter(([key]) => !response.headers.has(key) && !(response.status >= 400 && isCacheHeader(key)));
+      .filter((header) => !response.headers.has(header[0]) && !(response.status >= 400 && isCacheHeader(header)));
     // a stream varies on Accept, and a route may name more headers its answer depends on
     const vary = response.headers.get('vary');
-    if (vary && headers.vary) missing.push(['vary', `${vary}, ${headers.vary}`]);
+    const varied = vary?.toLowerCase().split(/\s*,\s*/);
+    // a Response kept in a constant comes here on every request
+    const added = varied && headers.vary?.split(/\s*,\s*/).filter((name) => !varied.includes(name.toLowerCase()));
+    if (added?.length) missing.push(['vary', [vary, ...added].join(', ')]);
     if (!missing.length) return response;
     try {
       for (const [key, value] of missing) response.headers.set(key, value);
@@ -723,7 +728,7 @@ class VovkApp {
       // after x-meta, so a client can't set a key of the server meta
       reqMeta(req, serverMeta);
       req.vovk = {
-        body: () => parseBody(req),
+        body: () => parseBody(req, staticMethod._contentType),
         query: () => reqQuery(req as VovkRequest<unknown, object>),
         meta: <T = unknown>(meta?: T | null) => reqMeta<T>(req, meta),
         params: () => methodParams,
@@ -779,16 +784,27 @@ class VovkApp {
         );
         responder._onError = (error) => void VovkApp.callOnError(onError, error, req);
 
+        const iterable = result as Partial<AsyncIterable<unknown>> & Iterable<unknown>;
+        const asyncIterator = iterable[Symbol.asyncIterator]?.();
+        // the client went away: an iterator that waits for its next item, as on() of node:events, is let go at once;
+        // a generator that waits stops at its next yield
+        const release = () => void Promise.resolve(asyncIterator?.return?.()).catch(() => {});
+        responder._onStop = release;
+
         void (async () => {
           try {
             // send() waits while the client reads slower than the generator yields
-            for await (const chunk of result as AsyncGenerator<unknown>) {
+            for await (const chunk of asyncIterator ? { [Symbol.asyncIterator]: () => asyncIterator } : iterable) {
               await responder.send(chunk);
               // the client went away or a line failed: leaving the loop returns the iterator, so a generator's
               // finally runs
               if (responder.isClosed) break;
             }
           } catch (e) {
+            // a handler that waits with req.signal throws this when the client goes away
+            if (req.signal?.aborted && (e === req.signal.reason || (e as Error | null)?.name === 'AbortError')) {
+              return responder.close();
+            }
             // the outer catch already returned the response, so onError has to run here
             await VovkApp.callOnError(onError, e, req);
             // throw() doesn't report the error again
@@ -798,6 +814,8 @@ class VovkApp {
 
           return responder.close();
         })();
+        // the client was gone before the stream started
+        if (responder.isClosed) release();
         unsentBody = responder.response.body;
         await onSuccess?.(responder, req);
         return responder.response;

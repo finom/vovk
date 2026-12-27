@@ -58,7 +58,7 @@ Sets the log level: `trace`, `debug`, `info`, `warn`, `error`, `silent`. Default
 
 ### `--use-npm`, `--use-yarn`, `--use-pnpm`, `--use-bun`
 
-Sets the package manager that installs the dependencies, so `init` doesn't detect it. Without these flags, `init` takes the `packageManager` field of **package.json**, then the project's lockfile (**pnpm-lock.yaml**, **yarn.lock**, **bun.lock**, **package-lock.json**), both looked for in the project and then at the root of its monorepo, then the package manager that runs it (`pnpm dlx`, `yarn dlx`, `bunx`), and npm otherwise.
+Sets the package manager that installs the dependencies, so `init` doesn't detect it. Without these flags, `init` takes the `packageManager` field of **package.json** or the lockfile (**pnpm-lock.yaml**, **yarn.lock**, **bun.lock**, **package-lock.json**) of the project, then of the root of its monorepo, then the package manager that runs it (`pnpm dlx`, `yarn dlx`, `bunx`), and npm otherwise.
 
 ### `--skip-install`
 

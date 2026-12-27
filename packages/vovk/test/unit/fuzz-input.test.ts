@@ -77,7 +77,10 @@ await describe('Fuzzing the input boundary', async () => {
 
   await it('Counts every repeated form field and skips __proto__', async () => {
     const handlers = createHandlers('fuzz-form');
-    const nameArb = fc.oneof(fc.constantFrom('a', 'b', 'c', '__proto__', 'constructor', 'toString'), fc.string());
+    const nameArb = fc
+      .oneof(fc.constantFrom('a', 'b', 'c', '__proto__', 'constructor', 'toString'), fc.string())
+      // FormData writes a quote as %22 in a multipart body, so a name with a literal %22 comes back as a quote
+      .filter((name) => !/%(22|0a|0d)/i.test(name));
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.tuple(nameArb, valueArb), { maxLength: 20 }),

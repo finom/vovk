@@ -394,4 +394,10 @@ describe('vovk-ajv', () => {
       for (const value of values) await rejects(check(format, value), /must match format/, `${format} ${value}`);
     }
   });
+
+  it('Leaves bytes of any kind to the server, as a Blob', async () => {
+    const schema: VovkJSONSchemaBase = { type: 'string', format: 'binary' };
+    const bytes = new Uint8Array([1, 2]);
+    for (const body of [new Blob([bytes]), bytes, bytes.buffer, Buffer.from(bytes)]) await validateBody(body, schema);
+  });
 });

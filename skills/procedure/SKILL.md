@@ -349,7 +349,7 @@ Default = `application/json`. Override via `contentType`:
 | `multipart/form-data` | Parsed object with `File` fields for file inputs. | Schema-typed value, `FormData`, or `Blob`. |
 | `application/x-www-form-urlencoded` | Parsed object. | Schema-typed value, `URLSearchParams`, `FormData`, or `Blob`. |
 | `text/*` | `string`. | `string` or `Blob`. |
-| `image/*`, `video/*`, binary | `File`. | `File`, `ArrayBuffer`, `Uint8Array`, `Blob`. |
+| `image/*`, `video/*`, binary | `File`, SVG under `image/*` too. | `File`, `ArrayBuffer`, `Uint8Array`, `Blob`. |
 | `*/*` | Same as binary. | Any of above. |
 
 Wildcards allowed. Requests without matching `Content-Type` header → **415 Unsupported Media Type**.

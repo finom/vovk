@@ -134,11 +134,15 @@ function collectFields(
   const all = collect('allOf');
   const unions = [collect('anyOf'), collect('oneOf')].filter((branches) => branches.length);
   const properties: Record<string, VovkJSONSchemaBase> = { ...(resolved.properties as object) };
-  for (const branch of all) for (const [name, field] of Object.entries(branch.properties)) properties[name] ??= field;
+  for (const branch of all) {
+    for (const [name, field] of Object.entries(branch.properties)) {
+      if (!Object.hasOwn(properties, name)) properties[name] = field;
+    }
+  }
   for (const branches of unions) {
     for (const name of new Set(branches.flatMap((branch) => Object.keys(branch.properties)))) {
       if (Object.hasOwn(properties, name)) continue;
-      const fields = branches.flatMap((branch) => branch.properties[name] ?? []);
+      const fields = branches.flatMap(({ properties: own }) => (Object.hasOwn(own, name) ? [own[name]] : []));
       const variants = [...new Map(fields.map((field) => [JSON.stringify(field), field])).values()];
       properties[name] = variants.length > 1 ? { anyOf: variants } : variants[0];
     }

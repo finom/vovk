@@ -81,7 +81,7 @@ class <%- pyModuleName %>:<% if (!Object.keys(controllerSchema.handlers).length)
     // multipart record; these come last, so a call that passes headers by position keeps them
     const takesSchemalessBody = !validation?.body && ['POST', 'PUT', 'PATCH'].includes(httpMethod);
     const takesFreeFormFiles = vars.takesFreeFormFiles(validation?.body); %>
-    # <%- vars.toPythonCommentText(`${rpcModuleName}.${handlerName} ${httpMethod} \`${joinURL(...segmentBases[segmentName], controllerSchema.prefix, handlerSchema.path)}\``) %>
+    # <%- vars.toPythonCommentText(`${rpcModuleName}.${handlerName} ${httpMethod} \`${joinURL(handlerSchema.misc?.apiRoot ?? segmentBases[segmentName][0], segmentBases[segmentName][1], controllerSchema.prefix, handlerSchema.path)}\``) %>
 <%- ([
         bodyKind === 'text' ? '' : bodyKind === 'binary' ? '' : vars.convertJSONSchemaToPythonDataType({ schema: validation?.body, namespace: pyModuleName, className: `${handlerNameOriginalCapitalized}Body`, pad: 4 }),
         vars.convertJSONSchemaToPythonFilesType({ schema: validation?.body, namespace: pyModuleName, className: `${handlerNameOriginalCapitalized}Files`, pad: 4 }),

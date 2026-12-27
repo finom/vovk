@@ -37,6 +37,14 @@ await describe('getPackageManager', async () => {
     });
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'npm/11.0.0' }), 'yarn');
 
+    // a project installed on its own, as an example app in a monorepo
+    await createProject(tmpDir, {
+      'apps/web/package.json': { name: 'web' },
+      'apps/web/package-lock.json': '{}',
+      'package.json': { name: 'mono', workspaces: ['packages/*'], packageManager: 'pnpm@10.0.0' },
+    });
+    assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'yarn/4.9.2' }), 'npm');
+
     // a lockfile above a project that is in no monorepo says nothing about it
     await createProject(tmpDir, { ...files, 'package.json': { name: 'other' } });
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'npm/11.0.0' }), 'npm');

@@ -229,7 +229,7 @@ On top of the list in `SKILL.md` (which has the trailing slash, the headers and 
 - **Case.** Express matched `/Cats` and `/cats` alike; Next.js paths are case-sensitive. Report it; don't work around it.
 - **Query shape.** Express 5 parses the query with Node's `querystring`: `?a=1&a=2` is an array, `a[b]=1` and `a[]=1` stay literal keys. Express 4 (`qs`) made objects and arrays of them. `req.vovk.query()` gives arrays for repeated keys and for `a[]`, objects for `a[b]`. Put odd query cases in the record.
 - **Route order.** NestJS matched in the order methods were written, so `@Get('me')` had to come before `@Get(':id')`. In Vovk.ts a path without params wins by itself; order doesn't matter.
-- **Body size and parsers.** Express limits (`100kb` by default) and custom body parsers are gone, and a Next.js route handler has no limit. Set the old one with `maxBodySize`, in bytes: `initSegment({ controllers, maxBodySize: 102_400 })`, and `procedure({ maxBodySize })` for a route that takes more. A custom raw-body parser (webhooks) becomes `await req.text()` in a procedure without a `body` schema.
+- **Body size and parsers.** Express limits (`100kb` by default) and custom body parsers are gone, and a Next.js route handler has no limit. Set the old one with `maxBodySize`, in bytes: `initSegment({ controllers, maxBodySize: 102_400 })`, and `procedure({ maxBodySize })` for a route that takes more. A custom raw-body parser (webhooks) becomes `await req.text()` in a procedure without a `body` schema; call `await req.vovk.body()` before it, as `maxBodySize` counts a chunked body only there.
 
 ## What has no place in Next.js
 

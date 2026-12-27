@@ -73,7 +73,7 @@ export type Controllers = {
       <%- JSON.stringify(controllerSchema.rpcModuleName) %>: {
         <% for (const [handlerName, handlerSchema] of Object.entries(controllerSchema.handlers)) { %>
           <%- JSON.stringify(handlerName) %>: ((req: VovkRequest<
-            <%- getType(segment, controllerSchema, handlerName, 'body') %>,
+            <%- getType(segment, controllerSchema, handlerName, 'body') %><%- handlerSchema.misc?.isBodyOptional ? ' | undefined' : '' %>,
             <%- getType(segment, controllerSchema, handlerName, 'query') %>,
             <%- getType(segment, controllerSchema, handlerName, 'params')  %>
           >) => <%- handlerSchema.validation?.output ? `Promise<${getType(segment, controllerSchema, handlerName, 'output')}>` : handlerSchema.validation?.iteration ? `Promise<VovkStreamAsyncIterable<${getType(segment, controllerSchema, handlerName, 'iteration')}>>` : 'Promise<any>' %>) & {

@@ -1,9 +1,8 @@
 import type { OpenAPIObject } from 'openapi3-ts/oas31';
-import { mapSubschemas, mapValues } from './map-subschemas.js';
+import { mapDocumentSchemas } from './map-document-schemas.js';
+import { mapSubschemas } from './map-subschemas.js';
 
 type Node = Record<string, unknown>;
-
-const OPERATION_KEYS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
 
 const isObject = (value: unknown): value is Node => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -34,50 +33,5 @@ function toJSONSchema2020(schema: unknown): unknown {
   return rest.enum ? rest : { anyOf: [rest, { type: 'null' }] };
 }
 
-// a parameter and a media type hold a schema; a parameter, a request body and a response hold media types
-function withSchemas(value: unknown): unknown {
-  if (!isObject(value)) return value;
-  return {
-    ...value,
-    ...('schema' in value && { schema: toJSONSchema2020(value.schema) }),
-    ...(isObject(value.content) && { content: mapValues(value.content, withSchemas) }),
-  };
-}
-
-function toOperation(value: unknown): unknown {
-  if (!isObject(value)) return value;
-  return {
-    ...value,
-    ...(Array.isArray(value.parameters) && { parameters: value.parameters.map(withSchemas) }),
-    ...('requestBody' in value && { requestBody: withSchemas(value.requestBody) }),
-    ...(isObject(value.responses) && { responses: mapValues(value.responses, withSchemas) }),
-  };
-}
-
-function toPathItem(value: unknown): unknown {
-  if (!isObject(value)) return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => {
-      if (key === 'parameters' && Array.isArray(item)) return [key, item.map(withSchemas)];
-      return [key, OPERATION_KEYS.has(key) ? toOperation(item) : item];
-    })
-  );
-}
-
 // the schemas of an OpenAPI 3.0 document the importer reads, written as JSON Schema 2020-12
-export function normalizeOpenAPI30(document: OpenAPIObject): OpenAPIObject {
-  const { paths, components } = document;
-  return {
-    ...document,
-    ...(paths && { paths: mapValues(paths, toPathItem) }),
-    ...(components && {
-      components: {
-        ...components,
-        ...(components.schemas && { schemas: mapValues(components.schemas, toJSONSchema2020) }),
-        ...(components.parameters && { parameters: mapValues(components.parameters, withSchemas) }),
-        ...(components.requestBodies && { requestBodies: mapValues(components.requestBodies, withSchemas) }),
-        ...(components.responses && { responses: mapValues(components.responses, withSchemas) }),
-      },
-    }),
-  } as OpenAPIObject;
-}
+export const normalizeOpenAPI30 = (document: OpenAPIObject) => mapDocumentSchemas(document, toJSONSchema2020);

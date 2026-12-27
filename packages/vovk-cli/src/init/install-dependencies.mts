@@ -34,12 +34,10 @@ export function getWorkspaceRoot(root: string): string | null {
   return isRoot ? parent : getWorkspaceRoot(parent);
 }
 
-// the lockfile of the project or its monorepo, then the package manager that runs vovk init
-function getPackageManagerInUse({ dirs, userAgent }: { dirs: string[]; userAgent?: string }): PackageManager {
-  const lockfile = dirs
-    .map((dir) => LOCKFILES.find(([fileName]) => fs.existsSync(path.join(dir, fileName))))
-    .find((found) => found !== undefined);
-  if (lockfile) return lockfile[1];
+export const getLockfilePackageManager = (dir: string | null | undefined) =>
+  dir ? LOCKFILES.find(([fileName]) => fs.existsSync(path.join(dir, fileName)))?.[1] : undefined;
+
+function getRunningPackageManager(userAgent?: string): PackageManager {
   // npm_config_user_agent looks like "pnpm/10.4.1 npm/? node/v24.1.0 darwin arm64"
   const runner = userAgent?.split('/')[0];
   return KNOWN_PACKAGE_MANAGERS.find((name) => name === runner) ?? 'npm';
@@ -59,14 +57,14 @@ export function getPackageManager(
   if (options.useBun) return 'bun';
   const root = options.root && path.resolve(options.root);
   const workspaceRoot = root ? getWorkspaceRoot(root) : null;
+  // a project with a lockfile of its own is installed apart from the monorepo it lies in
   const packageManager = (
     options.pkgJson.content?.packageManager ??
-    (workspaceRoot ? readPackageJson(workspaceRoot)?.packageManager : undefined)
+    getLockfilePackageManager(root) ??
+    (workspaceRoot ? readPackageJson(workspaceRoot)?.packageManager : undefined) ??
+    getLockfilePackageManager(workspaceRoot)
   )?.split('@')[0];
-  if (!packageManager) {
-    const dirs = [root, workspaceRoot].filter((dir) => typeof dir === 'string');
-    return getPackageManagerInUse({ dirs, userAgent: options.userAgent });
-  }
+  if (!packageManager) return getRunningPackageManager(options.userAgent);
   // this name gets spawned, so an unknown one from package.json is not executed
   if (!KNOWN_PACKAGE_MANAGERS.includes(packageManager as PackageManager)) {
     options.log?.warn(

@@ -12,24 +12,28 @@ type JSONSchemasObject = {
   params?: VovkJSONSchemaBase;
 };
 
-function makeSpec(jsonSchema: VovkJSONSchemaBase, validate: CombinedProps['validate']): CombinedSpec {
+function makeSpec(getJSONSchema: () => VovkJSONSchemaBase, validate: CombinedProps['validate']): CombinedSpec {
   return {
     '~standard': {
       version: 1,
       vendor: 'vovk',
       validate,
       jsonSchema: {
-        input: () => jsonSchema as Record<string, unknown>,
-        output: () => jsonSchema as Record<string, unknown>,
+        input: () => getJSONSchema() as Record<string, unknown>,
+        output: () => getJSONSchema() as Record<string, unknown>,
       },
     },
   };
 }
 
-// CombinedSpec from a plain JSON Schema: jsonSchema.input/output return it as is, validate always
-// passes since the real validation happens during tool execution, not here
-export function jsonSchemaToJSONSchemaOnlySpec({ jsonSchema }: { jsonSchema: VovkJSONSchemaBase }): CombinedSpec {
-  return makeSpec(jsonSchema, (value) => ({ value }));
+// CombinedSpec from a plain JSON Schema, made when it is first read: jsonSchema.input/output return it as is, validate
+// always passes since the real validation happens during tool execution, not here
+export function jsonSchemaToJSONSchemaOnlySpec(getJSONSchema: () => VovkJSONSchemaBase): CombinedSpec {
+  let jsonSchema: VovkJSONSchemaBase | undefined;
+  return makeSpec(
+    () => (jsonSchema ??= getJSONSchema()),
+    (value) => ({ value })
+  );
 }
 
 // the same for body, query and params in one envelope; validate checks only the envelope's shape, required slots
@@ -74,5 +78,6 @@ export function jsonSchemasObjectToSingleJSONSchemaOnlySpec({
     return issues.length > 0 ? { issues } : { value: input };
   };
 
-  return makeSpec(toEnvelopeJSONSchema(definedEntries) as VovkJSONSchemaBase, validate);
+  const envelope = toEnvelopeJSONSchema(definedEntries) as VovkJSONSchemaBase;
+  return makeSpec(() => envelope, validate);
 }
