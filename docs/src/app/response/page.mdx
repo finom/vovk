@@ -219,7 +219,7 @@ An error from a vovk client that a handler calls, such as an [OpenAPI mixin](/mi
 
 ## Error Format
 
-An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only. An error response adds `x-content-type-options: nosniff`.
+An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only, except a `cache-control` with `no-store`. A `Response` with an error status that a handler returns, such as a proxied 503, also goes without the route's cache headers. An error response adds `x-content-type-options: nosniff`.
 
 To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
 

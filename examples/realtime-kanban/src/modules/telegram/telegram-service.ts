@@ -46,8 +46,6 @@ interface TelegramUpdate {
 }
 
 export default class TelegramService {
-  private static indicatorInterval: ReturnType<typeof setInterval> | undefined;
-
   // Helper function to check if update was already processed
   private static async isUpdateProcessed(updateId: number): Promise<boolean> {
     const key = `tg_update:${updateId}`;
@@ -319,12 +317,13 @@ export default class TelegramService {
     return false;
   }
 
+  // Shows the indicator until the returned function is called; each message has its own
   static startChatActionIndicator(
     chatId: number,
     action: 'typing' | 'record_voice',
-  ): void {
+  ): () => void {
     let i = 0;
-    TelegramService.indicatorInterval = setInterval(() => {
+    const interval = setInterval(() => {
       void TelegramAPI.sendChatAction({
         body: {
           chat_id: chatId,
@@ -333,11 +332,9 @@ export default class TelegramService {
       });
 
       // Force stop after 10 indicators (50 seconds)
-      if (++i >= 10 && TelegramService.indicatorInterval) {
-        clearInterval(TelegramService.indicatorInterval);
-        TelegramService.indicatorInterval = undefined;
-      }
+      if (++i >= 10) clearInterval(interval);
     }, 5000);
+    return () => clearInterval(interval);
   }
 
   // Process voice message
@@ -345,9 +342,11 @@ export default class TelegramService {
     chatId: number,
     fileId: string,
   ): Promise<void> {
+    const stopIndicator = TelegramService.startChatActionIndicator(
+      chatId,
+      'record_voice',
+    );
     try {
-      TelegramService.startChatActionIndicator(chatId, 'record_voice');
-
       // Get file info from Telegram
       const { result: fileInfo } = await TelegramAPI.getFile({
         body: { file_id: fileId },
@@ -395,6 +394,8 @@ export default class TelegramService {
         chatId,
         'Sorry, I had trouble processing your voice message. Please try again or send a text message instead.',
       );
+    } finally {
+      stopIndicator();
     }
   }
 
@@ -404,14 +405,18 @@ export default class TelegramService {
     if (isCommand) {
       return;
     }
-    this.startChatActionIndicator(chatId, 'typing');
+    const stopIndicator = this.startChatActionIndicator(chatId, 'typing');
 
-    // Process regular text message
-    await this.processUserMessage(
-      chatId,
-      userMessage,
-      'You are a helpful assistant in a Telegram chat. You have access to the conversation history to maintain context. By default, you respond with text, but if the user requests a voice response, you can generate a voice message.',
-    );
+    try {
+      // Process regular text message
+      await this.processUserMessage(
+        chatId,
+        userMessage,
+        'You are a helpful assistant in a Telegram chat. You have access to the conversation history to maintain context. By default, you respond with text, but if the user requests a voice response, you can generate a voice message.',
+      );
+    } finally {
+      stopIndicator();
+    }
   };
 
   // Process the update asynchronously (fire and forget)
@@ -469,11 +474,6 @@ export default class TelegramService {
     }
 
     await TelegramService.processUpdate(update);
-
-    if (TelegramService.indicatorInterval) {
-      clearInterval(TelegramService.indicatorInterval);
-      TelegramService.indicatorInterval = undefined;
-    }
 
     await TelegramService.markUpdateProcessed(updateId);
 

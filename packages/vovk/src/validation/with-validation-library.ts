@@ -60,7 +60,7 @@ const parseFnBody = async (body: unknown, contentType: string[] | undefined) => 
     'content-type': type,
     ...(body instanceof File ? { 'content-disposition': fileNameToDisposition(body.name) } : {}),
   };
-  return parseBody(new Request('http://localhost', { method: 'POST', body: body as BodyInit, headers }));
+  return parseBody(new Request('http://localhost', { method: 'POST', body: body as BodyInit, headers }), contentType);
 };
 
 // whether a JSON Schema takes an array, or null, and no single value; parents stops a schema that refers to itself

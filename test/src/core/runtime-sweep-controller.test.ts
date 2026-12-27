@@ -15,16 +15,21 @@ describe('Runtime sweep over HTTP', () => {
     const encoder = new TextEncoder();
 
     it('Answers 413 for a body over the limit, with a Content-Length', async () => {
-      const response = await send({ body: JSON.stringify({ text: 'a'.repeat(100_000) }) });
+      // a connection each: Deno may reset the one it answered on before it read the whole body
+      const sendText = (length: number) =>
+        request
+          .post('/runtime-sweep/limited')
+          .set('content-type', 'application/json')
+          .send(JSON.stringify({ text: 'a'.repeat(length) }));
+      const response = await sendText(100_000);
 
       strictEqual(response.status, 413);
-      deepStrictEqual(await response.json(), {
+      deepStrictEqual(response.body, {
         statusCode: 413,
         message: 'The request body is larger than 100000 bytes',
         isError: true,
       });
-      const { status } = await send({ body: JSON.stringify({ text: 'a'.repeat(99_000) }) });
-      strictEqual(status, 201);
+      strictEqual((await sendText(99_000)).status, 201);
     });
 
     it('Answers 413 while a chunked body is still coming', async () => {

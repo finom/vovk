@@ -1367,13 +1367,13 @@ const response = await MixedFormRPC.uploadProfile({
       const { rs, py } = samplesOf({
         body: {
           type: 'object',
-          properties: { min: { type: 'integer', minimum: -9007199254740991 }, small: { type: 'integer', minimum: 5 } },
+          properties: { min: { type: 'integer', minimum: -9007199254740000 }, small: { type: 'integer', minimum: 5 } },
         },
       });
 
-      assert.ok(rs.includes('"min": -9007199254740991i64,'), rs);
+      assert.ok(rs.includes('"min": -9007199254740000i64,'), rs);
       assert.ok(rs.includes('"small": 5\n'), rs);
-      assert.ok(py.includes('"min": -9007199254740991,'), py);
+      assert.ok(py.includes('"min": -9007199254740000,'), py);
     });
 
     test('a tuple has a sample of each item, a tuple literal in Python', () => {

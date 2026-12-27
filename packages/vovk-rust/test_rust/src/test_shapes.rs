@@ -318,7 +318,16 @@ pub mod test_client_validation {
     async fn test_formats_as_zod_reads_them() {
         use shapes_rpc::formats_::body as Body;
 
-        let empty = || Body { duration: None, hostname: None, uri: None, bareDuration: None, bareHostname: None };
+        let empty = || Body {
+            duration: None,
+            hostname: None,
+            uri: None,
+            bareDuration: None,
+            bareHostname: None,
+            startsAt: None,
+            opens: None,
+            email: None,
+        };
         let durations = |value: &str| {
             [Body { duration: Some(value.to_string()), ..empty() }, Body { bareDuration: Some(value.to_string()), ..empty() }]
         };
@@ -342,6 +351,42 @@ pub mod test_client_validation {
         let refused = refused.into_iter().chain([hostnames("-a.com"), hostnames("a..b"), hostnames(&"a".repeat(64))]);
         for body in refused.flatten().chain(uri("not-a-url")) {
             assert!(is_refused(shapes_rpc::formats(body.clone(), (), (), None, None, false)).await, "{:?}", body);
+        }
+    }
+
+    // Valibot's isoDateTime() and isoTime() take no time zone and no seconds, ArkType's string.date.iso a date alone and
+    // Zod's unicodeEmail letters of any script
+    #[tokio::test]
+    async fn test_formats_as_validation_libraries_read_them() {
+        let taken = [
+            json!({"startsAt": "2026-01-01T10:30"}),
+            json!({"startsAt": "2026-01-01 10:30:05"}),
+            json!({"startsAt": "2026-01-01T10:30:05.123Z"}),
+            json!({"startsAt": "2026-01-01"}),
+            json!({"opens": "09:00"}),
+            json!({"opens": "09:00:30.5+02:00"}),
+            json!({"email": "user@example.com"}),
+            json!({"email": "юзер@пример.рф"}),
+        ];
+        for value in taken {
+            let body = serde_json::from_value(value.clone()).unwrap();
+            assert!(!is_refused(shapes_rpc::formats(body, (), (), None, None, false)).await, "{}", value);
+        }
+        let refused = [
+            json!({"startsAt": "2026-13-01T10:30"}),
+            json!({"startsAt": "2026-02-30"}),
+            json!({"startsAt": "2026-01-01T25:00"}),
+            json!({"startsAt": "сегодня днём"}),
+            json!({"opens": "24:00"}),
+            json!({"opens": "9:00"}),
+            json!({"opens": "09:00:30."}),
+            json!({"opens": "09:00+2"}),
+            json!({"email": "user@example"}),
+            json!({"email": "a@b@example.com"}),
+        ];
+        for value in refused {
+            let body = serde_json::from_value(value.clone()).unwrap();
+            assert!(is_refused(shapes_rpc::formats(body, (), (), None, None, false)).await, "{}", value);
         }
     }
 

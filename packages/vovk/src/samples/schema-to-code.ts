@@ -1,4 +1,6 @@
 import type { VovkJSONSchemaBase } from '../types/json-schema.js';
+import { decodeJSONPointerToken } from '../utils/map-json-schema-refs.js';
+import { getSampleNumber } from './get-sample-number.js';
 import { createSampleBudget, type SampleBudget, spend } from './sample-budget.js';
 
 interface SamplerOptions {
@@ -207,7 +209,7 @@ function toSampleValue(
         return handleString(schema);
       case 'number':
       case 'integer':
-        return handleNumber(schema);
+        return getSampleNumber(schema);
       case 'boolean':
         return handleBoolean();
       case 'object':
@@ -354,10 +356,11 @@ function formatWithDescriptions(
 }
 
 export function resolveRef(ref: string, rootSchema: VovkJSONSchemaBase): VovkJSONSchemaBase {
-  const path = ref.split('/').slice(1) as (keyof VovkJSONSchemaBase)[];
+  const path = ref.split('/').slice(1);
   let current = rootSchema;
   for (const segment of path) {
-    current = current[segment];
+    const name = (decodeJSONPointerToken(segment) ?? segment) as keyof VovkJSONSchemaBase;
+    current = current[name];
     if (current === undefined) {
       return {};
     }
@@ -446,17 +449,6 @@ function stringSample(schema: VovkJSONSchemaBase): string {
   }
 
   return 'string';
-}
-
-function handleNumber(schema: VovkJSONSchemaBase): number {
-  if (schema.minimum !== undefined && schema.maximum !== undefined) {
-    return schema.minimum;
-  } else if (schema.minimum !== undefined) {
-    return schema.minimum;
-  } else if (schema.maximum !== undefined) {
-    return schema.maximum;
-  }
-  return 0;
 }
 
 function handleBoolean(): boolean {

@@ -2522,6 +2522,18 @@
                 "bareHostname": {
                   "type": "string",
                   "format": "hostname"
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "opens": {
+                  "type": "string",
+                  "format": "time"
+                },
+                "email": {
+                  "type": "string",
+                  "format": "email"
                 }
               }
             }

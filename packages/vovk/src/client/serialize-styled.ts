@@ -2,7 +2,8 @@ import type { VovkHandlerSchema } from '../types/core.js';
 import { encodeURIComponentWellFormed } from './serialize-query.js';
 
 // OpenAPI's serialization of a query parameter or of a form body property
-export type OpenAPIStyle = { style?: string; explode?: boolean };
+// json: the document gives the parameter a JSON media type, so its value is JSON
+export type OpenAPIStyle = { style?: string; explode?: boolean; json?: boolean };
 
 // one name=value pair; a value of several parts joins them with the delimiter
 type Field = { key: string; parts: string[]; delimiter: string };
@@ -33,8 +34,13 @@ function toDeepFields(key: string, given: unknown): Field[] {
   return part === null ? [] : [{ key, parts: [part], delimiter: '' }];
 }
 
-function toFields(name: string, given: unknown, { style = 'form', explode = style === 'form' }: OpenAPIStyle): Field[] {
+function toFields(
+  name: string,
+  given: unknown,
+  { style = 'form', explode = style === 'form', json }: OpenAPIStyle
+): Field[] {
   const value = fromJSON(given);
+  if (json) return value === undefined ? [] : [{ key: name, parts: [JSON.stringify(value)], delimiter: '' }];
   if (style === 'deepObject' && isObject(value)) return toDeepFields(name, value);
   const delimiter = DELIMITERS[style] ?? ',';
   if (isObject(value)) {

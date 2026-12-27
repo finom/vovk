@@ -18,10 +18,26 @@ const LOCKFILES: [string, PackageManager][] = [
   ['package-lock.json', 'npm'],
 ];
 
-// the project's lockfile, then the package manager that runs vovk init
-function getPackageManagerInUse({ root, userAgent }: { root?: string; userAgent?: string }): PackageManager {
-  const lockfile = root ? LOCKFILES.find(([fileName]) => fs.existsSync(path.join(root, fileName))) : undefined;
-  if (lockfile) return lockfile[1];
+export function readPackageJson(dir: string): { packageManager?: string; workspaces?: unknown } | null {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+// the root of the monorepo the project is in, which holds the lockfile and the packageManager field of all its packages
+export function getWorkspaceRoot(root: string): string | null {
+  const parent = path.dirname(root);
+  if (parent === root) return null;
+  const isRoot = fs.existsSync(path.join(parent, 'pnpm-workspace.yaml')) || !!readPackageJson(parent)?.workspaces;
+  return isRoot ? parent : getWorkspaceRoot(parent);
+}
+
+export const getLockfilePackageManager = (dir: string | null | undefined) =>
+  dir ? LOCKFILES.find(([fileName]) => fs.existsSync(path.join(dir, fileName)))?.[1] : undefined;
+
+function getRunningPackageManager(userAgent?: string): PackageManager {
   // npm_config_user_agent looks like "pnpm/10.4.1 npm/? node/v24.1.0 darwin arm64"
   const runner = userAgent?.split('/')[0];
   return KNOWN_PACKAGE_MANAGERS.find((name) => name === runner) ?? 'npm';
@@ -39,8 +55,16 @@ export function getPackageManager(
   if (options.useYarn) return 'yarn';
   if (options.usePnpm) return 'pnpm';
   if (options.useBun) return 'bun';
-  const packageManager = options.pkgJson.content?.packageManager?.split('@')[0];
-  if (!packageManager) return getPackageManagerInUse(options);
+  const root = options.root && path.resolve(options.root);
+  const workspaceRoot = root ? getWorkspaceRoot(root) : null;
+  // a project with a lockfile of its own is installed apart from the monorepo it lies in
+  const packageManager = (
+    options.pkgJson.content?.packageManager ??
+    getLockfilePackageManager(root) ??
+    (workspaceRoot ? readPackageJson(workspaceRoot)?.packageManager : undefined) ??
+    getLockfilePackageManager(workspaceRoot)
+  )?.split('@')[0];
+  if (!packageManager) return getRunningPackageManager(options.userAgent);
   // this name gets spawned, so an unknown one from package.json is not executed
   if (!KNOWN_PACKAGE_MANAGERS.includes(packageManager as PackageManager)) {
     options.log?.warn(

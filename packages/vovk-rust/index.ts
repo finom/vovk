@@ -226,6 +226,18 @@ export function getJSONFunction(
   return jsonBody && { name, body: jsonBody };
 }
 
+// a procedure without a body schema may still read a body: the name of the function that sends one, null when the
+// method takes none or the name is taken
+export function getFreeJSONFunctionName(
+  { httpMethod, validation }: { httpMethod: string; validation?: { body?: VovkJSONSchemaBase } },
+  functionName: string,
+  functionNames: Map<string, string>
+): string | null {
+  const name = `${functionName}_json`;
+  const takesBody = ['POST', 'PUT', 'PATCH'].includes(httpMethod) && !validation?.body;
+  return takesBody && ![...functionNames.values()].includes(name) ? name : null;
+}
+
 function indent(level: number, pad: number = 0): string {
   return ' '.repeat(pad + level * 2);
 }

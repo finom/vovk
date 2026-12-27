@@ -22,6 +22,7 @@ imports: ['vovk-rust']
     toRustCommentText: t.imports['vovk-rust'].toRustCommentText,
     toRustString: t.imports['vovk-rust'].toRustString,
     getJSONFunction: t.imports['vovk-rust'].getJSONFunction,
+    getFreeJSONFunctionName: t.imports['vovk-rust'].getFreeJSONFunctionName,
 };
 // in schema order across the crate, a taken module name gets the first free suffix, as a function name does
 const usedModuleNames = new Set(['http_request', 'read_full_schema']);
@@ -57,7 +58,7 @@ pub mod <%= moduleNames.get(controllerSchema) %> {
     const { validation, operationObject, httpMethod } = handlerSchema;
     const handlerName = functionNames.get(handlerNameOriginal);
     // a mixin path keeps its trailing slash
-    const url = [t._.trimEnd(apiRoot, '/'), ...[segmentPath, controllerSchema.prefix ?? '', handlerSchema.path].map((part) => t._.trim(part, '/'))].filter(Boolean).join('/') + (handlerSchema.path.endsWith('/') ? '/' : '');
+    const url = [t._.trimEnd(handlerSchema.misc?.apiRoot ?? apiRoot, '/'), ...[segmentPath, controllerSchema.prefix ?? '', handlerSchema.path].map((part) => t._.trim(part, '/'))].filter(Boolean).join('/') + (handlerSchema.path.endsWith('/') ? '/' : '');
     // a path with {name} placeholders takes params, with or without a params schema
     const paramsType = validation?.params ? `${handlerName}_::params` : /\{[^{}]+\}/.test(`${controllerSchema.prefix ?? ''}/${handlerSchema.path}`) ? 'HashMap<String, String>' : '()';
     %>
@@ -100,18 +101,24 @@ vars.convertJSONSchemasToRustTypes({
     }[bodyKind];
     // the branches of a JSON-or-form body without a file also go out as JSON, by the function with _json
     const jsonFunction = vars.getJSONFunction(validation?.body, handlerName, functionNames);
+    const freeJSONFunction = segment.segmentType === 'mixin' ? null : vars.getFreeJSONFunctionName(handlerSchema, handlerName, functionNames);
     const functions = [
         { name: handlerName, body: bodyKind === 'form' ? 'reqwest::multipart::Form' : bodyKind !== 'none' ? `${handlerName}_::body` : '()', typedBody, requestBody },
         ...(jsonFunction ? [{ name: jsonFunction.name, body: `${jsonFunction.name}_::body`, typedBody: true, requestBody: 'RequestBody::Json(&body)' }] : []),
+        ...(freeJSONFunction ? [{ name: freeJSONFunction, body: 'serde_json::Value', typedBody: true, requestBody: 'RequestBody::Json(&body)' }] : []),
     ];
 -%>
 <% functions.forEach(({ name, body, typedBody, requestBody }, index) => { if (index > 0) { -%>
 
+<% if (jsonFunction) { -%>
 <%- vars.convertJSONSchemasToRustTypes({ schemas: { body: jsonFunction.body }, rootName: name, pad: 4 }) %>
     #[cfg_attr(not(doctest), doc = "Sends the branches of the body without a file as JSON")]
+<% } else { -%>
+    #[cfg_attr(not(doctest), doc = "Sends a JSON body, which the procedure declares no schema for")]
+<% } -%>
 <% } -%>
 <% // without a body the function still takes body: (), every function takes the same arguments
-if (bodyKind === 'none') { %>    #[allow(unused_variables)]
+if (body === '()') { %>    #[allow(unused_variables)]
 <% } %>    pub async fn <%= name %>(
         body: <%- body %>,
         query: <%- validation?.query ? `${handlerName}_::query` : '()' %>,
@@ -129,7 +136,7 @@ if (bodyKind === 'none') { %>    #[allow(unused_variables)]
             ].filter(Boolean).map((s) => ' '.repeat(12) + s).join(',\n') %>
         >(
             &Endpoint {
-                api_root: <%- vars.toRustString(apiRoot) %>,
+                api_root: <%- vars.toRustString(handlerSchema.misc?.apiRoot ?? apiRoot) %>,
                 segment_path: <%- vars.toRustString(segmentPath) %>,
                 segment_name: <%- vars.toRustString(segmentName) %>,
                 controller_name: <%- vars.toRustString(controllerSchema.rpcModuleName) %>,

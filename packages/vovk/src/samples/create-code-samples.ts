@@ -123,6 +123,17 @@ function getBodyObjects(
   return [schema, ...branches.flatMap((branch) => getBodyObjects(branch, root, depth + 1))];
 }
 
+// the fields of a form body, each name once, a field that is a $ref as what it refers to
+function getFormFields(schema: VovkJSONSchemaBase) {
+  const fields = new Map<string, VovkJSONSchemaBase>();
+  for (const object of getBodyObjects(schema, schema)) {
+    for (const [key, prop] of Object.entries(object.properties ?? {})) {
+      if (!fields.has(key)) fields.set(key, prop.$ref ? { ...resolveRef(prop.$ref, schema), ...prop } : prop);
+    }
+  }
+  return [...fields];
+}
+
 // the fields of a body, or of a branch of it, that hold a file, each name once, with the file each holds
 function getFileFields(schema: VovkJSONSchemaBase) {
   const fields = new Map<string, { prop: VovkJSONSchemaBase; file: VovkJSONSchemaBase }>();
@@ -200,7 +211,7 @@ function generateTypeScriptCode({
 
   const getTsFormSample = (schema: VovkJSONSchemaBase) => {
     let formSample = '\nconst formData = new FormData();';
-    for (const [key, prop] of Object.entries(schema.properties || {})) {
+    for (const [key, prop] of getFormFields(schema)) {
       const target = prop.oneOf?.[0] || prop.anyOf?.[0] || prop.allOf?.[0] || prop;
       const desc = getDescription(target) ?? getDescription(prop);
       if (target.type === 'array' && target.items && typeof target.items !== 'boolean') {
@@ -394,7 +405,7 @@ function generateRustCode({
 
   const getRsFormSample = (schema: VovkJSONSchemaBase) => {
     let formSample = 'let form = reqwest::multipart::Form::new()';
-    for (const [key, prop] of Object.entries(schema.properties || {})) {
+    for (const [key, prop] of getFormFields(schema)) {
       const target = prop.oneOf?.[0] || prop.anyOf?.[0] || prop.allOf?.[0] || prop;
       const desc = getDescription(target) ?? getDescription(prop);
       if (target.type === 'array' && target.items && typeof target.items !== 'boolean') {

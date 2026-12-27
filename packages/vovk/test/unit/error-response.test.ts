@@ -444,3 +444,68 @@ describe('Headers of a route', () => {
     await stream.text();
   });
 });
+
+describe('Cache headers of a route', () => {
+  class CachedController {
+    static ok = () => new Response('ok');
+    static unavailable = () => new Response('down', { status: 503 });
+    static ownCache = () => new Response('gone', { status: 410, headers: { 'cache-control': 'max-age=5' } });
+    static thrown = () => {
+      throw new HttpException(HttpStatus.SERVICE_UNAVAILABLE, 'down');
+    };
+    static stream = async function* () {
+      yield 1;
+    };
+  }
+  const headers = {
+    'cache-control': 'public, max-age=60',
+    'cloudflare-cdn-cache-control': 'max-age=60',
+    'x-custom': 'kept',
+    vary: 'Cookie',
+  };
+  for (const name of ['ok', 'unavailable', 'ownCache', 'thrown', 'stream'] as const) {
+    get(name, { headers })(CachedController, name);
+  }
+  const { GET } = initSegment({ segmentName: 'cached', controllers: { CachedRPC: CachedController } });
+  const request = (path: string) =>
+    GET(new Request(`http://localhost/api/${path}`), { params: Promise.resolve({ vovk: [path] }) });
+
+  it('Stay off an error answer, returned or thrown', async () => {
+    strictEqual((await request('ok')).headers.get('cache-control'), 'public, max-age=60');
+    for (const path of ['unavailable', 'thrown']) {
+      const response = await request(path);
+      strictEqual(response.headers.get('cache-control'), null, path);
+      strictEqual(response.headers.get('cloudflare-cdn-cache-control'), null, path);
+      strictEqual(response.headers.get('x-custom'), 'kept', path);
+    }
+    strictEqual((await request('ownCache')).headers.get('cache-control'), 'max-age=5');
+  });
+
+  it('Keep no-store on an error, and Vary once on a Response sent twice', async () => {
+    const reused = new Response(null, { status: 404, headers: { vary: 'Accept' } });
+    class PrivateController {
+      static missing = () => reused;
+      static thrown = () => {
+        throw new HttpException(HttpStatus.NOT_FOUND, 'gone');
+      };
+    }
+    for (const name of ['missing', 'thrown'] as const) {
+      get(name, { headers: { 'cache-control': 'private, no-store', vary: 'Origin, accept' } })(PrivateController, name);
+    }
+    const handlers = initSegment({ segmentName: 'private', controllers: { PrivateRPC: PrivateController } });
+    const send = (path: string) =>
+      handlers.GET(new Request('http://localhost/api'), { params: Promise.resolve({ vovk: [path] }) });
+    await send('missing');
+    const response = await send('missing');
+    strictEqual(response.headers.get('vary'), 'Accept, Origin');
+    strictEqual(response.headers.get('cache-control'), 'private, no-store');
+    strictEqual((await send('thrown')).headers.get('cache-control'), 'private, no-store');
+  });
+
+  it('Come with a Vary: Accept on a stream, next to what the route varies on', async () => {
+    const response = await request('stream');
+    strictEqual(response.headers.get('vary'), 'Accept, Cookie');
+    strictEqual(response.headers.get('cache-control'), 'public, max-age=60');
+    await response.text();
+  });
+});

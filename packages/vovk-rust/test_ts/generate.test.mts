@@ -351,6 +351,8 @@ describe('the generated crate', () => {
     assert.deepStrictEqual(headings, [
       'user_rpc::get_user_by_id',
       'user_rpc::get_user_by_id_2',
+      // a POST without a body schema
+      'user_rpc::get_user_by_id_2_json',
       'user_rpc::http_request_2',
       'user_rpc::type_',
     ]);

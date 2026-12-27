@@ -3,6 +3,7 @@ import unittest
 from typing import Generator, cast, List
 from jsonschema import ValidationError
 from generated_python_client.src.test_generated_python_client import ClientSweepRPC, HttpException, PetstoreAPI, WithValidationRPC
+from generated_python_client.src.test_generated_python_client import api_client
 from utils import fake_transport, json_response, noop, get_constraining_object
 from io import BytesIO
 
@@ -335,6 +336,21 @@ class TestValidation(unittest.TestCase):
                 self.assertEqual(ClientSweepRPC.post_price(body={'price': price}), {'price': price})
         with self.assertRaises(ValidationError):
             ClientSweepRPC.post_price(body={'price': 19.999})
+
+    def test_formats_of_validation_libraries(self) -> None:
+        # Valibot's isoDateTime() and isoTime() take no time zone and no seconds, ArkType's string.date.iso a date alone
+        checker = api_client._FORMAT_CHECKER
+        taken = {
+            'date-time': ['2026-01-01T10:30', '2026-01-01 10:30:05', '2026-01-01T10:30:05.123Z', '2026-01-01'],
+            'time': ['09:00', '09:00:30', '09:00:30.5+02:00'],
+        }
+        refused = {'date-time': ['2026-13-01T10:30', '2026-02-30', 'today'], 'time': ['24:00', '9:00', 'noon']}
+        for name, values in taken.items():
+            for value in values:
+                self.assertTrue(checker.conforms(value, name), value)
+        for name, values in refused.items():
+            for value in values:
+                self.assertFalse(checker.conforms(value, name), value)
 
     def test_javascript_pattern_properties(self) -> None:
         with fake_transport(json_response(None)) as sent:

@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 432049
-est_tokens: 108013
+chars: 433080
+est_tokens: 108270
 ---
 
 Page: https://vovk.dev/about
@@ -2159,7 +2159,7 @@ An error from a vovk client that a handler calls, such as an [OpenAPI mixin](htt
 
 ## Error Format
 
-An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only. An error response adds `x-content-type-options: nosniff`.
+An error response is `{ statusCode, message, isError: true }`, sent as JSON. It keeps the CORS headers and the custom headers of the route, `content-security-policy` included. The route's headers that describe the body, such as `content-type` and `content-disposition`, and its cache headers, such as `cache-control` and `etag`, are for successful responses only, except a `cache-control` with `no-store`. A `Response` with an error status that a handler returns, such as a proxied 503, also goes without the route's cache headers. An error response adds `x-content-type-options: nosniff`.
 
 To send another shape, write one object that holds both sides: `format` writes the error on the server, and `parse` reads it on the client.
 
@@ -2505,7 +2505,7 @@ export default class UserController {
 
 ## Binary / File Uploads
 
-Any other content type, such as `application/octet-stream`, `image/*`, `video/*` or `application/pdf`, is parsed into a `File{:ts}` on the server. On the client, `body` takes `File | ArrayBuffer | Uint8Array | Blob{:ts}`.
+Any other content type, such as `application/octet-stream`, `image/*`, `video/*` or `application/pdf`, is parsed into a `File{:ts}` on the server. A procedure that takes `image/*` gets a `File{:ts}` for an SVG too, though `image/svg+xml` declared by name gives a `string`. On the client, `body` takes `File | ArrayBuffer | Uint8Array | Blob{:ts}`.
 
 Bytes without a type, such as an `ArrayBuffer{:ts}`, a `Uint8Array{:ts}` or a `Blob{:ts}` with an empty `type`, are sent as the first declared type that isn't JSON, a form or a wildcard, such as `image/png`. If there is none, they are sent as a wildcard other than `*/*`, such as `image/*`. Without either, they are sent as `application/octet-stream` to a procedure that takes any type (`*/*`), and otherwise as the JSON or URL-encoded type it declares. A `File{:ts}` or a typed `Blob{:ts}` is sent as its own type. If the procedure declares `application/octet-stream` but not that type, the TypeScript client sends it as `application/octet-stream`. The server refuses any type the procedure doesn't declare; a wildcard such as `image/*` or `*/*` takes a family or any type.
 
@@ -2755,7 +2755,7 @@ The responder has these members:
 - `send(item: T): Promise`: sends a JSON line to the client. The item is validated (when the procedure has `iteration`, only the first item, unless `validateEachIteration: true` is set), serialized to JSON and followed by a newline. Lines go out in call order, also when `send()` is not awaited. A send that fails, on iteration validation or with an item JSON can't serialize, ends the stream as `throw()` does. In both cases the segment's `onError` gets the error.
 - `close(): Promise`: closes the response stream once the lines sent before it are out. A line sent after `close()` is dropped.
 - `throw(err: Error): Promise`: sends an error line after the lines sent before it, and closes the stream; a line sent after `throw()` is dropped. The error line is `{"isError":true,"reason":"…"}`, plus the `statusCode` of an `HttpException{:ts}`, which is 500 for a status that is not a number from 200 to 599, as on a JSON response. The client rethrows it as an `HttpException{:ts}` with that status. The error of `notFound(){:ts}`, `forbidden(){:ts}` or `unauthorized(){:ts}` from `next/navigation`, which Next.js can no longer answer once the stream started, sends its status: 404, 403 or 401. In production, an error that is not an `HttpException{:ts}`, or is one with status 0, which a client throws for a call that got no response, reads "Internal server error".
-- `isClosed: boolean`: whether the stream is closed, by `close()` or `throw()` (from the moment either is called), by a failed send, or by the client going away. `send()` waits while the client reads slower than the handler writes, and a generator handler is stopped, with its `finally` run, when the client disconnects or an item fails.
+- `isClosed: boolean`: whether the stream is closed, by `close()` or `throw()` (from the moment either is called), by a failed send, or by the client going away. `send()` waits while the client reads slower than the handler writes, and a generator handler is stopped at its next `yield`, with its `finally` run, when the client disconnects or an item fails. Pass `req.signal{:ts}` to whatever a generator waits on for long, such as `on(emitter, 'message', { signal: req.signal }){:ts}`, so that it stops at once.
 - `response: Response`: the `Response` that the Next.js route handler returns.
 - `headers: Record<string, string>`: the `content-type` of the response.
 - `readableStream: ReadableStream<Uint8Array>`: the stream used as the response body.
@@ -5766,7 +5766,7 @@ A mixin is a pseudo-[segment](https://vovk.dev/segment) in `outputConfig.segment
 - `source`: an object with `url` (a remote spec), `file` (a local spec) or `object` (an inline spec). With `url`, you can add a `fallback` file path. The CLI reads it when the fetch fails, and updates it after each successful fetch.
 - `getModuleName`: a string or a function that names the generated API modules. A string is a fixed module name and must be a valid identifier. The default is `'api'`.
 - `getMethodName`: a string or a function that names the methods. The strings are `camel-case-operation-id` and `auto` (the default). `camel-case-operation-id` converts an `operationId` such as `get_users` to `getUsers`, with a leading underscore when it starts with a digit (`2fa_verify` becomes `_2FaVerify`). With it, generation fails for an operation without an `operationId`. `auto` uses the `operationId`, or the HTTP method and path when the `operationId` is unsuitable or missing. From the path, `auto` names `GET /users` `listUsers`, `GET /users/{id}` `getUsersById` and `PATCH /users/{userId}/profile` `patchUsersProfileByUserId`. When two operations get the same name, the later one in the document gets a `_2` suffix, and the CLI warns.
-- `apiRoot` (optional): the API root URL. The `apiRoot` call option overrides it. Required if the OAS document has no `servers` property.
+- `apiRoot` (optional): the API root URL. The `apiRoot` call option overrides it. Required if the OAS document has no `servers` property. Without it, the first entry of `servers` is used, and a path or an operation with `servers` of its own is called there.
 - `filterOperations` (optional): a predicate that keeps only the operations it returns `true` for. See [Filter Operations and Prune Components](#filter-operations-and-prune-components).
 - `pruneComponents` (optional, default `false`): removes the components that the kept operations don't reference from the generated schema. See [Filter Operations and Prune Components](#filter-operations-and-prune-components).
 
@@ -6942,9 +6942,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The client uses [reqwest](https://docs.rs/reqwest/latest/reqwest/) for HTTP and [jsonschema](https://docs.rs/jsonschema/latest/jsonschema/) for client-side validation. Client-side validation reads a schema as JSON Schema 2020-12, or as draft 7 when the schema declares it. It checks formats such as `email` and `uuid`. It checks `uri`, `duration` and `hostname` as zod does, so it takes what a zod server takes.
 
+The type of an object with named fields holds only those fields: the extra keys of a `z.looseObject` or `.catchall()` are dropped, both from a response and from a request.
+
 The crate needs Rust 1.85 or later. Its `Cargo.toml` sets `rust-version = "1.85"` and resolver 3, so Cargo locks dependency versions that support Rust 1.85. A project that depends on the crate resolves dependencies with its own resolver. With edition 2024, or with `resolver = "3"` (Cargo 1.84+), it builds on Rust 1.85. An edition 2021 project without that resolver gets the newest versions, which need Rust 1.88.
 
 For a procedure that takes `multipart/form-data`, the body is a [`reqwest::multipart::Form`](https://docs.rs/reqwest/latest/reqwest/multipart/struct.Form.html). Field names go out as written, in quotes, as browsers send them. Give files names without `"`, `\` or line breaks. reqwest escapes these with a backslash, which the server keeps in the name, and a `"` makes the form unreadable.
+
+A `POST`, `PUT` or `PATCH` procedure without a body schema has a second function, with `_json` after its name, that takes any `serde_json::Value` as the body.
 
 A function without an output schema returns a `serde_json::Value`: the parsed JSON, or `null` for an empty body. A `text/*` response, or a response of any type with a charset, is a string, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, is a string that holds its bytes in base64.
 
@@ -7621,7 +7625,7 @@ Options:
 1. `vovk dev` and `next dev` run together with [concurrently](https://www.npmjs.com/package/concurrently).
 2. `vovk dev` watches the **/src/modules** folder (set by [`modulesDir`](https://vovk.dev/config#modulesdir)) and the segment route files.
 3. When a file changes, a regular expression check tells whether it holds a controller of a known [segment](https://vovk.dev/segment).
-4. The watcher requests `/api/<segment-name>/_schema_` of that segment for the new schema. When the file holds no known controller, as with a renamed controller, a service or a validation module, it requests the schema of every segment.
+4. The watcher requests `/api/<segment-name>/_schema_` of that segment for the new schema, then the schemas of the other segments, as they may use what the file exports. When the file holds no known controller, as with a renamed controller, a service or a validation module, it requests every segment at once.
 5. If the schema changed:
    - If controllers were added, removed or renamed, or methods changed (validation included), the watcher writes the schema to the [.vovk-schema](https://vovk.dev/config#schemaoutdir) folder as `<segment-name>.json`.
    - If the controller list changed, the watcher also generates the client again. The client imports the schema JSON files to set up the library it exports. By default, the [composed client](https://vovk.dev/composed) goes to `./src/client` (or `./client` without a `src/app` folder). With the [segmented client](https://vovk.dev/segmented), the per-segment folders go to the same folder.
@@ -8196,7 +8200,7 @@ Sets the log level: `trace`, `debug`, `info`, `warn`, `error`, `silent`. Default
 
 ### `--use-npm`, `--use-yarn`, `--use-pnpm`, `--use-bun`
 
-Sets the package manager that installs the dependencies, so `init` doesn't detect it. Without these flags, `init` takes the `packageManager` field of **package.json**, then the project's lockfile (**pnpm-lock.yaml**, **yarn.lock**, **bun.lock**, **package-lock.json**), then the package manager that runs it (`pnpm dlx`, `yarn dlx`, `bunx`), and npm otherwise.
+Sets the package manager that installs the dependencies, so `init` doesn't detect it. Without these flags, `init` takes the `packageManager` field of **package.json** or the lockfile (**pnpm-lock.yaml**, **yarn.lock**, **bun.lock**, **package-lock.json**) of the project, then of the root of its monorepo, then the package manager that runs it (`pnpm dlx`, `yarn dlx`, `bunx`), and npm otherwise.
 
 ### `--skip-install`
 

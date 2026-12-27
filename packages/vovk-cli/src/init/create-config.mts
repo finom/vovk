@@ -90,8 +90,9 @@ export async function createConfig({
         types: './index.d.ts',
         exports: {
           '.': {
-            default: './index.js',
+            // TypeScript takes the first condition that fits
             types: './index.d.ts',
+            default: './index.js',
           },
         },
       },

@@ -19,7 +19,7 @@ from requests.structures import CaseInsensitiveDict
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 from urllib3.exceptions import DecodeError, ProtocolError, ReadTimeoutError, SSLError
 from urllib3.filepost import encode_multipart_formdata
-from typing import Dict, Optional, Any, Generator, Iterator, Literal, List, Tuple, TypedDict, Union
+from typing import Callable, Dict, Optional, Any, Generator, Iterator, Literal, List, Tuple, TypedDict, Union
 
 class HttpExceptionResponseBody(TypedDict):
     cause: Any
@@ -62,6 +62,12 @@ def _decode_text(content: bytes, content_type: str) -> str:
 
 def _matches_media_type(media_type: str, pattern: str) -> bool:
     return pattern == '*/*' or (media_type.startswith(pattern[:-1]) if pattern.endswith('/*') else media_type == pattern)
+
+def _json_content_type(declared: List[str]) -> str:
+    # a JSON body goes out as the +json type the procedure declares when it doesn't take application/json
+    if _takes_media_type(declared, 'application/json'):
+        return 'application/json'
+    return next((t for t in declared if _is_json_media_type(t)), 'application/json')
 
 def _takes_media_type(declared: List[str], content_type: Any) -> bool:
     # as the server matches a Content-Type: its media type, a family/* wildcard or */*; declaring none takes any
@@ -153,6 +159,9 @@ def _deep_fields(key: str, value: Any) -> List[_StyledField]:
 def _styled_fields(name: str, value: Any, style_def: Dict[str, Any]) -> List[_StyledField]:
     # a query parameter or a form property in the style and explode an OpenAPI document declares, as the TypeScript
     # client sends it; without either, form and exploded
+    if style_def.get('json'):
+        # the document gives the parameter a JSON media type
+        return [(name, [json.dumps(value, separators=(',', ':'), ensure_ascii=False)], '')]
     style = style_def.get('style', 'form')
     explode = style_def.get('explode', style == 'form')
     if style == 'deepObject' and isinstance(value, (dict, list)):
@@ -246,6 +255,31 @@ def _is_url(value: Any) -> bool:
 # the formats the jsonschema extra checks, with uri as the server checks it
 _FORMAT_CHECKER = FormatChecker()
 _FORMAT_CHECKER.checks('uri')(_is_url)
+
+# Valibot's isoDateTime() and isoTime() take no time zone and no seconds, ArkType's string.date.iso a date alone
+_ISO_TIME = r'(?:[01]\d|2[0-3])(?::[0-5]\d(?::(?:[0-5]\d|60)(?:[.,]\d+)?)?)?(?:[Zz]|[+-]\d{2}(?::?\d{2})?)?'
+_ISO_DATE_TIME = re.compile(rf'(\d{{4}}-\d{{2}}-\d{{2}})(?:[Tt ]{_ISO_TIME})?', re.A)
+
+def _widen_format(name: str, takes: Callable[[str], bool]) -> None:
+    # a value that either jsonschema's check or the validation library takes passes
+    known = _FORMAT_CHECKER.checkers.get(name)
+    if known is None:
+        return
+    check, raises = known
+
+    def widened(value: Any) -> bool:
+        if isinstance(value, str) and takes(value):
+            return True
+        return bool(check(value))
+
+    _FORMAT_CHECKER.checks(name, raises)(widened)
+
+def _is_iso_date_time(value: str) -> bool:
+    match = _ISO_DATE_TIME.fullmatch(value)
+    return match is not None and _FORMAT_CHECKER.conforms(match.group(1), 'date')
+
+_widen_format('time', lambda value: re.fullmatch(_ISO_TIME, value, re.A) is not None)
+_widen_format('date-time', _is_iso_date_time)
 
 def _validate(instance: Any, schema: Dict[str, Any]) -> None:
     # unlike jsonschema.validate, the schema itself isn't checked: that check reads its patterns with Python's re
@@ -480,7 +514,7 @@ class ApiClient:
         # an OpenAPI mixin sends its query and an urlencoded body in the styles its document declares
         is_mixin = misc.get('isOpenAPIMixin') is True
         default_root, segment_path = self._segment_base(segment_name)
-        url = self._join_url(api_root or default_root, segment_path, controller.get('prefix') or '', handler['path'])
+        url = self._join_url(api_root or misc.get('apiRoot') or default_root, segment_path, controller.get('prefix') or '', handler['path'])
 
         return self.make_api_request(
             url=url,
@@ -639,7 +673,7 @@ class ApiClient:
         payload: Dict[str, Any]
         if TIsNull:
             # requests sends json=None as no body
-            request_headers.setdefault('Content-Type', 'application/json')
+            request_headers.setdefault('Content-Type', _json_content_type(body_ct))
             payload = {'data': b'null'}
         elif TIsText:
             payload = {'data': body.encode('utf-8') if isinstance(body, str) else body}
@@ -666,6 +700,9 @@ class ApiClient:
         elif TIsForm:
             payload = {'files': files, 'data': body}
         else:
+            json_type = _json_content_type(body_ct)
+            if body is not None and json_type != 'application/json':
+                request_headers.setdefault('Content-Type', json_type)
             payload = {'json': body}
 
         prepared = self.session.prepare_request(

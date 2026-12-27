@@ -67,7 +67,22 @@ const mixinSpec = {
             schema: { type: 'array', items: { type: 'string' } },
           },
           { name: 'obj', in: 'query', schema: { type: 'object', properties: { k: { type: 'string' } } } },
+          {
+            name: 'criteria',
+            in: 'query',
+            content: { 'application/json': { schema: { type: 'object', properties: { k: { type: 'string' } } } } },
+          },
         ],
+        responses: { 200: { description: 'ok' } },
+      },
+      patch: {
+        operationId: 'mergeStyled',
+        requestBody: {
+          required: true,
+          content: {
+            'application/merge-patch+json': { schema: { type: 'object', properties: { name: { type: 'string' } } } },
+          },
+        },
         responses: { 200: { description: 'ok' } },
       },
       post: {

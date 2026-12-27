@@ -825,6 +825,40 @@ export const { GET } = initSegment({ controllers: ctrlrs });
     }
   });
 
+  await it('Requests every segment when a file with a controller of one changes', async () => {
+    const user = (segmentName: string, handlers: string[]) =>
+      segmentWith(segmentName, { UserRPC: { className: 'UserController', handlers } });
+    const admin = (handlers: string[]) =>
+      segmentWith('admin', { AdminRPC: { className: 'AdminController', handlers } });
+    const schemas: Record<string, object> = { '': user('', ['getUser']), admin: admin(['getAdmin']) };
+    const server = await startSchemaServer(schemas);
+    const controllerFile = path.join(projectDir, 'src/modules/user/user-controller.ts');
+    const controller = (limit: number) =>
+      `import { get } from 'vovk';\n\nexport const limit = ${limit};\n\nexport default class UserController {\n  @get() static getUser() { return null; }\n}\n`;
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+      'vovk.config.mjs': configFile({ composedClient: { prettifyClient: false } }),
+      'src/app/api/[[...vovk]]/route.ts': "import UserController from '../../../modules/user/user-controller';\n",
+      'src/app/api/admin/[[...vovk]]/route.ts': "import { limit } from '../../../../modules/user/user-controller';\n",
+      'src/modules/user/user-controller.ts': controller(10),
+    });
+    const dev = startCLI(['dev'], { cwd: projectDir, env: { PORT: server.port } });
+
+    try {
+      await dev.waitForOutput(/Composed client is generated/);
+      // the admin segment uses what the file exports next to its controller
+      Object.assign(schemas, { '': user('', ['getUser', 'countUsers']), admin: admin(['getAdmin', 'countAdmins']) });
+      await fs.writeFile(controllerFile, controller(50));
+      const isUpdated = await waitUntil(async () =>
+        (await readFile('.vovk-schema/admin.json')).includes('countAdmins')
+      );
+      assert.ok(isUpdated, dev.getOutput());
+    } finally {
+      await dev.stop();
+      await server.close();
+    }
+  });
+
   await it('Requests the schema again once a module changes after a failed request', async () => {
     const schemas: Record<string, object> = {
       '': segmentWith('', { UserRPC: { className: 'UserController', handlers: ['getUser'] } }),

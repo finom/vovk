@@ -14,6 +14,7 @@ export function resolveGeneratorConfigValues({
   outputConfigs,
   forceOutputConfigs,
   segmentName,
+  segmentNames,
   isBundle,
   projectPackageJson,
 }: {
@@ -21,6 +22,8 @@ export function resolveGeneratorConfigValues({
   outputConfigs: VovkOutputConfig[];
   forceOutputConfigs?: VovkOutputConfig[];
   segmentName: string | null;
+  // the segments a composed client includes, every one by default
+  segmentNames?: string[];
   isBundle: boolean;
   projectPackageJson: PackageJson | undefined;
 }): {
@@ -122,12 +125,11 @@ export function resolveGeneratorConfigValues({
     // segmentName is '' for the root segment and null for a composed client: the root reExports go to either
     {},
     !segmentName && config?.outputConfig?.reExports,
-    // a composed client takes the reExports of every segment
+    // a composed client takes the reExports of the segments it includes
     typeof segmentName !== 'string' &&
-      Object.values(config?.outputConfig?.segments ?? {}).reduce(
-        (acc, segmentConfig) => deepExtend(acc, segmentConfig.reExports ?? {}),
-        {}
-      ),
+      Object.entries(config?.outputConfig?.segments ?? {})
+        .filter(([name]) => !segmentNames || segmentNames.includes(name))
+        .reduce((acc, [, segmentConfig]) => deepExtend(acc, segmentConfig.reExports ?? {}), {}),
     typeof segmentName === 'string' ? config?.outputConfig?.segments?.[segmentName]?.reExports : undefined,
     outputConfigs?.reduce((acc, config) => deepExtend(acc, config.reExports), {}),
     isBundle ? config?.bundle?.outputConfig?.reExports : undefined,

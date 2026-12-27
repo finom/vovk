@@ -358,6 +358,7 @@ controller.signal.addEventListener('abort', () => stream.abortSilently());
 - **Only first iteration validated by default**. Turn on `validateEachIteration: true` for variable-shape streams, or accept later items bypass schema enforcement.
 - **`using` matters**. Without it, `abortSilently` not called on early exit → server keeps pushing into dropped connection.
 - **`asPromise()` vs `for await`**: `asPromise` simpler but buffers everything. Use `for await` (or `onIterate`) to process items as they stream.
+- **Pass `req.signal` to long waits**. Generator stops at its next `yield` after client leaves; one stuck in `await` holds its listener till then. `on(emitter, 'message', { signal: req.signal })` stops at once.
 - **No compression**. JSON Lines skips Gzip/Brotli. Design accordingly for large payloads.
 - **`yield*` with service generator**: types must line up. If service's yield type doesn't match `iteration` schema, first-item validation catches it.
 - **`JSONLinesResponder` requires manual `close`**. Forgetting it leaves client hanging.
