@@ -65,7 +65,7 @@
     "typescript": "^7",
     "vovk-cli": "^0.3.11",
     "vovk-hello-world-published": "npm:vovk-hello-world@^0.0.88",
-    "vovk-python": "^0.0.6",
+    "vovk-python": "^0.0.7",
     "vovk-rust": "^0.0.8"
   }
 }
