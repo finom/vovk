@@ -94,7 +94,7 @@ const config = {
 
 ## Using the OpenAPI Specification
 
-The generated RPC client exports an `openapi` object from its `openapi` module. For the [composed client](/composed), it holds the specification of the whole back end. With the [segmented client](/segmented), each [segment](/segment) also exports its own specification.
+The generated RPC client exports an `openapi` object from its `openapi` module. For the [composed client](/composed), it holds the specification of the segments the client includes: all of them, unless you set [includeSegments](/composed#includesegments) or [excludeSegments](/composed#excludesegments). With the [segmented client](/segmented), each [segment](/segment) also exports its own specification.
 
 ```ts showLineNumbers copy
 import { openapi } from '@/client/openapi'; // composed client

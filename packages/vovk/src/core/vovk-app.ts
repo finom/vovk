@@ -146,7 +146,7 @@ const BODY_AND_CACHE_HEADERS = new Set([
 ]);
 
 class VovkApp {
-  private static getHeadersFromDecoratorOptions(options?: DecoratorOptions) {
+  private static getHeadersFromDecoratorOptions(options?: DecoratorOptions): Record<string, string> {
     if (!options) return {};
 
     // a preflight adds access-control-allow-methods, see #respondToPreflight
@@ -157,19 +157,18 @@ class VovkApp {
       'access-control-allow-headers': 'content-type, content-disposition, authorization, x-meta',
     };
 
-    const headers = {
+    return {
       ...(options.cors ? corsHeaders : {}),
-      ...(options.headers ?? {}),
+      // in lower case, so a Content-Type of the route replaces the built-in one, not joins it
+      ...Object.fromEntries(Object.entries(options.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value])),
     };
-
-    return headers;
   }
 
   // the other headers of the route, as the CORS ones and content-security-policy, stay on an error answer
   private static getErrorHeaders(options?: DecoratorOptions): Record<string, string> {
-    const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options))
-      .map(([name, value]) => [name.toLowerCase(), value])
-      .filter(([name]) => !BODY_AND_CACHE_HEADERS.has(name));
+    const routeHeaders = Object.entries(VovkApp.getHeadersFromDecoratorOptions(options)).filter(
+      ([name]) => !BODY_AND_CACHE_HEADERS.has(name)
+    );
     return { ...Object.fromEntries(routeHeaders), 'x-content-type-options': 'nosniff' };
   }
 

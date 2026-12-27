@@ -951,6 +951,42 @@ imports:
     assert.ok(adminClient.includes('https://admin.example.com'), adminClient);
   });
 
+  await it('Describes only the segments of the client in its OpenAPI files', async () => {
+    // an operation object puts a procedure into the OpenAPI document
+    const describedSchema = (segmentName: string, rpcModuleName: string) => {
+      const schema = structuredClone(segmentSchema(segmentName, rpcModuleName));
+      Object.assign(schema.controllers[rpcModuleName].handlers.getUser, { operationObject: { summary: 'Get user' } });
+      return schema;
+    };
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+      'vovk.config.mjs': configFile({
+        composedClient: { excludeSegments: ['admin'], prettifyClient: false },
+        segmentedClient: { enabled: true, outDir: './segmented', prettifyClient: false },
+      }),
+      'src/app/api/[[...vovk]]/route.ts': '',
+      'src/app/api/admin/[[...vovk]]/route.ts': '',
+      '.vovk-schema/root.json': describedSchema('', 'UserRPC'),
+      '.vovk-schema/admin.json': describedSchema('admin', 'AdminRPC'),
+    });
+    const pathsOf = async (file: string) => Object.keys(JSON.parse(await read(file)).paths);
+
+    await runCLI(['generate'], { cwd: projectDir });
+
+    const [composed, root, admin] = [
+      await pathsOf('src/client/openapi.json'),
+      await pathsOf('segmented/root/openapi.json'),
+      await pathsOf('segmented/admin/openapi.json'),
+    ];
+    assert.ok(composed.length && composed.every((path) => !path.startsWith('/api/admin')), composed.join());
+    assert.deepStrictEqual(root, composed);
+    assert.ok(admin.length && admin.every((path) => path.startsWith('/api/admin')), admin.join());
+    assert.ok(!(await read('src/client/openapi.ts')).includes('AdminRPC'));
+
+    await runCLI(['generate', '--from', 'openapiJson', '--include', 'admin', '--out', 'public'], { cwd: projectDir });
+    assert.deepStrictEqual(await pathsOf('public/openapi.json'), admin);
+  });
+
   await it('Applies the segmentedClient options of a template definition', async () => {
     await createProject(projectDir, {
       'package.json': { name: 'app', version: '1.0.0', type: 'module' },

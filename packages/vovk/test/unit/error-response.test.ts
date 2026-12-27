@@ -410,3 +410,37 @@ describe('Error response headers', () => {
     strictEqual(response.headers.get('etag'), '"1"');
   });
 });
+
+describe('Headers of a route', () => {
+  class HeaderController {
+    static csv = () => 'a,b';
+    static stream = async function* () {
+      yield { n: 1 };
+    };
+  }
+  const headers = { 'Content-Type': 'text/csv', 'Access-Control-Allow-Origin': 'https://app.example' };
+  get('csv', { cors: true, headers })(HeaderController, 'csv');
+  get('stream', { cors: true, headers })(HeaderController, 'stream');
+  const { GET, OPTIONS } = initSegment({ segmentName: 'header-case', controllers: { HeaderRPC: HeaderController } });
+  const params = (path: string) => ({ params: Promise.resolve({ vovk: [path] }) });
+
+  it('Replace the built-in ones whatever their case', async () => {
+    const response = await GET(new Request('http://localhost/api/csv'), params('csv'));
+    strictEqual(response.headers.get('content-type'), 'text/csv');
+    strictEqual(response.headers.get('access-control-allow-origin'), 'https://app.example');
+
+    const preflight = await OPTIONS(
+      new Request('http://localhost/api/csv', {
+        method: 'OPTIONS',
+        headers: { 'access-control-request-method': 'GET' },
+      }),
+      params('csv')
+    );
+    strictEqual(preflight.headers.get('access-control-allow-origin'), 'https://app.example');
+
+    const stream = await GET(new Request('http://localhost/api/stream'), params('stream'));
+    strictEqual(stream.headers.get('access-control-allow-origin'), 'https://app.example');
+    ok(!stream.headers.get('content-type')?.includes('text/csv'), stream.headers.get('content-type') ?? '');
+    await stream.text();
+  });
+});
