@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## 0.3.15 - 2026-12-28
 
+### Added
+
+- `vovk init` asks to install the Vovk.ts skills for AI agents and to add the Vovk.ts rules to AGENTS.md; `--yes` does both. `--skills` and `--no-skills` answer it ([#186](https://github.com/finom/vovk/pull/186))
+
 ### Changed
 
 - `vovk new` writes controllers and services as named exports: `export class UserController`, imported as `import { UserController } from …`. A custom template with a default export is still imported as one. A service made for a controller from an earlier version needs its import of that controller changed ([#207](https://github.com/finom/vovk/pull/207))

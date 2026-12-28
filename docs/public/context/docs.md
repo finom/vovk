@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 432402
-est_tokens: 108101
+chars: 433867
+est_tokens: 108467
 ---
 
 Page: https://vovk.dev/about
@@ -378,7 +378,7 @@ cd my-app
 
 ### Initialize Vovk.ts
 
-The CLI asks a few questions. Then it installs the dependencies you chose, updates the npm scripts, enables `experimentalDecorators` in **tsconfig.json** and creates a [config](https://vovk.dev/config) file.
+The CLI asks a few questions. Then it installs the dependencies you chose, updates the npm scripts, enables `experimentalDecorators` in **tsconfig.json**, creates a [config](https://vovk.dev/config) file and installs the [agent skills](https://vovk.dev/about#agent-skills) with the Vovk.ts rules in **AGENTS.md**.
 
 ```bash npm2yarn copy
 npx vovk-cli@latest init
@@ -8170,6 +8170,8 @@ Options:
                                   supported)
   --validation-library <library>  validation library to use ("zod", "valibot", "arktype"); set to "none" to skip
   --channel <channel>             channel to use for fetching packages (default: "latest")
+  --skills                        install the Vovk.ts agent skills and add the Vovk.ts rules to AGENTS.md
+  --no-skills                     leave the agent skills and AGENTS.md as they are
   --dry-run                       do not write files to disk
   -h, --help                      display help for command
 ```
@@ -8243,6 +8245,24 @@ Sets the channel: the npm tag the Vovk.ts packages are installed from. The chann
 - `beta` for beta releases, when there is one.
 
 Run the CLI from the same channel, as `vovk-cli@beta` for `beta`. A Vovk.ts package with no release on the channel, such as **vovk-ajv** without a beta, is added at its `latest` version.
+
+### `--skills`
+
+Installs the Vovk.ts [agent skills](https://vovk.dev/about#agent-skills) into the project without asking, and adds the Vovk.ts rules to **AGENTS.md**, so AI coding agents follow the Vovk.ts layout. With `--yes`, this is the default.
+
+`init` runs the [skills](https://github.com/vercel-labs/skills) CLI:
+
+```sh
+npx -y skills@1 add finom/vovk --skill "*" --agent universal --agent claude-code --yes
+```
+
+It puts the skills in **.agents/skills**, which Codex, Cursor, GitHub Copilot and most other agents read, links them to **.claude/skills** for Claude Code, and records them in **skills-lock.json**. Commit these files. If the install fails, for example with no network, `init` still finishes and prints the command to run later.
+
+The rules go between `<!-- BEGIN:vovk-agent-rules -->` and `<!-- END:vovk-agent-rules -->` in **AGENTS.md**, which `init` creates if it is missing. A second run replaces only that block. A **CLAUDE.md** that doesn't import **AGENTS.md** gets the block too, because Claude Code reads **AGENTS.md** only when there is no **CLAUDE.md**.
+
+### `--no-skills`
+
+Leaves the skills and **AGENTS.md** as they are, also with `--yes`.
 
 ### `--dry-run`
 
