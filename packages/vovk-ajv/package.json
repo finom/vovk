@@ -1,6 +1,6 @@
 {
   "name": "vovk-ajv",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Client-side JSON Schema validation library for Vovk.ts",
   "files": [
     "index.js",
