@@ -5,6 +5,13 @@ const meta = {
       breadcrumb: false,
     },
   },
+  'migrating-from-nestjs': {
+    title: 'Migrating from NestJS to Vovk.ts',
+    theme: {
+      sidebar: false,
+      breadcrumb: true,
+    },
+  },
   v4: {
     title: 'Vovk.ts v4',
     theme: {
