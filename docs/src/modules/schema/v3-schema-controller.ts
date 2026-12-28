@@ -1,8 +1,8 @@
 import { get, prefix } from 'vovk';
-import V3SchemaService from './v3-schema-service';
+import { V3SchemaService } from './v3-schema-service';
 
 @prefix('v3')
-export default class V3SchemaController {
+export class V3SchemaController {
   @get('segment.json')
   static getSegmentDefinition() {
     return V3SchemaService.getSegmentDefinition();

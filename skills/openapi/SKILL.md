@@ -183,7 +183,7 @@ import { get, prefix, operation } from 'vovk';
 import { openapi } from '@/client/openapi';
 
 @prefix('openapi')
-export default class OpenApiController {
+export class OpenApiController {
   @get()
   @operation({ summary: 'OpenAPI spec', tags: ['meta'] })
   static getOpenAPI() {

@@ -35,7 +35,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, type VovkIteration } from 'vovk';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static getJSONLines = procedure({
     // ...
@@ -64,10 +64,10 @@ To stream from a service, delegate to it with `yield*`:
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" {14}
 import { z } from 'zod';
 import { procedure, prefix, post } from 'vovk';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static getJSONLines = procedure({
     // ...
@@ -82,9 +82,9 @@ export default class StreamController {
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *getJSONLines() {
     const tokens: VovkIteration<typeof StreamController.getJSONLines>[] = [
       { message: 'Hello,' },
@@ -146,7 +146,7 @@ import { post, prefix, operation, type VovkRequest } from 'vovk';
 import OpenAI from 'openai';
 
 @prefix('openai')
-export default class OpenAiController {
+export class OpenAiController {
   @operation({
     summary: 'Create a chat completion',
   })
@@ -213,11 +213,11 @@ With `JSONLinesResponder`, the service method is a regular function, not a gener
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" {7,12}
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
 export type Token = VovkIteration<typeof StreamController.streamTokens>
 
-export default class StreamService {
+export class StreamService {
   static async streamTokens(responder: JSONLinesResponder<Token>) {
     const tokens: Token[] = [{ message: 'Hello,' }, { message: ' World' }, { message: '!' }];
 
@@ -236,10 +236,10 @@ The handler returns the responder. The streaming runs in a promise that starts b
 ```ts showLineNumbers copy {11,13,15}
 import { z } from 'zod';
 import { prefix, get, procedure, JSONLinesResponder } from 'vovk';
-import StreamService, { type Token } from './stream-service';
+import { StreamService, type Token } from './stream-service';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @get('tokens')
   static streamTokens = procedure({
     iteration: z.object({ message: z.string() }),

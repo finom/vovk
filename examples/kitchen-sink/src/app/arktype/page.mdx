@@ -26,7 +26,7 @@ import { type } from 'arktype';
 import { procedure, prefix, post, operation } from 'vovk';
 
 @prefix('users-arktype')
-export default class UserArktypeController {
+export class UserArktypeController {
   @operation({
     summary: 'Update user (Arktype)',
     description: 'Update user by ID with Arktype validation',

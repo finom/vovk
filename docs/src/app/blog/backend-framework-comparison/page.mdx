@@ -139,7 +139,7 @@ import { procedure, prefix, get, operation } from 'vovk';
 import { z } from 'zod';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({ summary: 'Get user by ID' })
   @get('{id}')
   static getUser = procedure({
@@ -163,7 +163,7 @@ Native. Vovk targets Next.js App Router only: controllers mount into [segments](
 
 ```ts filename="src/app/api/[[...vovk]]/route.ts"
 import { initSegment } from 'vovk';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const controllers = { UserRPC: UserController };
 export type Controllers = typeof controllers;
@@ -198,7 +198,7 @@ Native, first-party. `deriveTools()` converts every procedure that has an operat
 
 ```ts
 import { deriveTools } from 'vovk';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({ modules: { UserController } });
 // [{ name, description, inputSchema, execute, ... }, ...]

@@ -49,7 +49,7 @@ I've been writing code for over 20 years, and clean, intuitive APIs still bring 
 A controller with a decorator maps directly to a Route Handler:
 
 ```ts
-export default class UserController {
+export class UserController {
   @get('{id}')
   static async getUser(req: NextRequest, { id }: { id: string }) {
     // ...
@@ -60,7 +60,7 @@ export default class UserController {
 With `procedure`, you add validation and type inference in-place:
 
 ```ts
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({
@@ -76,9 +76,9 @@ Services infer their parameter types directly from the controller:
 
 ```ts
 import type { VovkParams } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static async getUserById(id: VovkParams<typeof UserController.getUser>['id']) {
     // ...
   }
@@ -87,9 +87,9 @@ export default class UserService {
 
 ```ts
 import { get, procedure } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({ /*...*/ }).handle(async (req, { id }) => {
     return UserService.getUserById(id);

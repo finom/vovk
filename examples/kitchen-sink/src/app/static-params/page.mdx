@@ -26,7 +26,7 @@ import { z } from 'zod';
 import { procedure, prefix, get, operation } from 'vovk';
 
 @prefix('static-params')
-export default class StaticParamsController {
+export class StaticParamsController {
   @operation({
     summary: 'Static Params',
     description: 'Get the static params: section and page',
@@ -103,8 +103,8 @@ export default function StaticParamsExample() {
   <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/app/api/static/[[...vovk]]/route.ts" source="examples/kitchen-sink"
 import { controllersToStaticParams, initSegment } from 'vovk';
-import OpenApiController from '../../../../modules/static/openapi/openapi-controller.ts';
-import StaticParamsController from '../../../../modules/static/static-params/static-params-controller.ts';
+import { OpenApiController } from '../../../../modules/static/openapi/openapi-controller.ts';
+import { StaticParamsController } from '../../../../modules/static/static-params/static-params-controller.ts';
 
 const controllers = {
   OpenApiRPC: OpenApiController,

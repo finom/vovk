@@ -20,7 +20,7 @@ Use the bare style for simple cases, and `procedure()` when you want validation 
 import { put, prefix, type VovkRequest } from 'vovk';
 
 @prefix('users') // optional prefix for all routes in this controller
-export default class UserController {
+export class UserController {
   @put('{id}')
   static async updateUser(
     req: VovkRequest<{ email: string }, { notify: 'email' | 'push' | 'none' }>,
@@ -36,7 +36,7 @@ To initialize the class, add it to the `controllers` object of `initSegment` in 
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" {5}
 import { initSegment } from 'vovk';
-import UserController from '../../../modules/user/user-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -71,7 +71,7 @@ See [TypeScript Client](/typescript).
 > import { get } from 'vovk';
 > import type { NextRequest } from 'next/server';
 > 
-> export default class UserController {
+> export class UserController {
 >   @get()
 >   static async listUsers(req: NextRequest) {
 >     // ...
@@ -87,7 +87,7 @@ Every HTTP decorator has an `.auto` method that makes the endpoint path from the
 import { prefix, put } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // creates PUT /api/users/do-something
   @put.auto()
   static async doSomething(/* ... */) {
@@ -108,7 +108,7 @@ import type { NextRequest } from 'next/server';
 import { cookies, headers } from 'next/headers';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @put('{id}')
   static async updateUser(req: NextRequest, { id }: { id: string }) {
     const cookieStore = await cookies();
@@ -131,7 +131,7 @@ import { put, prefix, type VovkRequest } from 'vovk';
 import type { User } from '../../types';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // Example request: PUT /api/users/69?notify=push
   @put('{id}')
   static async updateUser(
@@ -164,7 +164,7 @@ import { procedure, prefix, put } from 'vovk';
 import { z } from 'zod';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @put('{id}')
   static updateUser = procedure({
     params: z.object({ id: z.uuid() }),
@@ -248,7 +248,7 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 ```
 
 ```ts showLineNumbers copy filename="src/modules/file/file-controller.ts" {5}
-export default class FileController {
+export class FileController {
   @post('upload')
   static upload = procedure({
     contentType: 'multipart/form-data',

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
 
 @prefix('form-zod')
-export default class FormZodController {
+export class FormZodController {
   @operation({
     summary: 'Submit form (Zod)',
     description: 'Submit form with Zod validation',

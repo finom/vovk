@@ -11,7 +11,7 @@ import { procedure, put, prefix, operation } from 'vovk';
 import { z } from 'zod';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update User',
     description: 'Update user information',
@@ -110,7 +110,7 @@ Use the specification as a variable, or serve it as JSON from a controller in a 
 import { get } from 'vovk';
 import { openapi } from '@/client/openapi';
 
-export default class OpenApiController {
+export class OpenApiController {
   @get('openapi.json')
   static getSpec = () => openapi;
 }
@@ -161,7 +161,7 @@ For a live demo, see the ["Hello World" application spec](https://hello-world.vo
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {4-7}
 import { procedure, put, operation } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @operation.tool({
     name: 'update_user',
     description: 'Update user information in the system',

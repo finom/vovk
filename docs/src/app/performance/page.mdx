@@ -55,7 +55,7 @@ import { procedure, prefix, get, post, operation } from "vovk";
 import z from "zod";
 
 @prefix("a")
-export default class AController {
+export class AController {
   @operation({
     summary: "Get A",
   })

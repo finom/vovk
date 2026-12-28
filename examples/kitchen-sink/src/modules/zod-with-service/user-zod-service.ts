@@ -1,7 +1,7 @@
 import type { VovkBody, VovkParams, VovkQuery } from 'vovk';
-import type UserZodWithServiceController from './user-zod-with-service-controller.ts';
+import type { UserZodWithServiceController } from './user-zod-with-service-controller.ts';
 
-export default class UserZodService {
+export class UserZodService {
   static updateUser(
     body: VovkBody<typeof UserZodWithServiceController.updateUser>,
     query: VovkQuery<typeof UserZodWithServiceController.updateUser>,

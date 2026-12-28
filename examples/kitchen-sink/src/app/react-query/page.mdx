@@ -25,7 +25,7 @@ Demonstrates mutation, query, and [streamed query](https://vovk.dev/jsonlines) u
 import { get, post, prefix, operation, type VovkRequest } from 'vovk';
 
 @prefix('basic')
-export default class BasicController {
+export class BasicController {
   @operation({
     summary: 'Get a greeting',
     description: 'Get a greeting from the server',
@@ -54,7 +54,7 @@ import { get, prefix, operation, procedure, type VovkIteration } from 'vovk';
 import z from 'zod';
 
 @prefix('jsonlines')
-export default class JSONLinesController {
+export class JSONLinesController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',

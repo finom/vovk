@@ -4,8 +4,8 @@ description: "Walkthrough of the Realtime Kanban example app — a live-updating
 see_also:
   label: "Vovk.ts Docs Context"
   url: https://vovk.dev/context/docs.md
-chars: 109613
-est_tokens: 27404
+chars: 109597
+est_tokens: 27400
 ---
 
 Page: https://vovk.dev/realtime-ui
@@ -787,10 +787,10 @@ import { del, get, operation, post, prefix, procedure, put } from 'vovk';
 import { z } from 'zod';
 import { BASE_FIELDS } from '@/constants';
 import { sessionGuard } from '@/decorators/session-guard';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation.tool({
     hidden: true,
   })
@@ -871,12 +871,12 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import TaskService from '../task/task-service';
-import type UserController from './user-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import { TaskService } from '../task/task-service';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static getUsers = () =>
     DatabaseService.prisma.user.findMany() as Promise<UserType[]>;
 
@@ -954,10 +954,10 @@ import { del, get, operation, post, prefix, procedure, put } from 'vovk';
 import { z } from 'zod';
 import { BASE_FIELDS } from '@/constants';
 import { sessionGuard } from '@/decorators/session-guard';
-import TaskService from './task-service';
+import { TaskService } from './task-service';
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation.tool({
     hidden: true,
   })
@@ -1049,11 +1049,11 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import type TaskController from './task-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import type { TaskController } from './task-controller';
 
-export default class TaskService {
+export class TaskService {
   static getTasks = () =>
     DatabaseService.prisma.task.findMany() as Promise<TaskType[]>;
 
@@ -1135,9 +1135,9 @@ import type { UserType } from '@schemas/models/User.schema';
 import { embed } from 'ai';
 import { capitalize, omit } from 'lodash';
 import { BASE_KEYS } from '@/constants';
-import DatabaseService from '../database/database-service';
+import { DatabaseService } from '../database/database-service';
 
-export default class EmbeddingService {
+export class EmbeddingService {
   static async generateEmbedding(value: string): Promise<number[]> {
     const { embedding } = await embed({
       model: openai.embeddingModel('text-embedding-3-small'),
@@ -1254,17 +1254,18 @@ The app uses [Prisma](https://www.prisma.io/) as its ORM, so [Prisma Extensions]
 > - Every write operation must select the `updatedAt` field, or change detection fails.
 > - To keep it simple, the only supported write operations are `create`, `update`, `upsert`, and `delete`. Read operations such as `find...` and `count` pass through unchanged and record no change. More complex operations need extra handling.
 
-```ts showLineNumbers copy filename="src/modules/database/database-service.ts" source="examples/realtime-kanban" {24,133}
+```ts showLineNumbers copy filename="src/modules/database/database-service.ts" source="examples/realtime-kanban" {25,134}
 import { PrismaNeon } from '@prisma/adapter-neon';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { HttpException, HttpStatus } from 'vovk';
 import type { BaseEntity } from '@/types';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
 import './neon-local'; // Setup Neon for local development
 
-export default class DatabaseService {
+export class DatabaseService {
   static get prisma() {
     DatabaseService.#prisma ??= DatabaseService.getClient();
     return DatabaseService.#prisma;
@@ -1454,7 +1455,7 @@ export type DBChange = {
   type: 'create' | 'update' | 'delete';
 };
 
-export default class DatabaseEventsService {
+export class DatabaseEventsService {
   public static readonly DB_KEY = 'db_updates';
 
   private static readonly INTERVAL = 1_000;
@@ -1541,13 +1542,14 @@ With the change entries in Redis and the emitter in place, a polling procedure c
 ```ts showLineNumbers copy filename="src/modules/database/database-poll-service.ts" source="examples/realtime-kanban"
 import { forEach, groupBy } from 'lodash';
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
-import type DatabasePollController from './database-poll-controller';
-import DatabaseService from './database-service';
+import type { DatabasePollController } from './database-poll-controller';
+import { DatabaseService } from './database-service';
 
-export default class PollService {
+export class DatabasePollService {
   static poll(
     responder: JSONLinesResponder<
       VovkIteration<typeof DatabasePollController.poll>
@@ -1635,10 +1637,10 @@ import {
 } from 'vovk';
 import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
-import DatabasePollService from './database-poll-service';
+import { DatabasePollService } from './database-poll-service';
 
 @prefix('poll')
-export default class DatabasePollController {
+export class DatabasePollController {
   @get()
   @sessionGuard()
   static poll = procedure({
@@ -1855,11 +1857,11 @@ import {
 import { z } from 'zod';
 import { deriveTools, operation, post, prefix, type VovkRequest } from 'vovk';
 import { sessionGuard } from '@/decorators/session-guard';
-import TaskController from '../task/task-controller';
-import UserController from '../user/user-controller';
+import { TaskController } from '../task/task-controller';
+import { UserController } from '../user/user-controller';
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @operation({
     summary: 'Function Calling',
     description:
@@ -2029,7 +2031,7 @@ import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
 
 @prefix('realtime')
-export default class RealtimeController {
+export class RealtimeController {
   @post('session')
   @sessionGuard()
   static session = procedure({
@@ -2422,8 +2424,8 @@ The `deriveTools` function from the `vovk` package derives the server's tools fr
 import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
-import UserController from '@/modules/user/user-controller';
+import { TaskController } from '@/modules/task/task-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -2554,7 +2556,7 @@ A new segment, `bots`, holds the `TelegramController` under the `TelegramBot` ke
 
 ```ts showLineNumbers copy filename="src/app/api/bots/[[...vovk]]/route.ts" source="examples/realtime-kanban" {12}
 import { initSegment } from 'vovk';
-import TelegramController from '../../../../modules/telegram/telegram-controller';
+import { TelegramController } from '../../../../modules/telegram/telegram-controller';
 
 const controllers = {
   TelegramBot: TelegramController,
@@ -2575,10 +2577,10 @@ The `TelegramController` class has a single `handle` procedure. It serves the `/
 ```ts showLineNumbers copy filename="src/modules/telegram/telegram-controller.ts" source="examples/realtime-kanban" {7-9}
 import { post, prefix } from 'vovk';
 import { telegramGuard } from '@/decorators/telegram-guard';
-import TelegramService from './telegram-service';
+import { TelegramService } from './telegram-service';
 
 @prefix('telegram')
-export default class TelegramController {
+export class TelegramController {
   @post('bot')
   @telegramGuard()
   static handle = TelegramService.handle.bind(TelegramService);
@@ -2624,7 +2626,7 @@ The `TelegramService` class holds the main logic: it handles incoming messages, 
 
 ```ts showLineNumbers copy filename="src/modules/telegram/telegram-service.ts" {12}
 // ...
-export default class TelegramService {
+export class TelegramService {
   // ...
   private static async generateAIResponse(
     chatId: number,

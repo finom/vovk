@@ -1,9 +1,9 @@
 import { procedure, get, JSONLinesResponder, prefix, type VovkIteration } from 'vovk';
 import { z } from 'zod';
-import ProgressiveService from './progressive-service.js';
+import { ProgressiveService } from './progressive-service.js';
 
 @prefix('progressive')
-export default class ProgressiveController {
+export class ProgressiveController {
   @get('', { cors: true })
   static streamProgressiveResponse = procedure({
     validateEachIteration: true,

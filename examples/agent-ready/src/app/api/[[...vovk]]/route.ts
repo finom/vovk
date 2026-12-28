@@ -1,5 +1,5 @@
 import { initSegment } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const controllers = {
   TaskRPC: TaskController,

@@ -1,7 +1,7 @@
 import { get, prefix, operation } from 'vovk';
 
 @prefix('proxy')
-export default class ProxyController {
+export class ProxyController {
   @operation({
     summary: 'Proxy procedure',
     description: 'Get a greeting from vovk.dev',

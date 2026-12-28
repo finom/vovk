@@ -10,7 +10,7 @@ import { locateSegments } from '../utils/locate-segments.mjs';
 import { prettify } from '../utils/prettify.mjs';
 import { resolveAbsoluteModulePath } from '../utils/resolve-absolute-module-path.mjs';
 import { toImportPath } from '../utils/to-import-path.mjs';
-import { addClassToSegmentCode } from './add-class-to-segment-code.mjs';
+import { addClassToSegmentCode, hasDefaultExport } from './add-class-to-segment-code.mjs';
 import { render } from './render.mjs';
 
 function splitByLast(str: string, delimiter: string = '/'): [string, string] {
@@ -193,6 +193,7 @@ export async function newModule({
           sourceName,
           compiledName,
           importPath,
+          isDefaultExport: hasDefaultExport(prettiedCode),
         }),
         routeFilePath
       );

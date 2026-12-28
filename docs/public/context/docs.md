@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 433080
-est_tokens: 108270
+chars: 432400
+est_tokens: 108100
 ---
 
 Page: https://vovk.dev/about
@@ -37,7 +37,7 @@ npx vovk-cli@latest init
 A procedure is a typed, validated function. Define its params, query, body and output with [`procedure`](https://vovk.dev/procedure), and call it on the server in SSR, server components or server actions:
 
 ```ts {2}
-export default class UserController {
+export class UserController {
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
     output: z.object({ id: z.string(), name: z.string() }),
@@ -54,7 +54,7 @@ const user = await UserController.getUser.fn({ params: { id: '123e4567-e89b-12d3
 Services hold the business logic in plain classes without decorators:
 
 ```ts
-export default class UserService {
+export class UserService {
   static async getUser(id: VovkParams<typeof UserController.getUser>['id']) {
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) throw new HttpException(HttpStatus.NOT_FOUND, 'User not found');
@@ -66,7 +66,7 @@ export default class UserService {
 Add an HTTP decorator, and the same procedure is also a Next.js Route Handler, with the same call shape:
 
 ```ts {2}
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
@@ -88,7 +88,7 @@ const user = await UserRPC.getUser({ params: { id: '123e4567-e89b-12d3-a456-4266
 Procedures can yield JSON Lines for real-time streaming:
 
 ```ts {4-6}
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static streamTokens = procedure({
     iteration: z.object({ message: z.string() }),
@@ -179,7 +179,7 @@ See [OpenAPI Mixins](https://vovk.dev/mixins).
 Add `@operation` to methods, then derive tools for LLM function calling from controllers (in-process), RPC modules (over HTTP) or third-party APIs:
 
 ```ts {2}
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'Create task', description: 'Creates a new task.' })
   @post()
   static createTask = procedure({
@@ -411,10 +411,10 @@ npx vovk new controller service user
 ```ts filename="src/modules/user/user-controller.ts"
 import { procedure, prefix, get, put, post, del, operation } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // ...
   @operation({
     summary: 'Get single user',
@@ -535,7 +535,7 @@ const TaskSchema = z.object({ id: z.string(), title: z.string(), done: z.boolean
 const tasks: z.infer<typeof TaskSchema>[] = [];
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'List tasks', description: 'Returns every task.' })
   @get()
   static listTasks = procedure({ output: TaskSchema.array() }).handle(() => tasks);
@@ -566,7 +566,7 @@ npm install @modelcontextprotocol/server
 ```ts showLineNumbers copy filename="src/app/api/mcp/route.ts" {5-8,13}
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const tools = deriveTools({
   modules: { TaskController },
@@ -618,7 +618,7 @@ import {
   requireBearerAuth,
 } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 // stands in for your own lookup: an API key table, a session store or an OAuth introspection call
 const usersByToken = new Map([['token-alice', 'alice'], ['token-bob', 'bob']]);
@@ -666,7 +666,7 @@ const TaskSchema = z.object({ id: z.string(), title: z.string(), done: z.boolean
 const tasks: (z.infer<typeof TaskSchema> & { owner: string })[] = [];
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'List tasks', description: "Returns the caller's tasks." })
   @get()
   static listTasks = procedure({ output: TaskSchema.array() }).handle((req) => {
@@ -843,7 +843,7 @@ Create **hello-controller.ts** in **/src/modules/hello/** with a `HelloControlle
 import { get, prefix } from 'vovk';
 
 @prefix('greetings') // prefix is optional
-export default class HelloController {
+export class HelloController {
   @get('greeting')
   static getHello() {
     return { greeting: 'Hello, World!' };
@@ -863,7 +863,7 @@ In the code below, `HelloRPC` is the name of the generated RPC module, and `Hell
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" {4,10}
 import { initSegment } from 'vovk';
-import HelloController from '../../../modules/hello/hello-controller';
+import { HelloController } from '../../../modules/hello/hello-controller';
 
 const controllers = { HelloRPC: HelloController };
 
@@ -981,8 +981,8 @@ Example **route.ts** for a single-segment app:
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts"
 import { initSegment } from 'vovk';
-import UserController from '../../../modules/user/user-controller';
-import PostController from '../../../modules/post/post-controller';
+import { UserController } from '../../../modules/user/user-controller';
+import { PostController } from '../../../modules/post/post-controller';
 
 export const maxDuration = 300; // Next.js route handler option
 
@@ -1100,7 +1100,7 @@ On static hosting, such as GitHub Pages, end the endpoint paths with `.json`, so
 import { get, prefix } from 'vovk';
 
 @prefix('hello')
-export default class HelloController {
+export class HelloController {
   @get('greeting.json')
   static async getHello() {
     return { greeting: 'Hello world!' };
@@ -1127,7 +1127,7 @@ import { z } from 'zod';
 import { procedure, prefix, get, operation } from 'vovk';
 
 @prefix('static-params')
-export default class StaticParamsController {
+export class StaticParamsController {
   @operation({
     summary: 'Static Params',
     description: 'Get the static params: section and page',
@@ -1187,7 +1187,7 @@ Use the bare style for simple cases, and `procedure()` when you want validation 
 import { put, prefix, type VovkRequest } from 'vovk';
 
 @prefix('users') // optional prefix for all routes in this controller
-export default class UserController {
+export class UserController {
   @put('{id}')
   static async updateUser(
     req: VovkRequest<{ email: string }, { notify: 'email' | 'push' | 'none' }>,
@@ -1203,7 +1203,7 @@ To initialize the class, add it to the `controllers` object of `initSegment` in 
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" {5}
 import { initSegment } from 'vovk';
-import UserController from '../../../modules/user/user-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -1238,7 +1238,7 @@ See [TypeScript Client](https://vovk.dev/typescript).
 > import { get } from 'vovk';
 > import type { NextRequest } from 'next/server';
 > 
-> export default class UserController {
+> export class UserController {
 >   @get()
 >   static async listUsers(req: NextRequest) {
 >     // ...
@@ -1254,7 +1254,7 @@ Every HTTP decorator has an `.auto` method that makes the endpoint path from the
 import { prefix, put } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // creates PUT /api/users/do-something
   @put.auto()
   static async doSomething(/* ... */) {
@@ -1275,7 +1275,7 @@ import type { NextRequest } from 'next/server';
 import { cookies, headers } from 'next/headers';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @put('{id}')
   static async updateUser(req: NextRequest, { id }: { id: string }) {
     const cookieStore = await cookies();
@@ -1298,7 +1298,7 @@ import { put, prefix, type VovkRequest } from 'vovk';
 import type { User } from '../../types';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // Example request: PUT /api/users/69?notify=push
   @put('{id}')
   static async updateUser(
@@ -1330,7 +1330,7 @@ import { procedure, prefix, put } from 'vovk';
 import { z } from 'zod';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @put('{id}')
   static updateUser = procedure({
     params: z.object({ id: z.uuid() }),
@@ -1414,7 +1414,7 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 ```
 
 ```ts showLineNumbers copy filename="src/modules/file/file-controller.ts" {5}
-export default class FileController {
+export class FileController {
   @post('upload')
   static upload = procedure({
     contentType: 'multipart/form-data',
@@ -1492,10 +1492,10 @@ Take this controller:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {22}
 import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID with Zod validation',
@@ -1520,9 +1520,9 @@ The `handle` method returns the result of `UserService.updateUser`, and that met
 
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" {6-8,12}
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser(
     body: VovkBody<typeof UserController.updateUser>,
     query: VovkQuery<typeof UserController.updateUser>,
@@ -1557,7 +1557,7 @@ The built-in `NextRequest` functions, such as `req.json()` and `req.nextUrl.sear
 
 ```ts showLineNumbers copy {5}
 import { post, type VovkRequest } from 'vovk';
-export default class UserController {
+export class UserController {
   @post()
   static async createUser(req: VovkRequest<{ foo: string }>) {
     const body = await req.vovk.body(); // body type is { foo: string }
@@ -1574,7 +1574,7 @@ Once a body schema or `req.vovk.body()` has read the body, the body methods of `
 
 ```ts showLineNumbers copy {5}
 import { get, type VovkRequest } from 'vovk';
-export default class UserController {
+export class UserController {
   @get()
   static async getUser(req: VovkRequest<null, { id: string }>) {
     const query = req.vovk.query(); // query type is { id: string }
@@ -1636,7 +1636,7 @@ is parsed as:
 ```ts showLineNumbers copy {6}
 import { get, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   static async getUser(req: VovkRequest<null, null, { id: string }>) {
     const params = req.vovk.params(); // params type is { id: string }
@@ -1660,7 +1660,7 @@ const myDecorator = createDecorator(async (req, next) => {
   return next();
 });
 
-export default class MyController {
+export class MyController {
   @get('/my-endpoint')
   @myDecorator()
   static async myHandler(req: VovkRequest) {
@@ -1706,7 +1706,7 @@ The `getUser` procedure and [decorators](./decorator) read it with `req.vovk.met
 ```ts showLineNumbers copy {6-7}
 import { get, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   static async getUser(req: VovkRequest) {
     const meta = req.vovk.meta<{ xMetaHeader: { hello: string } }>();
@@ -1731,10 +1731,10 @@ Take this controller:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts"
 import { z } from 'zod';
 import { procedure, prefix, get, operation } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Get user',
     description: 'Get user by ID with Zod validation',
@@ -1767,7 +1767,7 @@ console.log('User:', user);
 `fn` runs the procedure in the current context, with full validation and no HTTP or network:
 
 ```ts showLineNumbers copy {3}
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const user = await UserController.getUser.fn({
   params: { id: '123e4567-e89b-12d3-a456-426614174000' },
@@ -1783,7 +1783,7 @@ Local procedures have these main uses:
 **For SSR, SSG, PPR and server actions**: call the method in a server component:
 
 ```tsx showLineNumbers copy filename="src/app/user/page.tsx" {4}
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export default async function UserPage() {
   const user = await UserController.getUser.fn({
@@ -1799,7 +1799,7 @@ export default async function UserPage() {
 **For Next.js server actions**: call `fn` in a server action to run the procedure from a form. Set the procedure's `contentType` to `'multipart/form-data'` so it takes `FormData` as the body:
 
 ```tsx showLineNumbers copy filename="src/app/user/create/page.tsx" {5-6}
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export default function CreateUserPage() {
   async function handleCreate(body: FormData) {
@@ -1835,7 +1835,7 @@ console.log(tools); // [{ name, description, inputSchema, execute, ... }, ...]
 So that an HTTP handler also works with `fn`, destructure the request and use only its `vovk` property:
 
 ```ts showLineNumbers copy {16}
-export default class UserController {
+export class UserController {
   @post('{id}')
   static updateUser = procedure({
     body: z.object({
@@ -1909,7 +1909,7 @@ A local procedure needs no HTTP decorator such as `@get` or `@post`. It only nee
 import { z } from 'zod';
 import { procedure } from 'vovk';
 
-export default class UserProcedures {
+export class UserProcedures {
   static updateUser = procedure({
     body: z.object({
       /* ... */
@@ -1929,10 +1929,10 @@ A class written this way works as a "validated service". Attach its procedures t
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {7}
 import { prefix, post } from 'vovk';
-import UserProcedures from './user-procedures';
+import { UserProcedures } from './user-procedures';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post('{id}')
   static updateUser = UserProcedures.updateUser;
 }
@@ -1952,7 +1952,7 @@ For type inference in the [TypeScript client](https://vovk.dev/typescript), thes
 
 ```ts showLineNumbers copy {5}
 // ...
-export default class HelloController {
+export class HelloController {
   @get()
   static helloWorld() {
     return { hello: 'world' };
@@ -1963,7 +1963,7 @@ export default class HelloController {
 ```ts showLineNumbers copy {6}
 import { NextResponse } from 'next/server';
 // ...
-export default class HelloController {
+export class HelloController {
   @get()
   static helloWorld() {
     return NextResponse.json({ hello: 'world' });
@@ -1973,7 +1973,7 @@ export default class HelloController {
 
 ```ts showLineNumbers copy {5-7}
 // ...
-export default class HelloController {
+export class HelloController {
   @get()
   static helloWorld() {
     return new Response(JSON.stringify({ hello: 'world' }), {
@@ -1991,7 +1991,7 @@ Every HTTP decorator takes custom response headers in its second argument.
 
 ```ts showLineNumbers copy {3}
 // ...
-export default class UserController {
+export class UserController {
   @put('do-something', { headers: { 'x-hello': 'world' } })
   static async doSomething(/* ... */) {
     /* ... */
@@ -2003,7 +2003,7 @@ Enable CORS headers with the `cors: true` option.
 
 ```ts showLineNumbers copy {3}
 // ...
-export default class UserController {
+export class UserController {
   @put('do-something', { cors: true })
   static async doSomething(/* ... */) {
     /* ... */
@@ -2015,7 +2015,7 @@ For `.auto()` endpoints, pass `cors` and `headers` as the only argument.
 
 ```ts showLineNumbers copy {3}
 // ...
-export default class UserController {
+export class UserController {
   @put.auto({ cors: true, headers: { 'x-hello': 'world' } })
   static async doSomething(/* ... */) {
     /* ... */
@@ -2031,7 +2031,7 @@ Set headers per response with a `NextResponse` or `Response` object.
 import { NextResponse } from 'next/server';
 
 // ...
-export default class UserController {
+export class UserController {
   @put('do-something')
   static async doSomething() {
     return NextResponse.json({ hello: 'world' }, { headers: { 'x-hello': 'world' } });
@@ -2047,7 +2047,7 @@ To redirect, or to render the not-found page, use the Next.js functions from **n
 import { get } from 'vovk';
 import { redirect, notFound } from 'next/navigation';
 
-export default class UserController {
+export class UserController {
   @get('redirect')
   static async redirect() {
     // ... if something
@@ -2074,7 +2074,7 @@ For a file attachment, return a Web API `Response` with the right headers.
 
 ```ts showLineNumbers copy {5-9}
 // ...
-export default class DownloadController {
+export class DownloadController {
   @get('csv-report')
   static async downloadCSV() {
     return new Response(csvString, {
@@ -2093,7 +2093,7 @@ The `toDownloadResponse` helper builds this response for you. It takes the file 
 
 import { toDownloadResponse } from 'vovk';
 // ...
-export default class DownloadController {
+export class DownloadController {
   @get('csv-report')
   static async downloadCSV() {
     return toDownloadResponse(csvString, { 
@@ -2277,7 +2277,7 @@ A proxy endpoint gets data from another server with `fetch` and returns its `Res
 ```ts showLineNumbers copy {6}
 import { get } from 'vovk';
 
-export default class ProxyController {
+export class ProxyController {
   @get('greeting')
   static getHello() {
     return fetch('https://vovk.dev/api/hello/greeting.json') as unknown as { greeting: string };
@@ -2312,7 +2312,7 @@ If you keep the `Response` type, the client resolves the call to a `Response` ob
 ```ts showLineNumbers copy {6}
 import { get } from 'vovk';
 
-export default class ProxyController {
+export class ProxyController {
   @get('pdf-proxy')
   static getPdf() {
     return fetch('https://example.com/example.pdf');
@@ -2363,7 +2363,7 @@ import { z } from 'zod';
 import { procedure, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     body: z.object({
@@ -2386,7 +2386,7 @@ import { z } from 'zod';
 import { procedure, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     contentType: 'multipart/form-data',
@@ -2424,7 +2424,7 @@ If a key can have one or more values, use a union of the value type and an array
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     contentType: 'multipart/form-data',
@@ -2444,7 +2444,7 @@ The same goes for files:
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static uploadFiles = procedure({
     contentType: 'multipart/form-data',
@@ -2468,7 +2468,7 @@ Set `contentType` to `'application/x-www-form-urlencoded'` to accept URL-encoded
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static submitForm = procedure({
     contentType: 'application/x-www-form-urlencoded',
@@ -2492,7 +2492,7 @@ The client sends a string body as the text type the procedure declares. A string
 ```ts showLineNumbers copy {6}
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static importXml = procedure({
     contentType: 'application/xml',
@@ -2514,7 +2514,7 @@ The server names the `File{:ts}` after the request's `Content-Disposition` heade
 ```ts showLineNumbers copy {6}
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static uploadImage = procedure({
     contentType: 'image/*',
@@ -2544,7 +2544,7 @@ await UserRPC.uploadImage({
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static importData = procedure({
     contentType: ['application/json', 'text/csv'],
@@ -2587,7 +2587,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, type VovkIteration } from 'vovk';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static getJSONLines = procedure({
     // ...
@@ -2616,10 +2616,10 @@ To stream from a service, delegate to it with `yield*`:
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" {14}
 import { z } from 'zod';
 import { procedure, prefix, post } from 'vovk';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static getJSONLines = procedure({
     // ...
@@ -2634,9 +2634,9 @@ export default class StreamController {
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *getJSONLines() {
     const tokens: VovkIteration<typeof StreamController.getJSONLines>[] = [
       { message: 'Hello,' },
@@ -2698,7 +2698,7 @@ import { post, prefix, operation, type VovkRequest } from 'vovk';
 import OpenAI from 'openai';
 
 @prefix('openai')
-export default class OpenAiController {
+export class OpenAiController {
   @operation({
     summary: 'Create a chat completion',
   })
@@ -2764,11 +2764,11 @@ With `JSONLinesResponder`, the service method is a regular function, not a gener
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" {7,12}
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
 export type Token = VovkIteration<typeof StreamController.streamTokens>
 
-export default class StreamService {
+export class StreamService {
   static async streamTokens(responder: JSONLinesResponder<Token>) {
     const tokens: Token[] = [{ message: 'Hello,' }, { message: ' World' }, { message: '!' }];
 
@@ -2787,10 +2787,10 @@ The handler returns the responder. The streaming runs in a promise that starts b
 ```ts showLineNumbers copy {11,13,15}
 import { z } from 'zod';
 import { prefix, get, procedure, JSONLinesResponder } from 'vovk';
-import StreamService, { type Token } from './stream-service';
+import { StreamService, type Token } from './stream-service';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @get('tokens')
   static streamTokens = procedure({
     iteration: z.object({ message: z.string() }),
@@ -2847,9 +2847,9 @@ The full service module:
 
 ```ts showLineNumbers copy filename="src/modules/progressive/progressive-service.ts" source="examples/kitchen-sink"
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type ProgressiveController from './progressive-controller.ts';
+import type { ProgressiveController } from './progressive-controller.ts';
 
-export default class ProgressiveService {
+export class ProgressiveService {
   static async getUsers() {
     await new Promise((resolve) => setTimeout(resolve, Math.random() * 10_000));
     return [
@@ -2901,10 +2901,10 @@ The full controller, with types and validation:
 ```ts showLineNumbers copy filename="src/modules/progressive/progressive-controller.ts" source="examples/kitchen-sink"
 import { procedure, get, JSONLinesResponder, prefix, type VovkIteration } from 'vovk';
 import { z } from 'zod';
-import ProgressiveService from './progressive-service.js';
+import { ProgressiveService } from './progressive-service.js';
 
 @prefix('progressive')
-export default class ProgressiveController {
+export class ProgressiveController {
   @get('', { cors: true })
   static streamProgressiveResponse = procedure({
     validateEachIteration: true,
@@ -3004,8 +3004,8 @@ Server-side inference:
 
 ```ts showLineNumbers copy
 import type { VovkBody, VovkQuery, VovkParams, VovkInput, VovkOutput, VovkIteration, VovkReturnType, VovkYieldType } from 'vovk';
-import type UserController from './user-controller';
-import type StreamController from './stream-controller';
+import type { UserController } from './user-controller';
+import type { StreamController } from './stream-controller';
 
 // infer input
 type Body = VovkBody<typeof UserController.updateUser>;
@@ -3031,7 +3031,7 @@ A raw method with `params` as a type argument:
 ```ts showLineNumbers copy {5}
 import { put, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @put('{param}')
   static async updateUser(req: VovkRequest<{ email: string }, { id: string }, { param: string }>) {
     // ...
@@ -3044,7 +3044,7 @@ A raw method with `params` as a separate argument:
 ```ts showLineNumbers copy {5}
 import { put, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @put('{param}')
   static async updateUser(req: VovkRequest<{ email: string }, { id: string }>, params: { param: string }) {
     // ...
@@ -3058,7 +3058,7 @@ Validated [procedures](https://vovk.dev/procedure) infer the input types from th
 import { procedure, put } from 'vovk';
 import { z } from 'zod';
 
-export default class UserController {
+export class UserController {
   @put('{param}')
   static updateUser = procedure({
     query: z.object({ id: z.string() }),
@@ -3095,7 +3095,7 @@ type Params = VovkParams<typeof UserRPC.updateUser>; // { param: string }
 
 ```ts showLineNumbers copy
 import type { VovkBody, VovkQuery, VovkParams } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
 type Body = VovkBody<typeof UserController.updateUser>; // { email: string }
 type Query = VovkQuery<typeof UserController.updateUser>; // { id: string }
@@ -3110,7 +3110,7 @@ For a procedure, the RPC method and [`fn`](https://vovk.dev/fn) take what the sc
 
 ```ts showLineNumbers copy
 import type { VovkInput } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
 type Input = VovkInput<typeof UserController.updateUser>;
 // { params: { param: string }; query: { id: string }; body: { email: string } }
@@ -3136,7 +3136,7 @@ For output:
 import { procedure, get } from 'vovk';
 import { z } from 'zod';
 
-export default class UserController {
+export class UserController {
   @get()
   static updateUser = procedure({
     output: z.object({ success: z.boolean() }),
@@ -3152,7 +3152,7 @@ For [JSON Lines](https://vovk.dev/jsonlines) responses:
 import { procedure, get } from 'vovk';
 import { z } from 'zod';
 
-export default class StreamController {
+export class StreamController {
   @get()
   static streamItems = procedure({
     iteration: z.object({ item: z.boolean() }),
@@ -3173,8 +3173,8 @@ type Iteration = VovkIteration<typeof StreamRPC.streamItems>; // { item: boolean
 
 ```ts showLineNumbers copy
 import type { VovkOutput, VovkIteration } from 'vovk';
-import type UserController from './user-controller';
-import type StreamController from './stream-controller';
+import type { UserController } from './user-controller';
+import type { StreamController } from './stream-controller';
 
 type Output = VovkOutput<typeof UserController.updateUser>; // { success: boolean }
 type Iteration = VovkIteration<typeof StreamController.streamItems>; // { item: boolean }
@@ -3185,7 +3185,7 @@ type Iteration = VovkIteration<typeof StreamController.streamItems>; // { item: 
 `VovkReturnType<T>` and `VovkYieldType<T>` infer what a method returns or yields, for methods without validation. They can't be used for self-references in services: they cause “implicit any” TypeScript errors.
 
 ```ts showLineNumbers copy {3}
-export default class UserController {
+export class UserController {
   @get()
   static updateUser = () => {
     return { success: true };
@@ -3194,7 +3194,7 @@ export default class UserController {
 ```
 
 ```ts showLineNumbers copy {3}
-export default class StreamController {
+export class StreamController {
   @get()
   static async *streamItems() {
     yield { item: true };
@@ -3213,8 +3213,8 @@ type Yield = VovkYieldType<typeof StreamRPC.streamItems>; // { item: boolean }
 
 ```ts showLineNumbers copy
 import type { VovkReturnType, VovkYieldType } from 'vovk';
-import type UserController from './user-controller';
-import type StreamController from './stream-controller';
+import type { UserController } from './user-controller';
+import type { StreamController } from './stream-controller';
 
 type Return = VovkReturnType<typeof UserController.updateUser>; // { success: boolean }
 type Yield = VovkYieldType<typeof StreamController.streamItems>; // { item: boolean }
@@ -3233,7 +3233,7 @@ import { procedure, put, prefix, operation } from 'vovk';
 import { z } from 'zod';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update User',
     description: 'Update user information',
@@ -3332,7 +3332,7 @@ Use the specification as a variable, or serve it as JSON from a controller in a 
 import { get } from 'vovk';
 import { openapi } from '@/client/openapi';
 
-export default class OpenApiController {
+export class OpenApiController {
   @get('openapi.json')
   static getSpec = () => openapi;
 }
@@ -3383,7 +3383,7 @@ For a live demo, see the ["Hello World" application spec](https://hello-world.vo
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {4-7}
 import { procedure, put, operation } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @operation.tool({
     name: 'update_user',
     description: 'Update user information in the system',
@@ -3418,7 +3418,7 @@ A tool comes from a [procedure](https://vovk.dev/procedure) or an RPC method tha
 ```ts showLineNumbers copy filename="src/lib/tools.ts"
 import { deriveTools } from 'vovk';
 import { TaskRPC, PetstoreAPI } from '@/client';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -3470,7 +3470,7 @@ import { z } from 'zod';
 import { prefix, get, operation, procedure } from 'vovk';
 
 @prefix('user')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Get user by ID',
     description: 'Retrieves a user by their unique ID.',
@@ -3494,7 +3494,7 @@ import { z } from 'zod';
 import { prefix, get, operation, procedure } from 'vovk';
 
 @prefix('user')
-export default class UserController {
+export class UserController {
   @operation.tool({
     title: 'Get user by ID',
     name: 'get_user_by_id',
@@ -3531,7 +3531,7 @@ To include only some procedures of a module, besides the `hidden` attribute, use
 import { deriveTools } from 'vovk';
 import { PostRPC } from '@/client';
 import { pick, omit } from 'lodash';
-import UserController from '../user/user-controller';
+import { UserController } from '../user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -3549,7 +3549,7 @@ A person's assistant should get only the tools that person may call. With an `au
 
 ```ts showLineNumbers copy filename="src/lib/get-user-tools.ts" {7,8}
 import { deriveTools } from 'vovk';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 import type { Permission, User } from '@/types';
 
 export const getUserTools = (user: User) =>
@@ -3592,7 +3592,7 @@ Derived tools follow the standard-tool convention. So you can create standalone 
 import { deriveTools } from 'vovk';
 import { standardTool } from 'standard-tool';
 import { z } from 'zod';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const sumNumbers = standardTool({
   name: 'sum_numbers',
@@ -3637,10 +3637,10 @@ import {
 } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @post('tools')
   static async functionCalling(req: VovkRequest<{ messages: UIMessage[] }>) {
     const { messages } = await req.json();
@@ -3763,7 +3763,7 @@ const tools = deriveTools({
 A JSON response becomes text content with a `structuredContent` field. This includes responses made with `Response` or `NextResponse`, and `+json` types such as `application/problem+json`. MCP structured content is an object, so an array goes under `structuredContent.items`. A `Response` with an error status gives `isError: true` and no `structuredContent`. A thrown error is reported the same way. In production, only an `HttpException{:ts}` keeps its message, and any other error reads "Internal server error".
 
 ```ts showLineNumbers copy
-export default class UserController {
+export class UserController {
   @operation({ summary: 'Get user' })
   @get('{id}')
   static getUser = procedure().handle(async (req, { id }) => {
@@ -3791,7 +3791,7 @@ With the `ToModelOutput.MCP` formatter, the tool's output is:
 When a procedure returns a `Response` with the `Content-Type` header set to `audio/*` or `image/*`, the output is audio or image content. Its `data` field holds the body in base64.
 
 ```ts showLineNumbers copy {5-7}
-export default class MediaController {
+export class MediaController {
   @operation({ summary: 'Get image' })
   @get('image')
   static getImage = procedure().handle(() => {
@@ -3821,7 +3821,7 @@ You can create the response with the [`toDownloadResponse`](https://vovk.dev/res
 ```ts showLineNumbers copy {7}
 import { get, operation, procedure, toDownloadResponse } from 'vovk';
 
-export default class MediaController {
+export class MediaController {
   @operation({ summary: 'Get audio' })
   @get('audio')
   static getAudio = procedure().handle(() => {
@@ -3831,7 +3831,7 @@ export default class MediaController {
 ```
 
 ```ts showLineNumbers copy {5}
-export default class MediaController {
+export class MediaController {
   @operation({ summary: 'Get audio from a URL' })
   @get('from-url')
   static getAudioFromURL = procedure().handle(() => {
@@ -3845,7 +3845,7 @@ export default class MediaController {
 When a procedure returns a `Response` with the `Content-Type` header set to `text/*` or another text type, such as XML, the output is text content.
 
 ```ts showLineNumbers copy {5-7}
-export default class TextController {
+export class TextController {
   @operation({ summary: 'Get greeting' })
   @get('greeting')
   static getGreeting = procedure().handle(() => {
@@ -3876,7 +3876,7 @@ A `Response` of any other content type, such as `application/pdf`, gives `isErro
 To add annotations to the output, set the `mcpOutput` metadata key with the [req.vovk.meta](https://vovk.dev/req-vovk#meta) function. When the procedure serves as an endpoint, its response stays the same. MCP takes a `priority` from 0 (least important) to 1 (most important).
 
 ```ts showLineNumbers copy {5-7}
-export default class AnnotatedController {
+export class AnnotatedController {
   @operation({ summary: 'Get annotated image' })
   @get('annotated-image')
   static getAnnotatedImage = procedure().handle((req) => {
@@ -4036,7 +4036,7 @@ Each takes an optional path and an optional options object:
 import { get, prefix, type VovkRequest } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}', { cors: true, headers: { 'x-custom': 'value' } })
   static getUser(req: VovkRequest, { id }: { id: string }) {
     return { id };
@@ -4059,7 +4059,7 @@ export default class UserController {
 Every HTTP decorator has an `.auto()` method that makes the path from the method name, in kebab-case:
 
 ```ts showLineNumbers copy {3}
-export default class UserController {
+export class UserController {
   // creates GET /api/get-all-users
   @get.auto()
   static getAllUsers() {
@@ -4077,7 +4077,7 @@ Adds [OpenAPI](https://vovk.dev/openapi) metadata to a procedure:
 ```ts showLineNumbers copy {4}
 import { operation, get } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @operation({ summary: 'Get user by ID', description: 'Returns a single user' })
   @get('{id}')
   static getUser() { /* ... */ }
@@ -4096,7 +4096,7 @@ Adds a path in front of every endpoint of a controller:
 import { prefix, get } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}') // => GET /api/users/{id}
   static getUser() { /* ... */ }
 }
@@ -4108,11 +4108,11 @@ Copies all metadata from a parent controller to a child class. Use it to reuse a
 
 ```ts showLineNumbers copy {4}
 import { prefix, cloneControllerMetadata } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 @cloneControllerMetadata()
 @prefix('v2')
-export default class UserControllerV2 extends UserController {}
+export class UserControllerV2 extends UserController {}
 ```
 
 ## Custom Decorators
@@ -4129,7 +4129,7 @@ const authGuard = createDecorator(async (req: VovkRequest, next) => {
   return next();
 });
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   @authGuard()
   static getUser(req: VovkRequest) {
@@ -4201,7 +4201,7 @@ const myDecorator = createDecorator(
   }
 );
 
-export default class MyController {
+export class MyController {
   @get.auto()
   @myDecorator('baz', 1) // Passes 'baz' as 'a' and 1 as 'b'
   static doSomething(req: VovkRequest) {
@@ -4248,7 +4248,7 @@ const logPermissions = createDecorator((req, next) => {
   return next();
 });
 
-export default class UserController {
+export class UserController {
   @get()
   @logPermissions()
   @authGuard('READ_USERS')
@@ -4270,7 +4270,7 @@ The same decorator works above a controller class. There it wraps every route th
 ```ts showLineNumbers copy {1,8}
 @authGuard()
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get()
   static list = procedure().handle(() => UserService.list());
 
@@ -4319,7 +4319,7 @@ import { get, prefix } from 'vovk';
 import log from '../../decorators/log';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('info')
   @log('Fetching user info')
   static async getUserInfo() {
@@ -4391,7 +4391,7 @@ import { get, prefix } from 'vovk';
 import basicAuthGuard from '../../decorators/basic-auth-guard';
 
 @prefix('secure')
-export default class SecureController {
+export class SecureController {
   @get('data')
   @basicAuthGuard()
   static async getSecureData() {
@@ -4462,7 +4462,7 @@ import { get, prefix, type VovkRequest } from 'vovk';
 import authGuard, { Permission, type AuthMeta } from '../../decorators/auth-guard';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // ...
   @get('something')
   @authGuard([Permission.CAN_DO_THIS, Permission.CAN_DO_THAT])
@@ -4513,7 +4513,7 @@ import { get, prefix } from 'vovk';
 import cronGuard from '../../decorators/cron-guard';
 
 @prefix('cron')
-export default class CronController {
+export class CronController {
   @get('do-something')
   @cronGuard()
   static async doSomething() {
@@ -4550,7 +4550,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user (Zod)',
     description: 'Update user by ID with Zod validation',
@@ -4798,7 +4798,7 @@ const updatedUser = await UserRPC.updateUser<SomeType>(/* ... */);
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts"
 import { get } from 'vovk';
-export default class UserController {
+export class UserController {
   @get()
   static async *doSomething(/* ... */) {
     yield* iterable;
@@ -6105,10 +6105,10 @@ A controller like this:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" source="examples/hello-world"
 import { operation, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID',
@@ -6179,9 +6179,9 @@ export default class UserController {
 
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" source="examples/hello-world"
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser = (
     id: VovkParams<typeof UserController.updateUser>['id'],
     body: VovkBody<typeof UserController.updateUser>,
@@ -6204,8 +6204,8 @@ export default class UserService {
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -6348,10 +6348,10 @@ A controller like this:
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" source="examples/hello-world"
 import { get, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('streams')
-export default class StreamController {
+export class StreamController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',
@@ -6375,9 +6375,9 @@ export default class StreamController {
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" source="examples/hello-world"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *streamTokens() {
     const tokens: VovkIteration<typeof StreamController.streamTokens>[] =
       'Vovk.ts is a RESTful back-end meta-framework with RPC, built on top of the Next.js App Router. This text is a JSONLines stream demo.'
@@ -6395,8 +6395,8 @@ export default class StreamService {
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -6614,10 +6614,10 @@ A controller like this:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" source="examples/hello-world"
 import { operation, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID',
@@ -6688,9 +6688,9 @@ export default class UserController {
 
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" source="examples/hello-world"
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser = (
     id: VovkParams<typeof UserController.updateUser>['id'],
     body: VovkBody<typeof UserController.updateUser>,
@@ -6713,8 +6713,8 @@ export default class UserService {
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -6977,10 +6977,10 @@ A controller like this:
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" source="examples/hello-world"
 import { get, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('streams')
-export default class StreamController {
+export class StreamController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',
@@ -7004,9 +7004,9 @@ export default class StreamController {
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" source="examples/hello-world"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *streamTokens() {
     const tokens: VovkIteration<typeof StreamController.streamTokens>[] =
       'Vovk.ts is a RESTful back-end meta-framework with RPC, built on top of the Next.js App Router. This text is a JSONLines stream demo.'
@@ -7024,8 +7024,8 @@ export default class StreamService {
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -8469,7 +8469,7 @@ import <%= vars.ServiceName %> from './<%= t['the-thing'] %>-service<%= t.nodeNe
 <%_ } -%>
 
 @prefix('<%= t['the-things'] %>')
-export default class <%= vars.ModuleName %> {
+export class <%= vars.ModuleName %> {
   @operation({ summary: 'Get <%= t.theThings %>' })
   @get()
   static get<%= t.TheThings %> = procedure().handle(() => {
@@ -8548,7 +8548,7 @@ sourceName: <%= vars.ServiceName %>
 import type { VovkBody, VovkParams } from 'vovk';
 import type <%= vars.ControllerName %> from './<%= t['the-thing'] %>-controller<%= t.nodeNextResolutionExt.ts %>';
 
-export default class <%= vars.ServiceName %> {
+export class <%= vars.ServiceName %> {
   static get<%= t.TheThings %> = () => {
     return { message: 'TODO: get <%= t.theThings %>' };
   };
@@ -8586,10 +8586,10 @@ It creates **user-cart-controller.ts** and **user-cart-service.ts** in **/src/mo
 ```ts showLineNumbers copy filename="src/modules/user-cart/user-cart-controller.ts"
 import { procedure, prefix, get, put, post, del, operation } from 'vovk';
 import { type } from 'arktype';
-import UserCartService from './user-cart-service';
+import { UserCartService } from './user-cart-service';
 
 @prefix('user-carts')
-export default class UserCartController {
+export class UserCartController {
   @operation({
     summary: 'Get userCarts',
   })
@@ -8641,9 +8641,9 @@ export default class UserCartController {
 
 ```ts showLineNumbers copy filename="src/modules/user-cart/user-cart-service.ts"
 import type { VovkBody, VovkParams } from 'vovk';
-import type UserCartController from './user-cart-controller';
+import type { UserCartController } from './user-cart-controller';
 
-export default class UserCartService {
+export class UserCartService {
   static getUserCarts = () => {
     return { message: 'TODO: get userCarts' };
   };
@@ -8679,7 +8679,7 @@ The updated segment file:
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts"
 import { initSegment } from 'vovk';
-import UserCartController from '../../../modules/user-cart/user-cart-controller';
+import { UserCartController } from '../../../modules/user-cart/user-cart-controller';
 const controllers = {
   UserCartRPC: UserCartController,
 };
@@ -8759,10 +8759,10 @@ The service method takes its parameter types from the procedure. The handler ret
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" source="examples/hello-world"
 import { operation, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID',
@@ -8833,9 +8833,9 @@ export default class UserController {
 
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" source="examples/hello-world"
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser = (
     id: VovkParams<typeof UserController.updateUser>['id'],
     body: VovkBody<typeof UserController.updateUser>,
@@ -8858,8 +8858,8 @@ export default class UserService {
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"  
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -8883,10 +8883,10 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" source="examples/hello-world"
 import { get, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('streams')
-export default class StreamController {
+export class StreamController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',
@@ -8910,9 +8910,9 @@ export default class StreamController {
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" source="examples/hello-world"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *streamTokens() {
     const tokens: VovkIteration<typeof StreamController.streamTokens>[] =
       'Vovk.ts is a RESTful back-end meta-framework with RPC, built on top of the Next.js App Router. This text is a JSONLines stream demo.'
@@ -8930,8 +8930,8 @@ export default class StreamService {
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"  
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -9361,7 +9361,7 @@ A `GET` endpoint serves the [OpenAPI specification](https://hello-world.vovk.dev
 import { get, operation } from 'vovk';
 import { openapi } from '@/client/openapi';
 
-export default class OpenApiController {
+export class OpenApiController {
   @operation({
     summary: 'OpenAPI spec',
     description: 'Get the OpenAPI spec for the "Hello World" app API',
@@ -9374,7 +9374,7 @@ export default class OpenApiController {
 
 ```ts showLineNumbers copy filename="src/app/api/static/[[...vovk]]/route.ts" source="examples/hello-world"  
 import { controllersToStaticParams, initSegment } from 'vovk';
-import OpenApiController from '../../../../modules/static/openapi/openapi-controller';
+import { OpenApiController } from '../../../../modules/static/openapi/openapi-controller';
 
 const controllers = {
   OpenApiRPC: OpenApiController,
@@ -9874,7 +9874,7 @@ import { z } from 'zod';
 import { procedure, get, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string() }),
@@ -9899,7 +9899,7 @@ Test it directly:
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.test.ts" {6,14}
 import { describe, it, expect } from 'vitest';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 describe('UserController', () => {
   it('gets a user by ID', async () => {
@@ -9931,7 +9931,7 @@ Procedures validate their input, so you can test that invalid data is rejected:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.test.ts" {10,12}
 import { describe, it, expect } from 'vitest';
 import { HttpException } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 describe('UserController validation', () => {
   it('rejects invalid body', async () => {
@@ -10019,7 +10019,7 @@ import { procedure, prefix, get, post, operation } from "vovk";
 import z from "zod";
 
 @prefix("a")
-export default class AController {
+export class AController {
   @operation({
     summary: "Get A",
   })
@@ -10322,7 +10322,7 @@ Serving an audio file:
 ```ts showLineNumbers copy {6}
 import { get, toDownloadResponse } from 'vovk';
 
-export default class MediaController {
+export class MediaController {
   @get('audio')
   static getAudio() {
     return toDownloadResponse(buffer, {
@@ -10351,7 +10351,7 @@ These decorators set the HTTP method of a handler. A `HEAD` request to a path wi
 ```ts showLineNumbers copy {4}
 import { get, type VovkRequest } from 'vovk';
 
-export default class HelloController {
+export class HelloController {
   @get('world/{id}', { cors: true, headers: { 'x-hello': 'world' }, staticParams: [{ id: '123' }] })
   static getHelloWorld(req: VovkRequest, { id }: { id: string }) {
     return { hello: 'world', id };
@@ -10365,7 +10365,7 @@ Each HTTP method decorator has an `.auto()` form. It builds the path from the me
 import { get, procedure } from 'vovk';
 import { z } from 'zod';
 
-export default class HelloController {
+export class HelloController {
   @get.auto({ cors: true, headers: { 'x-hello': 'world' }, staticParams: [{ id: '123' }] })
   static getHelloWorld = procedure({
     params: z.object({ id: z.string() }),
@@ -10383,7 +10383,7 @@ export default class HelloController {
 import { prefix, get } from 'vovk';
 
 @prefix('hello')
-export default class HelloController {
+export class HelloController {
   @get('world')
   static getHelloWorld() {
     return { hello: 'world' };
@@ -10400,7 +10400,7 @@ export default class HelloController {
 ```ts showLineNumbers copy {4-6}
 import { get, operation } from 'vovk';
 
-export default class HelloController {
+export class HelloController {
   @operation.tool({
     title: 'Get Hello World',
   })
@@ -10421,11 +10421,11 @@ A controller can be in several segments, and each segment runs its own hooks. If
 
 ```ts showLineNumbers copy {4}
 import { prefix, cloneControllerMetadata } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 @cloneControllerMetadata()
 @prefix('v2')
-export default class UserControllerV2 extends UserController {}
+export class UserControllerV2 extends UserController {}
 ```
 
 ## Utils
@@ -10461,7 +10461,7 @@ const myDecorator = createDecorator(
   }
 );
 
-export default class MyController {
+export class MyController {
   @get.auto()
   @myDecorator('foo', 1) // passes 'foo' as a, and 1 as b
   static doSomething() {
@@ -10594,7 +10594,7 @@ Options:
 ```ts showLineNumbers copy {6}
 import { deriveTools } from 'vovk';
 import { UserRPC } from '@/client';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const tools = deriveTools({
   meta: { hello: 'world' },
@@ -10650,7 +10650,7 @@ Defines a procedure: a controller handler with validation and schema emission. `
 import { z } from 'zod';
 import { procedure } from 'vovk';
 
-export default class UserController {
+export class UserController {
   static createUser = procedure({
     body: z.object({
       name: z.string(),
@@ -10738,7 +10738,7 @@ Infers the `params`, `query` and `body` of a procedure as one object. Use it to 
 
 ```ts showLineNumbers copy {4}
 import type { VovkInput } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
 type Input = VovkInput<typeof UserController.createUser>;
 // { params: VovkParams<...>; query: VovkQuery<...>; body: VovkBody<...> }

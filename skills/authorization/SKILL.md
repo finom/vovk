@@ -27,7 +27,7 @@ Who may call a procedure. One decorator, `authGuard`, takes the permission the p
 // src/decorators/auth-guard.ts
 import { createDecorator, HttpException, HttpStatus, type VovkRequest } from 'vovk';
 import type { User } from '@/types';
-import PageService, { type Page } from '@/modules/page/page-service';
+import { PageService, type Page } from '@/modules/page/page-service';
 
 export enum Permission {
   IS_MEMBER = 'IS_MEMBER',
@@ -167,12 +167,12 @@ That filter belongs in the service. "A service holds no access checks" does not 
 import { del, get, prefix, procedure } from 'vovk';
 import { z } from 'zod';
 import authGuard, { Permission, type AuthMeta } from '@/decorators/auth-guard';
-import PageService from './page-service';
+import { PageService } from './page-service';
 
 const params = z.object({ id: z.string() });
 
 @prefix('pages')
-export default class PageController {
+export class PageController {
   @get('{id}')
   @authGuard([Permission.IS_AUTHOR, Permission.IS_VIEWER])
   static get = procedure({ params }).handle((req) => req.vovk.meta<AuthMeta>().page!);
@@ -196,7 +196,7 @@ export default class PageController {
 // src/modules/page/page-service.ts
 export type Page = { id: string; title: string; authorId: string; viewerIds: string[] };
 
-export default class PageService {
+export class PageService {
   static find = (id: string) => db.page.findUnique({ where: { id } });
   static list = (userId: string) => db.page.findMany({ where: { authorId: userId } });
   static remove = (page: Page) => db.page.delete({ where: { id: page.id } });
@@ -214,7 +214,7 @@ export default class PageService {
 // src/app/pages/[id]/page.tsx
 import { redirect } from 'next/navigation';
 import { HttpException, HttpStatus } from 'vovk';
-import PageController from '@/modules/page/page-controller';
+import { PageController } from '@/modules/page/page-controller';
 
 export default async function PageView({ params }: { params: Promise<{ id: string }> }) {
   try {

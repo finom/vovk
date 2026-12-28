@@ -9,7 +9,7 @@ export type DBChange = {
   type: 'create' | 'update' | 'delete';
 };
 
-export default class DatabaseEventsService {
+export class DatabaseEventsService {
   public static readonly DB_KEY = 'db_updates';
 
   private static readonly INTERVAL = 1_000;

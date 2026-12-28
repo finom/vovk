@@ -1,5 +1,5 @@
 import { controllersToStaticParams, initSegment } from 'vovk';
-import OpenApiController from '../../../../modules/static/openapi/openapi-controller';
+import { OpenApiController } from '../../../../modules/static/openapi/openapi-controller';
 
 const controllers = {
   OpenApiRPC: OpenApiController,

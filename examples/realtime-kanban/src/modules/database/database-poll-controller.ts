@@ -9,10 +9,10 @@ import {
 } from 'vovk';
 import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
-import DatabasePollService from './database-poll-service';
+import { DatabasePollService } from './database-poll-service';
 
 @prefix('poll')
-export default class DatabasePollController {
+export class DatabasePollController {
   @get()
   @sessionGuard()
   static poll = procedure({

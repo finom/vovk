@@ -8,7 +8,7 @@ import { getDevScript, getDevScriptMode, updateNPMScripts } from '../../../dist/
 import { createProject } from '../../lib/minimal-project.mts';
 
 // outside this repository, which is a monorepo with a package manager of its own
-const projectDir = path.join(await fs.realpath(os.tmpdir()), 'vovk_update_npm_scripts');
+const projectDir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'vovk-update-npm-scripts-'));
 
 after(async () => {
   await fs.rm(projectDir, { recursive: true, force: true });

@@ -195,7 +195,7 @@ import { fetcher, createFetcher } from 'vovk/fetcher';
 // v3
 import { decorate, get, procedure } from 'vovk';
 
-export default class UserController {
+export class UserController {
   static prefix = 'users';
 
   static getUser = decorate(
@@ -210,7 +210,7 @@ export default class UserController {
 import { get, prefix, procedure } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string() }),
@@ -250,7 +250,7 @@ A procedure attached to several controller members runs each member's own decora
 
 ```ts
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string() }),

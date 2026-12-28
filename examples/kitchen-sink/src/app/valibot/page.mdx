@@ -27,7 +27,7 @@ import { toStandardJsonSchema } from '@valibot/to-json-schema';
 import * as v from 'valibot';
 
 @prefix('users-valibot')
-export default class UserValibotController {
+export class UserValibotController {
   @operation({
     summary: 'Update user (Valibot)',
     description: 'Update user by ID with Valibot validation',

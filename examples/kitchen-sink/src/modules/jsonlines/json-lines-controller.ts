@@ -2,7 +2,7 @@ import { get, prefix, operation, procedure, type VovkIteration } from 'vovk';
 import z from 'zod';
 
 @prefix('jsonlines')
-export default class JSONLinesController {
+export class JSONLinesController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',

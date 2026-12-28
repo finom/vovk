@@ -42,17 +42,18 @@ The app uses [Prisma](https://www.prisma.io/) as its ORM, so [Prisma Extensions]
 > - Every write operation must select the `updatedAt` field, or change detection fails.
 > - To keep it simple, the only supported write operations are `create`, `update`, `upsert`, and `delete`. Read operations such as `find...` and `count` pass through unchanged and record no change. More complex operations need extra handling.
 
-```ts showLineNumbers copy filename="src/modules/database/database-service.ts" source="examples/realtime-kanban" {24,133}
+```ts showLineNumbers copy filename="src/modules/database/database-service.ts" source="examples/realtime-kanban" {25,134}
 import { PrismaNeon } from '@prisma/adapter-neon';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { HttpException, HttpStatus } from 'vovk';
 import type { BaseEntity } from '@/types';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
 import './neon-local'; // Setup Neon for local development
 
-export default class DatabaseService {
+export class DatabaseService {
   static get prisma() {
     DatabaseService.#prisma ??= DatabaseService.getClient();
     return DatabaseService.#prisma;
@@ -242,7 +243,7 @@ export type DBChange = {
   type: 'create' | 'update' | 'delete';
 };
 
-export default class DatabaseEventsService {
+export class DatabaseEventsService {
   public static readonly DB_KEY = 'db_updates';
 
   private static readonly INTERVAL = 1_000;
@@ -331,13 +332,14 @@ With the change entries in Redis and the emitter in place, a polling procedure c
 ```ts showLineNumbers copy filename="src/modules/database/database-poll-service.ts" source="examples/realtime-kanban"
 import { forEach, groupBy } from 'lodash';
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
-import type DatabasePollController from './database-poll-controller';
-import DatabaseService from './database-service';
+import type { DatabasePollController } from './database-poll-controller';
+import { DatabaseService } from './database-service';
 
-export default class PollService {
+export class DatabasePollService {
   static poll(
     responder: JSONLinesResponder<
       VovkIteration<typeof DatabasePollController.poll>
@@ -426,10 +428,10 @@ import {
 } from 'vovk';
 import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
-import DatabasePollService from './database-poll-service';
+import { DatabasePollService } from './database-poll-service';
 
 @prefix('poll')
-export default class DatabasePollController {
+export class DatabasePollController {
   @get()
   @sessionGuard()
   static poll = procedure({

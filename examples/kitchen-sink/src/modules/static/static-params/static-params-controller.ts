@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { procedure, prefix, get, operation } from 'vovk';
 
 @prefix('static-params')
-export default class StaticParamsController {
+export class StaticParamsController {
   @operation({
     summary: 'Static Params',
     description: 'Get the static params: section and page',

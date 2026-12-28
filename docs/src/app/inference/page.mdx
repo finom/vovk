@@ -31,8 +31,8 @@ Server-side inference:
 
 ```ts showLineNumbers copy
 import type { VovkBody, VovkQuery, VovkParams, VovkInput, VovkOutput, VovkIteration, VovkReturnType, VovkYieldType } from 'vovk';
-import type UserController from './user-controller';
-import type StreamController from './stream-controller';
+import type { UserController } from './user-controller';
+import type { StreamController } from './stream-controller';
 
 // infer input
 type Body = VovkBody<typeof UserController.updateUser>;
@@ -58,7 +58,7 @@ A raw method with `params` as a type argument:
 ```ts showLineNumbers copy {5}
 import { put, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @put('{param}')
   static async updateUser(req: VovkRequest<{ email: string }, { id: string }, { param: string }>) {
     // ...
@@ -71,7 +71,7 @@ A raw method with `params` as a separate argument:
 ```ts showLineNumbers copy {5}
 import { put, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @put('{param}')
   static async updateUser(req: VovkRequest<{ email: string }, { id: string }>, params: { param: string }) {
     // ...
@@ -85,7 +85,7 @@ Validated [procedures](/procedure) infer the input types from their schemas:
 import { procedure, put } from 'vovk';
 import { z } from 'zod';
 
-export default class UserController {
+export class UserController {
   @put('{param}')
   static updateUser = procedure({
     query: z.object({ id: z.string() }),
@@ -122,7 +122,7 @@ type Params = VovkParams<typeof UserRPC.updateUser>; // { param: string }
 
 ```ts showLineNumbers copy
 import type { VovkBody, VovkQuery, VovkParams } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
 type Body = VovkBody<typeof UserController.updateUser>; // { email: string }
 type Query = VovkQuery<typeof UserController.updateUser>; // { id: string }
@@ -137,7 +137,7 @@ For a procedure, the RPC method and [`fn`](/fn) take what the schemas accept (th
 
 ```ts showLineNumbers copy
 import type { VovkInput } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
 type Input = VovkInput<typeof UserController.updateUser>;
 // { params: { param: string }; query: { id: string }; body: { email: string } }
@@ -163,7 +163,7 @@ For output:
 import { procedure, get } from 'vovk';
 import { z } from 'zod';
 
-export default class UserController {
+export class UserController {
   @get()
   static updateUser = procedure({
     output: z.object({ success: z.boolean() }),
@@ -179,7 +179,7 @@ For [JSON Lines](/jsonlines) responses:
 import { procedure, get } from 'vovk';
 import { z } from 'zod';
 
-export default class StreamController {
+export class StreamController {
   @get()
   static streamItems = procedure({
     iteration: z.object({ item: z.boolean() }),
@@ -200,8 +200,8 @@ type Iteration = VovkIteration<typeof StreamRPC.streamItems>; // { item: boolean
 
 ```ts showLineNumbers copy
 import type { VovkOutput, VovkIteration } from 'vovk';
-import type UserController from './user-controller';
-import type StreamController from './stream-controller';
+import type { UserController } from './user-controller';
+import type { StreamController } from './stream-controller';
 
 type Output = VovkOutput<typeof UserController.updateUser>; // { success: boolean }
 type Iteration = VovkIteration<typeof StreamController.streamItems>; // { item: boolean }
@@ -212,7 +212,7 @@ type Iteration = VovkIteration<typeof StreamController.streamItems>; // { item: 
 `VovkReturnType<T>` and `VovkYieldType<T>` infer what a method returns or yields, for methods without validation. They can't be used for self-references in services: they cause “implicit any” TypeScript errors.
 
 ```ts showLineNumbers copy {3}
-export default class UserController {
+export class UserController {
   @get()
   static updateUser = () => {
     return { success: true };
@@ -221,7 +221,7 @@ export default class UserController {
 ```
 
 ```ts showLineNumbers copy {3}
-export default class StreamController {
+export class StreamController {
   @get()
   static async *streamItems() {
     yield { item: true };
@@ -240,8 +240,8 @@ type Yield = VovkYieldType<typeof StreamRPC.streamItems>; // { item: boolean }
 
 ```ts showLineNumbers copy
 import type { VovkReturnType, VovkYieldType } from 'vovk';
-import type UserController from './user-controller';
-import type StreamController from './stream-controller';
+import type { UserController } from './user-controller';
+import type { StreamController } from './stream-controller';
 
 type Return = VovkReturnType<typeof UserController.updateUser>; // { success: boolean }
 type Yield = VovkYieldType<typeof StreamController.streamItems>; // { item: boolean }

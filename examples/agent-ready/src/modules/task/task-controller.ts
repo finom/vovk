@@ -2,12 +2,12 @@ import { del, get, operation, patch, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
 import { type AuthMeta, authGuard } from '@/decorators/auth-guard';
 import { TaskSchema } from './task-schema';
-import TaskService from './task-service';
+import { TaskService } from './task-service';
 
 const TaskIdSchema = z.object({ id: TaskSchema.shape.id });
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'List tasks', description: "Returns the caller's tasks, oldest first." })
   @get()
   @authGuard()

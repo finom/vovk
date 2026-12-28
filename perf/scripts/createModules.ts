@@ -27,7 +27,7 @@ const controllerSource = (
 import z from "zod";
 
 @prefix("${name}")
-export default class ${TheThing}Controller {
+export class ${TheThing}Controller {
   @operation({
     summary: "Get ${TheThing}",
   })

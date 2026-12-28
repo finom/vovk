@@ -12,11 +12,11 @@ compiledName: <%= t.TheThing + 'RPC' %>
 import { procedure, prefix, get, put, post, del, operation } from 'vovk';
 import { type } from 'arktype';
 <%_ if (t.withService) { -%>
-import <%= vars.ServiceName %> from './<%= t['the-thing'] %>-service<%= t.nodeNextResolutionExt.ts %>';
+import { <%= vars.ServiceName %> } from './<%= t['the-thing'] %>-service<%= t.nodeNextResolutionExt.ts %>';
 <%_ } -%>
 
 @prefix('<%= t['the-things'] %>')
-export default class <%= vars.ModuleName %> {
+export class <%= vars.ModuleName %> {
   @operation({ summary: 'Get <%= t.theThings %>' })
   @get()
   static get<%= t.TheThings %> = procedure().handle(() => {

@@ -19,7 +19,7 @@ The built-in `NextRequest` functions, such as `req.json()` and `req.nextUrl.sear
 
 ```ts showLineNumbers copy {5}
 import { post, type VovkRequest } from 'vovk';
-export default class UserController {
+export class UserController {
   @post()
   static async createUser(req: VovkRequest<{ foo: string }>) {
     const body = await req.vovk.body(); // body type is { foo: string }
@@ -37,7 +37,7 @@ Once a body schema or `req.vovk.body()` has read the body, the body methods of `
 
 ```ts showLineNumbers copy {5}
 import { get, type VovkRequest } from 'vovk';
-export default class UserController {
+export class UserController {
   @get()
   static async getUser(req: VovkRequest<null, { id: string }>) {
     const query = req.vovk.query(); // query type is { id: string }
@@ -100,7 +100,7 @@ is parsed as:
 ```ts showLineNumbers copy {6}
 import { get, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   static async getUser(req: VovkRequest<null, null, { id: string }>) {
     const params = req.vovk.params(); // params type is { id: string }
@@ -125,7 +125,7 @@ const myDecorator = createDecorator(async (req, next) => {
   return next();
 });
 
-export default class MyController {
+export class MyController {
   @get('/my-endpoint')
   @myDecorator()
   static async myHandler(req: VovkRequest) {
@@ -171,7 +171,7 @@ The `getUser` procedure and [decorators](./decorator) read it with `req.vovk.met
 ```ts showLineNumbers copy {6-7}
 import { get, type VovkRequest } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   static async getUser(req: VovkRequest) {
     const meta = req.vovk.meta<{ xMetaHeader: { hello: string } }>();

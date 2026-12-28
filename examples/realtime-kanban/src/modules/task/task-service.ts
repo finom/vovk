@@ -2,11 +2,11 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import type TaskController from './task-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import type { TaskController } from './task-controller';
 
-export default class TaskService {
+export class TaskService {
   static getTasks = () =>
     DatabaseService.prisma.task.findMany() as Promise<TaskType[]>;
 

@@ -31,7 +31,7 @@ import { z } from 'zod';
 import { procedure, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     body: z.object({
@@ -54,7 +54,7 @@ import { z } from 'zod';
 import { procedure, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     contentType: 'multipart/form-data',
@@ -92,7 +92,7 @@ If a key can have one or more values, use a union of the value type and an array
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     contentType: 'multipart/form-data',
@@ -112,7 +112,7 @@ The same goes for files:
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static uploadFiles = procedure({
     contentType: 'multipart/form-data',
@@ -136,7 +136,7 @@ Set `contentType` to `'application/x-www-form-urlencoded'` to accept URL-encoded
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static submitForm = procedure({
     contentType: 'application/x-www-form-urlencoded',
@@ -160,7 +160,7 @@ The client sends a string body as the text type the procedure declares. A string
 ```ts showLineNumbers copy {6}
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static importXml = procedure({
     contentType: 'application/xml',
@@ -182,7 +182,7 @@ The server names the `File{:ts}` after the request's `Content-Disposition` heade
 ```ts showLineNumbers copy {6}
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static uploadImage = procedure({
     contentType: 'image/*',
@@ -212,7 +212,7 @@ await UserRPC.uploadImage({
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static importData = procedure({
     contentType: ['application/json', 'text/csv'],

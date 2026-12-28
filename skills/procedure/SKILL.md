@@ -43,10 +43,10 @@ Expose over HTTP — add HTTP decorator:
 ```ts
 import { z } from 'zod';
 import { get, prefix, procedure } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
@@ -183,7 +183,7 @@ Multiple `meta()` calls merge. Clients can send meta via `x-meta` header → lan
 import { get, post, put, patch, del, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get()                          // GET  /api/users
   static list = procedure(...).handle(...);
 
@@ -245,7 +245,7 @@ Every procedure exposes `.fn()` → invokes handler without HTTP.
 
 ```tsx
 // Server component — no 'use client'. Next.js 15+ passes `params` as a Promise: await it.
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await UserController.getUser.fn({ params: await params });
@@ -424,7 +424,7 @@ import type {
   VovkYieldType,    // actual yielded type even when input isn't validated
   VovkReturnType,   // actual return type even when input isn't validated
 } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 type Body   = VovkBody<typeof UserController.updateUser>;
 type Query  = VovkQuery<typeof UserController.updateUser>;
@@ -438,7 +438,7 @@ All work identically against controller methods, RPC modules, imported mixin mod
 Most common use: type service's inputs against controller's procedure → schema = single source of truth: controller declares, service consumes, client infers via RPC module.
 
 ```ts
-export default class UserService {
+export class UserService {
   static async updateUser(
     body: VovkBody<typeof UserController.updateUser>,
     params: VovkParams<typeof UserController.updateUser>,

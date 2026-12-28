@@ -6,8 +6,8 @@ import { createClient } from 'redis';
 import { deriveTools } from 'vovk';
 import { TelegramAPI as TelegramRawAPI } from '@/client';
 import { z } from 'zod';
-import TaskController from '../task/task-controller';
-import UserController from '../user/user-controller';
+import { TaskController } from '../task/task-controller';
+import { UserController } from '../user/user-controller';
 
 const TelegramAPI = TelegramRawAPI.withDefaults({
   apiRoot: `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`,
@@ -45,7 +45,7 @@ interface TelegramUpdate {
   };
 }
 
-export default class TelegramService {
+export class TelegramService {
   // Helper function to check if update was already processed
   private static async isUpdateProcessed(updateId: number): Promise<boolean> {
     const key = `tg_update:${updateId}`;
