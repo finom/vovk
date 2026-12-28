@@ -4,6 +4,13 @@ All notable changes to `vovk-ajv` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.2 - 2026-12-28
+
+### Fixed
+
+- Dates, times and emails that Valibot, ArkType and Zod take pass on the client too: a time without seconds or a time zone, a date alone for `date-time`, an email with non-ASCII letters ([#205](https://github.com/finom/vovk/pull/205))
+- An `ArrayBuffer` or a typed array as a body is sent, as a `Blob` is ([#205](https://github.com/finom/vovk/pull/205))
+
 ## 0.3.1 - 2026-12-27
 
 ### Fixed
