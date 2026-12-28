@@ -55,7 +55,7 @@ const routeSource = (segmentName: string, names: string[]) => {
     TheThing: name[0].toUpperCase() + name.slice(1),
   }));
   return `import { initSegment } from "vovk";
-${things.map(({ name, TheThing }) => `import ${TheThing}Controller from "../../../../modules/${segmentName}/${name}/${name}-controller.ts";`).join("\n")}
+${things.map(({ name, TheThing }) => `import { ${TheThing}Controller } from "../../../../modules/${segmentName}/${name}/${name}-controller.ts";`).join("\n")}
 
 const controllers = {
 ${things.map(({ TheThing }) => `  ${TheThing}RPC: ${TheThing}Controller,`).join("\n")}
