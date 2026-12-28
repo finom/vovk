@@ -29,7 +29,7 @@
     "tailwindcss": "^4",
     "typescript": "^7",
     "vovk-cli": "^0.3.12",
-    "vovk-python": "^0.0.7",
+    "vovk-python": "^0.0.8",
     "vovk-rust": "^0.0.8"
   }
 }
