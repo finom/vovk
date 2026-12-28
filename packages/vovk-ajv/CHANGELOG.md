@@ -4,6 +4,12 @@ All notable changes to `vovk-ajv` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.3 - 2026-12-28
+
+### Fixed
+
+- Where Ajv can't generate code, as under a Content Security Policy without `'unsafe-eval'`, the console gets the one warning only, not Ajv's "Error compiling schema" too ([#211](https://github.com/finom/vovk/pull/211))
+
 ## 0.3.2 - 2026-12-28
 
 ### Fixed

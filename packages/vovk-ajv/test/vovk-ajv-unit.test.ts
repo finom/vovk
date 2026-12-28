@@ -247,14 +247,13 @@ describe('vovk-ajv', () => {
     // an invalid body, then a form, which another Ajv instance would check
     const script = `
       const { validateOnClient } = await import(${JSON.stringify(vovkAjv)});
-      let warnings = 0;
-      console.warn = () => warnings++;
-      console.error = () => {};
+      const calls = [];
+      for (const level of ['warn', 'error', 'log', 'info']) console[level] = () => calls.push(level);
       const schema = { $schema: '${$schema}', type: 'object', properties: { a: { type: 'string' } }, required: ['a'] };
       const options = { fullSchema: { $schema: '', segments: {} }, endpoint: '/x' };
       await validateOnClient({ body: { a: 1 } }, { body: schema }, options);
       await validateOnClient({ body: new FormData() }, { body: schema }, options);
-      console.log(warnings);
+      process.stdout.write(calls.join());
     `;
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
@@ -263,7 +262,8 @@ describe('vovk-ajv', () => {
     );
 
     strictEqual(status, 0, stderr);
-    strictEqual(stdout.trim(), '1');
+    // Ajv logs an error of its own when it fails to compile a schema
+    strictEqual(stdout, 'warn');
   });
 
   it('Throws for an Ajv option that Ajv refuses', async () => {

@@ -4,11 +4,15 @@ All notable changes to `vovk-cli` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.3.14 - 2026-12-28
+## 0.3.15 - 2026-12-28
 
 ### Changed
 
 - `vovk new` writes controllers and services as named exports: `export class UserController`, imported as `import { UserController } from …`. A custom template with a default export is still imported as one. A service made for a controller from an earlier version needs its import of that controller changed ([#207](https://github.com/finom/vovk/pull/207))
+
+### Fixed
+
+- `vovk init --bundle` installs tsdown 0.23.11. With 0.23.0, `vovk bundle` crashes in a project on TypeScript 7.1 ([#210](https://github.com/finom/vovk/pull/210))
 
 ## 0.3.13 - 2026-12-28
 
