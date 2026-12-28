@@ -4,6 +4,27 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.4.2 - 2026-12-28
+
+### Fixed
+
+- A header a route sets replaces the built-in one whatever the case of its name: `Content-Type`, or `Access-Control-Allow-Origin` with `cors: true`, was sent twice ([#204](https://github.com/finom/vovk/pull/204))
+- OpenAPI of the root segment alone lists only that segment ([#204](https://github.com/finom/vovk/pull/204))
+- A query key such as `orgId]` is no longer read as `orgId` ([#205](https://github.com/finom/vovk/pull/205))
+- A procedure that takes `image/*` gets a `File` for an SVG and for a `+json` image type, not a string or parsed JSON ([#205](https://github.com/finom/vovk/pull/205))
+- A stream whose iterator waits for its next event is released when the client leaves, and the abort of `req.signal` is not reported to `onError` ([#205](https://github.com/finom/vovk/pull/205))
+- An error `Response` a handler returns goes without the route's cache headers; `no-store` stays, on every error answer ([#205](https://github.com/finom/vovk/pull/205))
+- A JSON Lines response sends `Vary: Accept` ([#205](https://github.com/finom/vovk/pull/205))
+- `multitenant()` treats a reserved name as a tenant only where a tenant folder starts, not in `/tags/admin` ([#205](https://github.com/finom/vovk/pull/205))
+- `toDownloadResponse` takes a file name with half an emoji or a backslash ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI lists the query parameters of a union and of an intersection ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: a body goes out under the media type the document declares (`+json`, XML, CSV, images, bytes), and an optional body is optional in the types ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: `servers` of a path or an operation are used ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: names of generic types, refs into a component, JSON parameters, files with `contentMediaType` and `*/*` responses are read ([#205](https://github.com/finom/vovk/pull/205))
+- The `outputSchema` of a mixin tool holds the components it refers to ([#205](https://github.com/finom/vovk/pull/205))
+- The message of an error from another API is always a string ([#205](https://github.com/finom/vovk/pull/205))
+- Code samples show numbers the schema takes, and every field of a form ([#205](https://github.com/finom/vovk/pull/205))
+
 ## 4.4.1 - 2026-12-27
 
 ### Fixed

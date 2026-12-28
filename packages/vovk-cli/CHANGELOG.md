@@ -4,6 +4,17 @@ All notable changes to `vovk-cli` are documented here. This file is the canonica
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.13 - 2026-12-28
+
+### Fixed
+
+- `excludeSegments` and `includeSegments` also filter the composed `openapi.json` and `openapi.ts` ([#204](https://github.com/finom/vovk/pull/204))
+- `reExports` of an excluded segment stay out of the composed client and the bundle ([#205](https://github.com/finom/vovk/pull/205))
+- `vovk dev` requests the schemas of the other segments too when a controller file changes, as they may use what it exports ([#205](https://github.com/finom/vovk/pull/205))
+- `vovk init` finds the package manager of a monorepo from its root, and keeps `--experimental-https` of the `dev` script ([#205](https://github.com/finom/vovk/pull/205))
+- The generated README shows the URLs the client calls ([#205](https://github.com/finom/vovk/pull/205))
+- Types of a mixin: an optional body, a component named `Blob` and generic type names ([#205](https://github.com/finom/vovk/pull/205))
+
 ## 0.3.12 - 2026-12-27
 
 ### Fixed
