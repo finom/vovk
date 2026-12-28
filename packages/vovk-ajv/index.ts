@@ -108,10 +108,9 @@ let generatesCode = true;
 const tryCreateAjv = (options: Options, target: Target, coercesStrings: boolean) => {
   if (!generatesCode) return null;
   try {
-    const ajv = createAjv(options, target, coercesStrings);
-    // Ajv generates code only when it compiles a schema: the smallest one tells here whether it can
-    ajv.compile(true);
-    return ajv;
+    // Ajv generates code this way once it compiles a schema, and logs an error of its own when it can't
+    new Function('');
+    return createAjv(options, target, coercesStrings);
   } catch (error) {
     if ((error as Error | null)?.name !== 'EvalError') throw error;
     generatesCode = false;
