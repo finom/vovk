@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
-import UserController from '@/modules/user/user-controller';
+import { TaskController } from '@/modules/task/task-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: {

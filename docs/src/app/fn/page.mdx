@@ -11,10 +11,10 @@ Take this controller:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts"
 import { z } from 'zod';
 import { procedure, prefix, get, operation } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Get user',
     description: 'Get user by ID with Zod validation',
@@ -47,7 +47,7 @@ console.log('User:', user);
 `fn` runs the procedure in the current context, with full validation and no HTTP or network:
 
 ```ts showLineNumbers copy {3}
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const user = await UserController.getUser.fn({
   params: { id: '123e4567-e89b-12d3-a456-426614174000' },
@@ -63,7 +63,7 @@ Local procedures have these main uses:
 **For SSR, SSG, PPR and server actions**: call the method in a server component:
 
 ```tsx showLineNumbers copy filename="src/app/user/page.tsx" {4}
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export default async function UserPage() {
   const user = await UserController.getUser.fn({
@@ -79,7 +79,7 @@ export default async function UserPage() {
 **For Next.js server actions**: call `fn` in a server action to run the procedure from a form. Set the procedure's `contentType` to `'multipart/form-data'` so it takes `FormData` as the body:
 
 ```tsx showLineNumbers copy filename="src/app/user/create/page.tsx" {5-6}
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export default function CreateUserPage() {
   async function handleCreate(body: FormData) {
@@ -116,7 +116,7 @@ console.log(tools); // [{ name, description, inputSchema, execute, ... }, ...]
 So that an HTTP handler also works with `fn`, destructure the request and use only its `vovk` property:
 
 ```ts showLineNumbers copy {16}
-export default class UserController {
+export class UserController {
   @post('{id}')
   static updateUser = procedure({
     body: z.object({
@@ -190,7 +190,7 @@ A local procedure needs no HTTP decorator such as `@get` or `@post`. It only nee
 import { z } from 'zod';
 import { procedure } from 'vovk';
 
-export default class UserProcedures {
+export class UserProcedures {
   static updateUser = procedure({
     body: z.object({
       /* ... */
@@ -210,10 +210,10 @@ A class written this way works as a "validated service". Attach its procedures t
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {7}
 import { prefix, post } from 'vovk';
-import UserProcedures from './user-procedures';
+import { UserProcedures } from './user-procedures';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post('{id}')
   static updateUser = UserProcedures.updateUser;
 }

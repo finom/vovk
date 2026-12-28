@@ -18,7 +18,7 @@ const MAX_ANSWER_LENGTH = 10_000;
 const MAX_OUTPUT_TOKENS = 2_000;
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @operation({
     summary: 'Vercel AI SDK',
     description:

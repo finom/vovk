@@ -20,7 +20,7 @@ Simplest streaming handler: `async function*` yielding objects. Each yield → o
 import { post, procedure, operation } from 'vovk';
 import { z } from 'zod';
 
-export default class StreamController {
+export class StreamController {
   @operation({ summary: 'Stream messages' })
   @post('completions')
   static getJSONLines = procedure({
@@ -108,7 +108,7 @@ new JSONLinesResponder<T>(
 Service accepts responder + orchestrates:
 
 ```ts
-export default class StreamService {
+export class StreamService {
   static async streamTokens(responder: JSONLinesResponder<Token>) {
     const tokens = [{ message: 'Hello,' }, { message: ' World' }];
     for (const t of tokens) await responder.send(t);
@@ -265,7 +265,7 @@ static createChatCompletion = procedure({
 });
 
 // chat-service.ts — no req, no VovkRequest
-export default class ChatService {
+export class ChatService {
   static async *streamCompletion({ messages }: { messages: Message[] }) {
     const openai = new OpenAI();
     yield* await openai.chat.completions.create({ messages, model: 'gpt-5.5', stream: true });

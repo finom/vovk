@@ -59,12 +59,12 @@ export class CatsController {
 import { del, get, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
 import { authGuard, roles } from '../../decorators/auth';
-import CatService from './cat-service';
+import { CatService } from './cat-service';
 import { CreateCat } from './cat-schemas';
 
 @authGuard()
 @prefix('cats')
-export default class CatController {
+export class CatController {
   @post()
   @roles('admin')
   static create = procedure({ body: CreateCat }).handle(async ({ vovk }) => CatService.create(await vovk.body()));
@@ -117,9 +117,9 @@ export class CatsService {
 ```ts
 // Vovk.ts
 import { db } from '../../lib/db';
-import MailService from '../mail/mail-service';
+import { MailService } from '../mail/mail-service';
 
-export default class CatService {
+export class CatService {
   static async create(input: CreateCatInput) { /* db..., MailService... */ }
 }
 ```

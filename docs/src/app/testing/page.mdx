@@ -35,7 +35,7 @@ import { z } from 'zod';
 import { procedure, get, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string() }),
@@ -60,7 +60,7 @@ Test it directly:
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.test.ts" {6,14}
 import { describe, it, expect } from 'vitest';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 describe('UserController', () => {
   it('gets a user by ID', async () => {
@@ -92,7 +92,7 @@ Procedures validate their input, so you can test that invalid data is rejected:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.test.ts" {10,12}
 import { describe, it, expect } from 'vitest';
 import { HttpException } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 describe('UserController validation', () => {
   it('rejects invalid body', async () => {

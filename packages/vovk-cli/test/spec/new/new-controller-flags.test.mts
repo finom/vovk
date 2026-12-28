@@ -55,9 +55,9 @@ await describe('CLI new controller and flags', async () => {
     ]);
     await runAtProjectDir('../dist/index.mjs new controller racoon');
 
-    await assertFile('src/modules/myRoot/racoon/racoon-controller.ts', `export default class RacoonController {`);
+    await assertFile('src/modules/myRoot/racoon/racoon-controller.ts', `export class RacoonController {`);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import RacoonController from '../../../modules/myRoot/racoon/racoon-controller';`,
+      `import { RacoonController } from '../../../modules/myRoot/racoon/racoon-controller';`,
       `const controllers = {
         RacoonRPC: RacoonController,
       };`,
@@ -83,14 +83,14 @@ await describe('CLI new controller and flags', async () => {
     await runAtProjectDir('../dist/index.mjs new controller veryComplexEntity --out=custom-dir');
 
     await assertFile('custom-dir/very-complex-entity-controller.ts', [
-      `export default class VeryComplexEntityController {`,
+      `export class VeryComplexEntityController {`,
       `@get()
         static getVeryComplexEntities = (`,
       `static createVeryComplexEntity = `,
       `static updateVeryComplexEntity = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import VeryComplexEntityController from '../../../../custom-dir/very-complex-entity-controller';`,
+      `import { VeryComplexEntityController } from '../../../../custom-dir/very-complex-entity-controller';`,
       `const controllers = {
         VeryComplexEntityRPC: VeryComplexEntityController,
       };`,
@@ -116,7 +116,7 @@ await describe('CLI new controller and flags', async () => {
     await runAtProjectDir('../dist/index.mjs new controller coolRedChair --no-segment-update');
 
     await assertFile('src/modules/cool-red-chair/cool-red-chair-controller.ts', [
-      `export default class CoolRedChairController {`,
+      `export class CoolRedChairController {`,
       `@get()
         static getCoolRedChairs = (`,
       `static createCoolRedChair = `,

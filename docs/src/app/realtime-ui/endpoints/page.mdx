@@ -59,10 +59,10 @@ import { del, get, operation, post, prefix, procedure, put } from 'vovk';
 import { z } from 'zod';
 import { BASE_FIELDS } from '@/constants';
 import { sessionGuard } from '@/decorators/session-guard';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation.tool({
     hidden: true,
   })
@@ -144,12 +144,12 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import TaskService from '../task/task-service';
-import type UserController from './user-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import { TaskService } from '../task/task-service';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static getUsers = () =>
     DatabaseService.prisma.user.findMany() as Promise<UserType[]>;
 
@@ -228,10 +228,10 @@ import { del, get, operation, post, prefix, procedure, put } from 'vovk';
 import { z } from 'zod';
 import { BASE_FIELDS } from '@/constants';
 import { sessionGuard } from '@/decorators/session-guard';
-import TaskService from './task-service';
+import { TaskService } from './task-service';
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation.tool({
     hidden: true,
   })
@@ -324,11 +324,11 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import type TaskController from './task-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import type { TaskController } from './task-controller';
 
-export default class TaskService {
+export class TaskService {
   static getTasks = () =>
     DatabaseService.prisma.task.findMany() as Promise<TaskType[]>;
 

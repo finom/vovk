@@ -10,7 +10,7 @@ For type inference in the [TypeScript client](/typescript), these snippets are t
 
 ```ts showLineNumbers copy {5}
 // ...
-export default class HelloController {
+export class HelloController {
   @get()
   static helloWorld() {
     return { hello: 'world' };
@@ -21,7 +21,7 @@ export default class HelloController {
 ```ts showLineNumbers copy {6}
 import { NextResponse } from 'next/server';
 // ...
-export default class HelloController {
+export class HelloController {
   @get()
   static helloWorld() {
     return NextResponse.json({ hello: 'world' });
@@ -31,7 +31,7 @@ export default class HelloController {
 
 ```ts showLineNumbers copy {5-7}
 // ...
-export default class HelloController {
+export class HelloController {
   @get()
   static helloWorld() {
     return new Response(JSON.stringify({ hello: 'world' }), {
@@ -50,7 +50,7 @@ Every HTTP decorator takes custom response headers in its second argument.
 
 ```ts showLineNumbers copy {3}
 // ...
-export default class UserController {
+export class UserController {
   @put('do-something', { headers: { 'x-hello': 'world' } })
   static async doSomething(/* ... */) {
     /* ... */
@@ -62,7 +62,7 @@ Enable CORS headers with the `cors: true` option.
 
 ```ts showLineNumbers copy {3}
 // ...
-export default class UserController {
+export class UserController {
   @put('do-something', { cors: true })
   static async doSomething(/* ... */) {
     /* ... */
@@ -74,7 +74,7 @@ For `.auto()` endpoints, pass `cors` and `headers` as the only argument.
 
 ```ts showLineNumbers copy {3}
 // ...
-export default class UserController {
+export class UserController {
   @put.auto({ cors: true, headers: { 'x-hello': 'world' } })
   static async doSomething(/* ... */) {
     /* ... */
@@ -90,7 +90,7 @@ Set headers per response with a `NextResponse` or `Response` object.
 import { NextResponse } from 'next/server';
 
 // ...
-export default class UserController {
+export class UserController {
   @put('do-something')
   static async doSomething() {
     return NextResponse.json({ hello: 'world' }, { headers: { 'x-hello': 'world' } });
@@ -106,7 +106,7 @@ To redirect, or to render the not-found page, use the Next.js functions from **n
 import { get } from 'vovk';
 import { redirect, notFound } from 'next/navigation';
 
-export default class UserController {
+export class UserController {
   @get('redirect')
   static async redirect() {
     // ... if something
@@ -134,7 +134,7 @@ For a file attachment, return a Web API `Response` with the right headers.
 
 ```ts showLineNumbers copy {5-9}
 // ...
-export default class DownloadController {
+export class DownloadController {
   @get('csv-report')
   static async downloadCSV() {
     return new Response(csvString, {
@@ -153,7 +153,7 @@ The `toDownloadResponse` helper builds this response for you. It takes the file 
 
 import { toDownloadResponse } from 'vovk';
 // ...
-export default class DownloadController {
+export class DownloadController {
   @get('csv-report')
   static async downloadCSV() {
     return toDownloadResponse(csvString, { 
@@ -337,7 +337,7 @@ A proxy endpoint gets data from another server with `fetch` and returns its `Res
 ```ts showLineNumbers copy {6}
 import { get } from 'vovk';
 
-export default class ProxyController {
+export class ProxyController {
   @get('greeting')
   static getHello() {
     return fetch('https://vovk.dev/api/hello/greeting.json') as unknown as { greeting: string };
@@ -372,7 +372,7 @@ If you keep the `Response` type, the client resolves the call to a `Response` ob
 ```ts showLineNumbers copy {6}
 import { get } from 'vovk';
 
-export default class ProxyController {
+export class ProxyController {
   @get('pdf-proxy')
   static getPdf() {
     return fetch('https://example.com/example.pdf');

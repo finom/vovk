@@ -147,7 +147,7 @@ Create **hello-controller.ts** in **/src/modules/hello/** with a `HelloControlle
 import { get, prefix } from 'vovk';
 
 @prefix('greetings') // prefix is optional
-export default class HelloController {
+export class HelloController {
   @get('greeting')
   static getHello() {
     return { greeting: 'Hello, World!' };
@@ -167,7 +167,7 @@ In the code below, `HelloRPC` is the name of the generated RPC module, and `Hell
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" {4,10}
 import { initSegment } from 'vovk';
-import HelloController from '../../../modules/hello/hello-controller';
+import { HelloController } from '../../../modules/hello/hello-controller';
 
 const controllers = { HelloRPC: HelloController };
 

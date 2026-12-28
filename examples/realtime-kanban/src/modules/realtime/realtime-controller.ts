@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
 
 @prefix('realtime')
-export default class RealtimeController {
+export class RealtimeController {
   @post('session')
   @sessionGuard()
   static session = procedure({

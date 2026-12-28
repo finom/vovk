@@ -18,7 +18,7 @@ const eventNames = [
 ] as const;
 
 @prefix('events')
-export default class EventsController {
+export class EventsController {
   @get()
   static streamEvents = procedure({
     validateEachIteration: true,

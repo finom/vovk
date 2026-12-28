@@ -7,7 +7,7 @@ import { getInstallCommand, getPackageManager } from '../../../dist/init/install
 import { createProject } from '../../lib/minimal-project.mts';
 
 // outside this repository, which is a monorepo with a lockfile of its own
-const tmpDir = path.join(await fs.realpath(os.tmpdir()), 'vovk_get_package_manager');
+const tmpDir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'vovk-get-package-manager-'));
 
 after(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });

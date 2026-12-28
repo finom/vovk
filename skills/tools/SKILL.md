@@ -20,7 +20,7 @@ Standalone tools (no procedure backing — SDK wrappers, calculators, file ops) 
 ```ts
 import { deriveTools } from 'vovk';
 import { TaskRPC, PetstoreAPI } from '@/client';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: { UserController, TaskRPC, PetstoreAPI },
@@ -96,7 +96,7 @@ Default `name = ${ModuleName}_${handlerName}`, default `description = ${summary}
 import { prefix, get, operation, procedure } from 'vovk';
 
 @prefix('user')
-export default class UserController {
+export class UserController {
   @operation.tool({
     name: 'get_user_by_id',                // overrides UserController_getUser
     title: 'Get user by ID',               // shown in MCP clients
@@ -137,7 +137,7 @@ For coarser selection — when same controller serves both REST and tool-exposed
 import { pick, omit } from 'lodash';
 import { deriveTools } from 'vovk';
 import { PostRPC } from '@/client';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -290,7 +290,7 @@ When `ToModelOutput.MCP` active, returning `Response` from procedure auto-conver
 import { procedure, get, operation, prefix, toDownloadResponse } from 'vovk';
 
 @prefix('files')
-export default class FilesController {
+export class FilesController {
   @operation.tool({ name: 'render_chart' })
   @get('chart')
   static renderChart = procedure({}).handle(async () => {
@@ -364,11 +364,11 @@ import { deriveTools, post, prefix, type VovkRequest } from 'vovk';
 import { streamText, tool, convertToModelMessages, type UIMessage } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 import { authGuard } from '@/decorators/auth-guard'; // your guard, see `decorators` skill
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @post('tools')
   @authGuard()
   static async functionCalling(req: VovkRequest<{ messages: UIMessage[] }>) {
@@ -437,8 +437,8 @@ Works for **every** module kind in v4 — controllers, RPC modules and OpenAPI m
 import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
-import UserController from '@/modules/user/user-controller';
+import { TaskController } from '@/modules/task/task-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: { UserController, TaskController },

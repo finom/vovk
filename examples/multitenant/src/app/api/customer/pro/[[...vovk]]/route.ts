@@ -1,5 +1,5 @@
 import { initSegment } from 'vovk';
-import CustomerProController from '../../../../../modules/customer/pro/customer-pro/customer-pro-controller';
+import { CustomerProController } from '../../../../../modules/customer/pro/customer-pro/customer-pro-controller';
 
 const controllers = {
   CustomerProRPC: CustomerProController,

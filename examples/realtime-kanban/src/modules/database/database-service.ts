@@ -2,12 +2,13 @@ import { PrismaNeon } from '@prisma/adapter-neon';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { HttpException, HttpStatus } from 'vovk';
 import type { BaseEntity } from '@/types';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
 import './neon-local'; // Setup Neon for local development
 
-export default class DatabaseService {
+export class DatabaseService {
   static get prisma() {
     DatabaseService.#prisma ??= DatabaseService.getClient();
     return DatabaseService.#prisma;

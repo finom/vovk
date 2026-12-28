@@ -7,7 +7,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
 import { getUserIdByToken } from '@/lib/auth';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const auth = requireBearerAuth({
   verifier: {

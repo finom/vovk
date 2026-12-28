@@ -31,7 +31,7 @@ npx vovk-cli@latest init
 A procedure is a typed, validated function. Define its params, query, body and output with [`procedure`](/procedure), and call it on the server in SSR, server components or server actions:
 
 ```ts {2}
-export default class UserController {
+export class UserController {
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
     output: z.object({ id: z.string(), name: z.string() }),
@@ -48,7 +48,7 @@ const user = await UserController.getUser.fn({ params: { id: '123e4567-e89b-12d3
 Services hold the business logic in plain classes without decorators:
 
 ```ts
-export default class UserService {
+export class UserService {
   static async getUser(id: VovkParams<typeof UserController.getUser>['id']) {
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) throw new HttpException(HttpStatus.NOT_FOUND, 'User not found');
@@ -60,7 +60,7 @@ export default class UserService {
 Add an HTTP decorator, and the same procedure is also a Next.js Route Handler, with the same call shape:
 
 ```ts {2}
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
@@ -82,7 +82,7 @@ const user = await UserRPC.getUser({ params: { id: '123e4567-e89b-12d3-a456-4266
 Procedures can yield JSON Lines for real-time streaming:
 
 ```ts {4-6}
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static streamTokens = procedure({
     iteration: z.object({ message: z.string() }),
@@ -177,7 +177,7 @@ See [OpenAPI Mixins](/mixins).
 Add `@operation` to methods, then derive tools for LLM function calling from controllers (in-process), RPC modules (over HTTP) or third-party APIs:
 
 ```ts {2}
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'Create task', description: 'Creates a new task.' })
   @post()
   static createTask = procedure({

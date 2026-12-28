@@ -65,7 +65,7 @@ Serving an audio file:
 ```ts showLineNumbers copy {6}
 import { get, toDownloadResponse } from 'vovk';
 
-export default class MediaController {
+export class MediaController {
   @get('audio')
   static getAudio() {
     return toDownloadResponse(buffer, {
@@ -94,7 +94,7 @@ These decorators set the HTTP method of a handler. A `HEAD` request to a path wi
 ```ts showLineNumbers copy {4}
 import { get, type VovkRequest } from 'vovk';
 
-export default class HelloController {
+export class HelloController {
   @get('world/{id}', { cors: true, headers: { 'x-hello': 'world' }, staticParams: [{ id: '123' }] })
   static getHelloWorld(req: VovkRequest, { id }: { id: string }) {
     return { hello: 'world', id };
@@ -108,7 +108,7 @@ Each HTTP method decorator has an `.auto()` form. It builds the path from the me
 import { get, procedure } from 'vovk';
 import { z } from 'zod';
 
-export default class HelloController {
+export class HelloController {
   @get.auto({ cors: true, headers: { 'x-hello': 'world' }, staticParams: [{ id: '123' }] })
   static getHelloWorld = procedure({
     params: z.object({ id: z.string() }),
@@ -126,7 +126,7 @@ export default class HelloController {
 import { prefix, get } from 'vovk';
 
 @prefix('hello')
-export default class HelloController {
+export class HelloController {
   @get('world')
   static getHelloWorld() {
     return { hello: 'world' };
@@ -143,7 +143,7 @@ export default class HelloController {
 ```ts showLineNumbers copy {4-6}
 import { get, operation } from 'vovk';
 
-export default class HelloController {
+export class HelloController {
   @operation.tool({
     title: 'Get Hello World',
   })
@@ -164,11 +164,11 @@ A controller can be in several segments, and each segment runs its own hooks. If
 
 ```ts showLineNumbers copy {4}
 import { prefix, cloneControllerMetadata } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 @cloneControllerMetadata()
 @prefix('v2')
-export default class UserControllerV2 extends UserController {}
+export class UserControllerV2 extends UserController {}
 ```
 
 ## Utils
@@ -204,7 +204,7 @@ const myDecorator = createDecorator(
   }
 );
 
-export default class MyController {
+export class MyController {
   @get.auto()
   @myDecorator('foo', 1) // passes 'foo' as a, and 1 as b
   static doSomething() {
@@ -337,7 +337,7 @@ Options:
 ```ts showLineNumbers copy {6}
 import { deriveTools } from 'vovk';
 import { UserRPC } from '@/client';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const tools = deriveTools({
   meta: { hello: 'world' },
@@ -393,7 +393,7 @@ Defines a procedure: a controller handler with validation and schema emission. `
 import { z } from 'zod';
 import { procedure } from 'vovk';
 
-export default class UserController {
+export class UserController {
   static createUser = procedure({
     body: z.object({
       name: z.string(),
@@ -481,7 +481,7 @@ Infers the `params`, `query` and `body` of a procedure as one object. Use it to 
 
 ```ts showLineNumbers copy {4}
 import type { VovkInput } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
 type Input = VovkInput<typeof UserController.createUser>;
 // { params: VovkParams<...>; query: VovkQuery<...>; body: VovkBody<...> }

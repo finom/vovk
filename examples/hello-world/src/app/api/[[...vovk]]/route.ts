@@ -1,6 +1,6 @@
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,

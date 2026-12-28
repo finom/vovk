@@ -38,7 +38,7 @@ Deeper topics, one skill each: `procedure` (`.fn()`, content types, uploads, dow
 ```ts
 // src/app/api/[[...vovk]]/route.ts
 import { initSegment } from 'vovk';
-import ArticleController from '../../../modules/article/article-controller';
+import { ArticleController } from '../../../modules/article/article-controller';
 
 const controllers = { ArticleRPC: ArticleController }; // the key is the client module name
 export type Controllers = typeof controllers;
@@ -52,12 +52,12 @@ export const { GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS } = initSegment({ co
 // src/modules/article/article-controller.ts
 import { get, post, prefix, procedure, operation, HttpException, HttpStatus } from 'vovk';
 import { z } from 'zod';
-import ArticleService from './article-service';
+import { ArticleService } from './article-service';
 
 const Article = z.object({ slug: z.string(), title: z.string() });
 
 @prefix('articles')
-export default class ArticleController {
+export class ArticleController {
   @operation({ summary: 'List articles' })
   @get()                                    // GET /api/articles?limit=20
   static list = procedure({
@@ -179,7 +179,7 @@ A client without `parse` still throws `HttpException` with the HTTP status and t
 
 `createDecorator(handler)` returns a decorator factory: `const auth = createDecorator(async (req, next, role?: string) => …)`, applied as `@auth()` or `@auth('admin')` (always called). `req` is a `VovkRequest`, `next: () => Promise<unknown>`, and the extra parameters are what the factory takes, type-checked at the call site. An optional second argument, `{ schema, serverMeta }`, runs no code per request: `schema(...args)` adds to the procedure's schema (as `@operation` does), which is public; `serverMeta(...args)` returns an object kept on the server (or a function of the object collected so far, to join values), which `req.vovk.meta()` starts from and `deriveTools` gives as `tool.serverMeta`. `next()` returns the handler's value, after the `output` check, or throws. What the decorator returns is the response: a value is sent as JSON with the route's status, a `Response` as it is. Decorators written higher run first; the HTTP decorator's position among them doesn't matter.
 
-The same decorator goes above a controller class, where it wraps every route and every other procedure of the class before the members' decorators (`@auth() @prefix('users') export default class …`), or into `initSegment({ controllers, decorators: [auth()] })`, where it wraps every HTTP request of the segment before the class ones. `@auth.skip()` above a member or a class leaves it out. `fn()` of a controller member runs the decorators of its class and its own, not the segment's. Request state: `req.vovk.meta<T>(value?: T | null): T` merges `value` into the request's meta and returns it; `req.vovk.meta<T>()` reads it, `null` clears it. A helper that takes the request types it `VovkRequest` (from `vovk`). Auth patterns: `decorators` skill.
+The same decorator goes above a controller class, where it wraps every route and every other procedure of the class before the members' decorators (`@auth() @prefix('users') export class …`), or into `initSegment({ controllers, decorators: [auth()] })`, where it wraps every HTTP request of the segment before the class ones. `@auth.skip()` above a member or a class leaves it out. `fn()` of a controller member runs the decorators of its class and its own, not the segment's. Request state: `req.vovk.meta<T>(value?: T | null): T` merges `value` into the request's meta and returns it; `req.vovk.meta<T>()` reads it, `null` clears it. A helper that takes the request types it `VovkRequest` (from `vovk`). Auth patterns: `decorators` skill.
 
 ## Schema, client and OpenAPI
 

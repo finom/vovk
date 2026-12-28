@@ -26,7 +26,7 @@ import { get, prefix } from 'vovk';
 import log from '../../decorators/log';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('info')
   @log('Fetching user info')
   static async getUserInfo() {
@@ -98,7 +98,7 @@ import { get, prefix } from 'vovk';
 import basicAuthGuard from '../../decorators/basic-auth-guard';
 
 @prefix('secure')
-export default class SecureController {
+export class SecureController {
   @get('data')
   @basicAuthGuard()
   static async getSecureData() {
@@ -169,7 +169,7 @@ import { get, prefix, type VovkRequest } from 'vovk';
 import authGuard, { Permission, type AuthMeta } from '../../decorators/auth-guard';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // ...
   @get('something')
   @authGuard([Permission.CAN_DO_THIS, Permission.CAN_DO_THAT])
@@ -220,7 +220,7 @@ import { get, prefix } from 'vovk';
 import cronGuard from '../../decorators/cron-guard';
 
 @prefix('cron')
-export default class CronController {
+export class CronController {
   @get('do-something')
   @cronGuard()
   static async doSomething() {

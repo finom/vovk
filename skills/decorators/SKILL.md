@@ -21,7 +21,7 @@ Class-level route prefix:
 import { prefix, get, procedure } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({ /* ... */ }).handle(/* ... */);
 }
@@ -31,7 +31,7 @@ export default class UserController {
 Root-level — `@prefix('')` or omit (same effect):
 
 ```ts
-export default class RootController {
+export class RootController {
   @get()
   static ping = procedure().handle(() => ({ ok: true }));
 }
@@ -215,7 +215,7 @@ Same decorator, three places:
 ```ts
 @authGuard()                 // every route of the class, before the members' decorators
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get()
   static list = procedure().handle(/* ... */);
 

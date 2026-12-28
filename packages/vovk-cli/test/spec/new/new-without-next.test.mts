@@ -30,7 +30,7 @@ await describe('vovk new in a project without Next.js', async () => {
     assert.match(await read('elsewhere/inbox/inbox-controller.ts'), /@prefix\('inboxes'\)/);
     assert.match(
       await read('src/app/api/[[...vovk]]/route.ts'),
-      /import InboxController from '\.\.\/\.\.\/\.\.\/\.\.\/elsewhere\/inbox\/inbox-controller';/
+      /import { InboxController } from '\.\.\/\.\.\/\.\.\/\.\.\/elsewhere\/inbox\/inbox-controller';/
     );
   });
 
@@ -40,7 +40,7 @@ await describe('vovk new in a project without Next.js', async () => {
 
     await runCLI(['new', 'controller', 'user', '--no-segment-update'], { cwd: projectDir });
 
-    assert.match(await read('src/modules/user/user-controller.ts'), /export default class UserController/);
+    assert.match(await read('src/modules/user/user-controller.ts'), /export class UserController/);
     assert.strictEqual(await read('src/app/api/[[...vovk]]/route.ts'), route);
   });
 
@@ -106,7 +106,7 @@ await describe('vovk new in a project without Next.js', async () => {
 
     assert.match(
       await read('src/app/api/[[...vovk]]/route.ts'),
-      /import UserController from '\.\.\/\.\.\/\.\.\/modules\/user\/user-controller\.js';/
+      /import { UserController } from '\.\.\/\.\.\/\.\.\/modules\/user\/user-controller\.js';/
     );
     assert.match(await read('src/modules/user/user-controller.ts'), /from '\.\/user-service\.js';/);
   });
@@ -124,11 +124,11 @@ await describe('vovk new in a project without Next.js', async () => {
       cwd: projectDir,
     });
 
-    assert.match(await read('src/features/user/user-controller.ts'), /export default class UserController/);
-    assert.match(await read('src/features/user/user-service.ts'), /export default class UserService/);
+    assert.match(await read('src/features/user/user-controller.ts'), /export class UserController/);
+    assert.match(await read('src/features/user/user-service.ts'), /export class UserService/);
     assert.match(
       await read('src/app/rest/[[...vovk]]/route.ts'),
-      /import UserController from '\.\.\/\.\.\/\.\.\/features\/user\/user-controller';/
+      /import { UserController } from '\.\.\/\.\.\/\.\.\/features\/user\/user-controller';/
     );
     await assert.rejects(fs.stat(path.join(projectDir, 'src/app/api')), { code: 'ENOENT' });
     await assert.rejects(fs.stat(path.join(projectDir, 'src/modules')), { code: 'ENOENT' });

@@ -22,7 +22,7 @@ A basic example of the Vovk.ts controller and a service with no validation.
 <Tabs items={['basic-service.ts', 'basic-controller-with-service.ts', 'basic-example-with-service.tsx']}>
   <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/basic-with-service/basic-service.ts" source="examples/kitchen-sink"
-export default class BasicService {
+export class BasicService {
   static getHello() {
     return { greeting: 'Hello world from a service!' };
   }
@@ -33,10 +33,10 @@ export default class BasicService {
   <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/basic-with-service/basic-controller-with-service.ts" source="examples/kitchen-sink"
 import { get, prefix, operation } from 'vovk';
-import BasicService from './basic-service.ts';
+import { BasicService } from './basic-service.ts';
 
 @prefix('basic-with-service')
-export default class BasicControllerWithService {
+export class BasicControllerWithService {
   @operation({
     summary: 'Get a greeting using a service',
     description: 'Get a greeting from the server using a service',

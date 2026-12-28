@@ -60,8 +60,8 @@ Example **route.ts** for a single-segment app:
 
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts"
 import { initSegment } from 'vovk';
-import UserController from '../../../modules/user/user-controller';
-import PostController from '../../../modules/post/post-controller';
+import { UserController } from '../../../modules/user/user-controller';
+import { PostController } from '../../../modules/post/post-controller';
 
 export const maxDuration = 300; // Next.js route handler option
 

@@ -40,7 +40,7 @@ On static hosting, such as GitHub Pages, end the endpoint paths with `.json`, so
 import { get, prefix } from 'vovk';
 
 @prefix('hello')
-export default class HelloController {
+export class HelloController {
   @get('greeting.json')
   static async getHello() {
     return { greeting: 'Hello world!' };
@@ -67,7 +67,7 @@ import { z } from 'zod';
 import { procedure, prefix, get, operation } from 'vovk';
 
 @prefix('static-params')
-export default class StaticParamsController {
+export class StaticParamsController {
   @operation({
     summary: 'Static Params',
     description: 'Get the static params: section and page',

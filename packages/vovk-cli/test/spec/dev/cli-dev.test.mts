@@ -77,13 +77,13 @@ await describe('CLI dev', async () => {
         await runAtProjectDir('../dist/index.mjs new controller user');
 
         await assertFile('src/modules/user/user-controller.ts', [
-          `export default class UserController {`,
+          `export class UserController {`,
           `@get()`,
           `static getUsers = (`,
         ]);
 
         await assertFile('src/app/api/[[...vovk]]/route.ts', [
-          `import UserController from '../../../modules/user/user-controller';`,
+          `import { UserController } from '../../../modules/user/user-controller';`,
           `const controllers = {
             UserRPC: UserController,
         };`,

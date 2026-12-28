@@ -1,9 +1,9 @@
 import { prefix, get, operation, JSONLinesResponder, procedure, type VovkIteration } from 'vovk';
-import JSONLinesResponderService from './json-lines-responder-service.ts';
+import { JSONLinesResponderService } from './json-lines-responder-service.ts';
 import z from 'zod';
 
 @prefix('jsonlines-responder')
-export default class JSONLinesResponderController {
+export class JSONLinesResponderController {
   @operation({
     summary: 'Stream tokens using Response object',
     description: 'Stream tokens to the client using Response object',

@@ -33,7 +33,7 @@ await describe('Custom components', async () => {
     await runAtProjectDir('../dist/index.mjs new c state user');
 
     await assertFile('src/modules/user/user-controller.ts', [
-      `export default class UserController {`,
+      `export class UserController {`,
       `@get()
           static getUsers = (`,
       `static createUser = `,
@@ -41,7 +41,7 @@ await describe('Custom components', async () => {
     ]);
     await assertFile('src/modules/user/UserState.ts', [`// this is the custom "User" state`]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,

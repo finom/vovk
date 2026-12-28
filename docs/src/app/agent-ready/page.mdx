@@ -33,7 +33,7 @@ const TaskSchema = z.object({ id: z.string(), title: z.string(), done: z.boolean
 const tasks: z.infer<typeof TaskSchema>[] = [];
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'List tasks', description: 'Returns every task.' })
   @get()
   static listTasks = procedure({ output: TaskSchema.array() }).handle(() => tasks);
@@ -64,7 +64,7 @@ npm install @modelcontextprotocol/server
 ```ts showLineNumbers copy filename="src/app/api/mcp/route.ts" {5-8,13}
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const tools = deriveTools({
   modules: { TaskController },
@@ -117,7 +117,7 @@ import {
   requireBearerAuth,
 } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 // stands in for your own lookup: an API key table, a session store or an OAuth introspection call
 const usersByToken = new Map([['token-alice', 'alice'], ['token-bob', 'bob']]);
@@ -165,7 +165,7 @@ const TaskSchema = z.object({ id: z.string(), title: z.string(), done: z.boolean
 const tasks: (z.infer<typeof TaskSchema> & { owner: string })[] = [];
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'List tasks', description: "Returns the caller's tasks." })
   @get()
   static listTasks = procedure({ output: TaskSchema.array() }).handle((req) => {

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
 
 @prefix('users-zod')
-export default class UserZodController {
+export class UserZodController {
   @operation({
     summary: 'Update user (Zod)',
     description: 'Update user by ID with Zod validation',

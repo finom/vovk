@@ -5,7 +5,7 @@ import { z } from 'zod';
 const LIMIT = 5;
 
 @prefix('openai')
-export default class OpenAiController {
+export class OpenAiController {
   @operation({
     summary: 'Create a chat completion',
     description: 'Create a chat completion using OpenAI and yield the response',

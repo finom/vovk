@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
-import UserZodService from './user-zod-service.ts';
+import { UserZodService } from './user-zod-service.ts';
 
 @prefix('users-zod-with-service')
-export default class UserZodWithServiceController {
+export class UserZodWithServiceController {
   @operation({
     summary: 'Update user (Zod with service)',
     description: 'Update user by ID with Zod validation',
