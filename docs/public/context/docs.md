@@ -4,8 +4,8 @@ description: "Full documentation for the Vovk.ts framework, excluding the Realti
 see_also:
   label: "Realtime Kanban Context"
   url: https://vovk.dev/context/realtime-ui.md
-chars: 432400
-est_tokens: 108100
+chars: 432402
+est_tokens: 108101
 ---
 
 Page: https://vovk.dev/about
@@ -7886,12 +7886,12 @@ const config = {
 
 > [!IMPORTANT]
 >
-> The tsdown API can break between minor versions. The config below is tested with **tsdown@0.23.0**. If a newer version breaks it, pin this one.
+> The tsdown API can break between minor versions. The config below is tested with **tsdown@0.23.11**. If a newer version breaks it, pin this one.
 
 Install `tsdown` as a dev dependency:
 
 ```sh npm2yarn copy
-npm install --save-dev tsdown@0.23.0
+npm install --save-dev tsdown@0.23.11
 ```
 
 Add this `build` function to the `bundle` object in the [config](https://vovk.dev/config) file:

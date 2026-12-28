@@ -102,9 +102,7 @@ type HandlerRequest<
 
 // the return of a handler with an output schema
 type HandleReturnType<TOutputValue, TIterationValue> =
-  | TOutputValue
-  | Promise<TOutputValue>
-  | (unknown extends TIterationValue ? never : AsyncGenerator<TIterationValue>);
+  TOutputValue | Promise<TOutputValue> | (unknown extends TIterationValue ? never : AsyncGenerator<TIterationValue>);
 
 // what fn() resolves to: the handler's result, or with an iteration schema, an async generator of the validated items
 type FnResult<THandleFn extends (...args: KnownAny[]) => KnownAny, TIterationValue> = unknown extends TIterationValue

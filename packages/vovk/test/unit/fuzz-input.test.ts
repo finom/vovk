@@ -1,6 +1,6 @@
 import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { del, get, initSegment, post, prefix, procedure } from 'vovk';
 
 type Handlers = ReturnType<typeof initSegment>;
