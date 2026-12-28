@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- Where Ajv can't generate code, as under a Content Security Policy without `'unsafe-eval'`, the console gets the one warning only, not Ajv's "Error compiling schema" too ([#PR](https://github.com/finom/vovk/pull/PR))
+- Where Ajv can't generate code, as under a Content Security Policy without `'unsafe-eval'`, the console gets the one warning only, not Ajv's "Error compiling schema" too ([#211](https://github.com/finom/vovk/pull/211))
 
 ## 0.3.2 - 2026-12-28
 
