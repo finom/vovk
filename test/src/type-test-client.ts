@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server.js';
 import type { StandardToolV0 } from 'standard-tool';
 import {
+  createDecorator,
   deriveTools,
   procedure,
   ToModelOutput,
@@ -429,3 +430,47 @@ type Out = { b: number };
 true satisfies SameType<VovkStandardToolV0<In, Out, string, { c: true }>, StandardToolV0<In, Out, string, { c: true }>>;
 type DerivedTool<TOutput, TFormattedOutput> = ReturnType<typeof deriveTools<TOutput, TFormattedOutput>>[number];
 true satisfies SameType<DerivedTool<Out, string>, StandardToolV0<unknown, Out, string>>;
+
+// ====== The second argument of createDecorator ======
+
+export async function decoratorOptions() {
+  const guard = createDecorator((_req, next, _permission: string, _level?: number) => next(), {
+    // the arguments come from the handler
+    schema:
+      (permission, level) =>
+      (handlerSchema, { handlerName }) => ({
+        ...handlerSchema,
+        misc: { permission: permission satisfies string, level: level satisfies number | undefined, handlerName },
+      }),
+    serverMeta: (permission) => ({ permissions: [permission satisfies string] }),
+  });
+  guard('a', 1);
+  guard.skip();
+  // @ts-expect-error the argument is a string
+  guard(1);
+
+  const schemaOnly = createDecorator(null, { serverMeta: (value: 'a' | 'b') => (value === 'a' ? { value } : null) });
+  schemaOnly('a');
+  // @ts-expect-error not one of the values
+  schemaOnly('c');
+  createDecorator((_req, next) => next(), {});
+  createDecorator((_req, next) => next())();
+  // @ts-expect-error the piece is an object
+  createDecorator(null, { serverMeta: () => 'a' });
+  // @ts-expect-error no such key
+  createDecorator(null, { meta: () => ({}) });
+
+  // deprecated, still accepted: a function
+  const custom = createDecorator(
+    (_req, next, _permission: string) => next(),
+    (permission) => ({ misc: { permission: permission satisfies string } })
+  );
+  custom('a');
+  // @ts-expect-error the argument is a string
+  custom(1);
+  createDecorator(null, (value: number) => (handlerSchema) => ({ ...handlerSchema, misc: { value } }))(1);
+
+  const [tool] = deriveTools({ modules: { ToolController } });
+  tool.serverMeta satisfies Record<string, unknown> | undefined;
+  tool.meta satisfies Record<string, unknown> | undefined;
+}

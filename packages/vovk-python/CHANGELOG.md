@@ -4,6 +4,19 @@ All notable changes to `vovk-python` are documented here. This file is the canon
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.0.8 - 2026-12-28
+
+### Fixed
+
+- Dates and times that Valibot and ArkType take pass on the client too: a time without seconds or a time zone, a date alone for `date-time` ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: a JSON body goes out under the `+json` type the document declares, a JSON parameter as JSON, and `servers` of a path or an operation are used ([#205](https://github.com/finom/vovk/pull/205))
+
+## 0.0.7 - 2026-12-27
+
+### Fixed
+
+- `multipleOf` is checked in decimal, so 19.99 passes `multipleOf: 0.01` as it does on the server ([#202](https://github.com/finom/vovk/pull/202))
+
 ## 0.0.6 - 2026-12-10
 
 ### Added

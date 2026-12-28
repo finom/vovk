@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import 'dotenv/config';
 import { Command } from 'commander';
 import concurrently from 'concurrently';
+import dotenv from 'dotenv';
 import { getNextDevCommand } from './dev/get-next-dev-command.mjs';
 import { getNextDevPort } from './dev/get-next-dev-port.mjs';
 import { getRuntimeCommand } from './dev/get-runtime-command.mjs';
@@ -11,6 +11,11 @@ import type { BundleOptions, DevOptions, GenerateOptions, InitOptions, NewOption
 import { getAvailablePort } from './utils/get-available-port.mjs';
 import { logPrefix } from './utils/get-logger.mjs';
 import { getCommandShell, quoteShellArgument } from './utils/quote-shell-argument.mjs';
+
+// .env is read for the CLI and the watcher: the port, and what the config file reads
+const ownEnv = { ...process.env };
+dotenv.config({ quiet: true });
+const dotenvKeys = Object.keys(process.env).filter((key) => !Object.hasOwn(ownEnv, key));
 
 const program = new Command();
 
@@ -60,6 +65,11 @@ program
     }
 
     if (nextDev) {
+      // Next.js reads the env files itself, and a variable that is already set wins over them: with the values of
+      // .env handed down, .env.local would lose to .env and an edit of .env would wait for a restart.
+      // concurrently starts each command with process.env, so the values go to the watcher alone
+      const dotenvValues = Object.fromEntries(dotenvKeys.map((key) => [key, process.env[key]]));
+      for (const key of dotenvKeys) delete process.env[key];
       const { result } = concurrently(
         [
           {
@@ -73,6 +83,7 @@ program
               .join(' '),
             name: 'Vovk Dev Watcher',
             env: {
+              ...dotenvValues,
               PORT,
               __VOVK_START_WATCHER_IN_STANDALONE_MODE__: 'true' as const,
               __VOVK_SCHEMA_OUT_FLAG__: schemaOut ?? '',
@@ -270,6 +281,8 @@ program
     'validation library to use ("zod", "valibot", "arktype"); set to "none" to skip'
   )
   .option('--channel <channel>', 'channel to use for fetching packages', 'latest')
+  .option('--skills', 'install the Vovk.ts agent skills and add the Vovk.ts rules to AGENTS.md')
+  .option('--no-skills', 'leave the agent skills and AGENTS.md as they are')
   .option('--dry-run', 'do not write files to disk')
   .action(async (options: InitOptions) => {
     const { Init } = await import('./init/index.mjs');

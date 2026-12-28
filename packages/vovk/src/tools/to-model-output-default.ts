@@ -19,6 +19,9 @@ const toBase64 = (buf: ArrayBuffer) =>
 export async function responseToData(res: Response): Promise<unknown> {
   const mimeType = res.headers.get('Content-Type')?.split(';')[0].trim() || '';
 
+  // a response with no body, such as a 204, reads as a handler that returns nothing
+  if (res.body === null) return undefined;
+
   if (mimeType === 'application/json' || mimeType.endsWith('+json')) {
     return res.json();
   }
@@ -32,10 +35,10 @@ export async function responseToData(res: Response): Promise<unknown> {
 
 export const toModelOutputDefault: ToModelOutputDefaultFn = async <TInput, TOutput>(
   result: TOutput | Error,
-  _tool: StandardToolV0<TInput, TOutput, unknown>,
+  tool: StandardToolV0<TInput, TOutput, unknown>,
   _req: Pick<VovkRequest, 'vovk'> | null
 ): Promise<DefaultModelOutput<TOutput>> => {
-  if (result instanceof Error) return { error: toModelErrorMessage(result) };
+  if (result instanceof Error) return { error: toModelErrorMessage(result, tool) };
   if (result instanceof Response) {
     return result.ok ? ((await responseToData(result)) as TOutput) : { error: await responseErrorMessage(result) };
   }

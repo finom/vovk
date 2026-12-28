@@ -4,6 +4,31 @@ All notable changes to `vovk-rust` are documented here. This file is the canonic
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.0.9 - 2026-12-28
+
+### Added
+
+- A `POST`, `PUT` or `PATCH` procedure without a body schema has a `<name>_json` function that sends any JSON body ([#205](https://github.com/finom/vovk/pull/205))
+
+### Changed
+
+- The `email` check is the one the TypeScript client does, so an email with non-ASCII letters passes ([#205](https://github.com/finom/vovk/pull/205))
+
+### Fixed
+
+- Dates and times that Valibot and ArkType take pass on the client too: a time without seconds or a time zone, a date alone for `date-time` ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: a JSON body goes out under the `+json` type the document declares, a JSON parameter as JSON, and `servers` of a path or an operation are used ([#205](https://github.com/finom/vovk/pull/205))
+
+## 0.0.8 - 2026-12-26
+
+### Changed
+
+- Generated doc comments are `#[cfg_attr(not(doctest), doc = "…")]` and the crate sets `doctest = false`, so `cargo test` never runs text from a schema ([#198](https://github.com/finom/vovk/pull/198))
+
+### Fixed
+
+- The generated README no longer gets a stray code fence after a fence inside a list item ([#198](https://github.com/finom/vovk/pull/198))
+
 ## 0.0.7 - 2026-12-10
 
 ### Added

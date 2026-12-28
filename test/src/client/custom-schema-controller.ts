@@ -1,15 +1,17 @@
 import { createDecorator, get } from 'vovk';
 
-const custom = createDecorator(null, (hello: 'world') => {
-  return (handlerSchema) => {
-    return {
-      ...handlerSchema,
-      misc: {
-        ...handlerSchema?.misc,
-        hello,
-      },
+const custom = createDecorator(null, {
+  schema: (hello: 'world') => {
+    return (handlerSchema) => {
+      return {
+        ...handlerSchema,
+        misc: {
+          ...handlerSchema?.misc,
+          hello,
+        },
+      };
     };
-  };
+  },
 });
 
 export default class CustomSchemaController {

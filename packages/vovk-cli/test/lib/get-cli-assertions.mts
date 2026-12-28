@@ -99,7 +99,8 @@ export default function getCLIAssertions({ cwd, dir }: { cwd: string; dir: strin
     await fs.rm(projectDir, { recursive: true, force: true, maxRetries: 10 });
 
     const initVovkApp = async (dir: string) => {
-      const vovkInitScript = `../dist/index.mjs init --log-level=debug ${vovkInitFlags ?? ''}`;
+      // no test here is about the agent skills, whose installer downloads them
+      const vovkInitScript = `../dist/index.mjs init --log-level=debug --no-skills ${vovkInitFlags ?? ''}`;
       await runScript(vovkInitScript, { cwd: dir });
 
       if (runInCacheDir) {

@@ -31,7 +31,7 @@ import { z } from 'zod';
 import { procedure, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     body: z.object({
@@ -54,7 +54,7 @@ import { z } from 'zod';
 import { procedure, post, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     contentType: 'multipart/form-data',
@@ -92,7 +92,7 @@ If a key can have one or more values, use a union of the value type and an array
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static createUser = procedure({
     contentType: 'multipart/form-data',
@@ -112,7 +112,7 @@ The same goes for files:
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static uploadFiles = procedure({
     contentType: 'multipart/form-data',
@@ -136,7 +136,7 @@ Set `contentType` to `'application/x-www-form-urlencoded'` to accept URL-encoded
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static submitForm = procedure({
     contentType: 'application/x-www-form-urlencoded',
@@ -160,7 +160,7 @@ The client sends a string body as the text type the procedure declares. A string
 ```ts showLineNumbers copy {6}
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static importXml = procedure({
     contentType: 'application/xml',
@@ -173,7 +173,7 @@ export default class UserController {
 
 ## Binary / File Uploads
 
-Any other content type, such as `application/octet-stream`, `image/*`, `video/*` or `application/pdf`, is parsed into a `File{:ts}` on the server. On the client, `body` takes `File | ArrayBuffer | Uint8Array | Blob{:ts}`.
+Any other content type, such as `application/octet-stream`, `image/*`, `video/*` or `application/pdf`, is parsed into a `File{:ts}` on the server. A procedure that takes `image/*` gets a `File{:ts}` for an SVG too, though `image/svg+xml` declared by name gives a `string`. On the client, `body` takes `File | ArrayBuffer | Uint8Array | Blob{:ts}`.
 
 Bytes without a type, such as an `ArrayBuffer{:ts}`, a `Uint8Array{:ts}` or a `Blob{:ts}` with an empty `type`, are sent as the first declared type that isn't JSON, a form or a wildcard, such as `image/png`. If there is none, they are sent as a wildcard other than `*/*`, such as `image/*`. Without either, they are sent as `application/octet-stream` to a procedure that takes any type (`*/*`), and otherwise as the JSON or URL-encoded type it declares. A `File{:ts}` or a typed `Blob{:ts}` is sent as its own type. If the procedure declares `application/octet-stream` but not that type, the TypeScript client sends it as `application/octet-stream`. The server refuses any type the procedure doesn't declare; a wildcard such as `image/*` or `*/*` takes a family or any type.
 
@@ -182,7 +182,7 @@ The server names the `File{:ts}` after the request's `Content-Disposition` heade
 ```ts showLineNumbers copy {6}
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static uploadImage = procedure({
     contentType: 'image/*',
@@ -212,7 +212,7 @@ await UserRPC.uploadImage({
 import { z } from 'zod';
 import { procedure, post } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @post()
   static importData = procedure({
     contentType: ['application/json', 'text/csv'],

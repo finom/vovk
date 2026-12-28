@@ -11,9 +11,11 @@ const auth = { authorization: 'Bearer test' };
 
 describe('Decorators above a class and in initSegment', () => {
   it('Runs the segment decorator, then the class ones, then the member ones', async () => {
-    deepStrictEqual(await GuardedRPC.list(authorized), { steps: ['segment', 'class'], user: 'ann' });
+    const guard = 'SERVER_ONLY';
+    deepStrictEqual(await GuardedRPC.list(authorized), { guard, steps: ['segment', 'class'], user: 'ann' });
     deepStrictEqual(await GuardedRPC.create({ body: { name: 'a' }, ...authorized }), {
       name: 'a',
+      guard,
       steps: ['segment', 'class', 'member'],
       user: 'ann',
     });
@@ -36,7 +38,10 @@ describe('Decorators above a class and in initSegment', () => {
   });
 
   it('Runs the class decorators in fn(), and not the segment ones', async () => {
-    deepStrictEqual(await GuardedOpenRPC.viaFn(), { list: { steps: ['class'], user: 'ann' }, health: { ok: true } });
+    deepStrictEqual(await GuardedOpenRPC.viaFn(), {
+      list: { guard: 'SERVER_ONLY', steps: ['class'], user: 'ann' },
+      health: { ok: true },
+    });
   });
 
   it('Describes every route of the class in the schema', () => {
@@ -44,6 +49,16 @@ describe('Decorators above a class and in initSegment', () => {
     for (const name of ['list', 'create', 'search', 'readAll', 'remove', 'getOne', 'health'] as const) {
       const { responses } = handlers[name].operationObject as { responses: Record<string, { description: string }> };
       strictEqual(responses[401].description, '401 Unauthorized', name);
+    }
+  });
+
+  it('Keeps the server meta of the decorators out of the _schema_ answer and of the client', async () => {
+    const response = await request('_schema_');
+    strictEqual(response.status, 200);
+    const text = await response.text();
+    ok(text.includes('GuardedRPC'));
+    for (const emitted of [text, JSON.stringify(schema)]) {
+      strictEqual(/SERVER_ONLY|serverMeta/.test(emitted), false);
     }
   });
 });

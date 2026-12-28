@@ -23,14 +23,14 @@ await describe('CLI new controller only', async () => {
     await runAtProjectDir('../dist/index.mjs new controller user');
 
     await assertFile('src/modules/user/user-controller.ts', [
-      `export default class UserController {`,
+      `export class UserController {`,
       `@get()
         static getUsers = (`,
       `static createUser = `,
       `static updateUser = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,
@@ -42,14 +42,14 @@ await describe('CLI new controller only', async () => {
 
     await runAtProjectDir('../dist/index.mjs new controller post');
     await assertFile('src/modules/post/post-controller.ts', [
-      `export default class PostController {`,
+      `export class PostController {`,
       `@get()
         static getPosts = (`,
       `static createPost = `,
       `static updatePost = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import PostController from '../../../modules/post/post-controller';`,
+      `import { PostController } from '../../../modules/post/post-controller';`,
       `const controllers = {
         UserRPC: UserController,
         PostRPC: PostController,
@@ -68,10 +68,10 @@ await describe('CLI new controller only', async () => {
     await runAtProjectDir('../dist/index.mjs new segment');
     await runAtProjectDir('../dist/index.mjs new controller user --empty');
 
-    await assertFile('src/modules/user/user-controller.ts', [`export default class UserController {}`]);
+    await assertFile('src/modules/user/user-controller.ts', [`export class UserController {}`]);
     await assertNotExists('src/modules/user/user-service.ts');
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,
@@ -98,14 +98,14 @@ await describe('CLI new controller only', async () => {
     await runAtProjectDir('../dist/index.mjs new controller foo/user');
 
     await assertFile('src/modules/foo/user/user-controller.ts', [
-      `export default class UserController {`,
+      `export class UserController {`,
       `@get()
         static getUsers = (`,
       `static createUser = `,
       `static updateUser = `,
     ]);
     await assertFile('src/app/api/foo/[[...vovk]]/route.ts', [
-      `import UserController from '../../../../modules/foo/user/user-controller';`,
+      `import { UserController } from '../../../../modules/foo/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,
@@ -133,14 +133,14 @@ await describe('CLI new controller only', async () => {
 
     await assertFile('src/modules/user/user-controller.ts', [
       `import { z } from 'zod';`,
-      `export default class UserController {`,
+      `export class UserController {`,
       `@get()
         static getUsers = procedure(`,
       `static createUser = `,
       `static updateUser = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,
@@ -167,14 +167,14 @@ await describe('CLI new controller only', async () => {
 
     await assertFile('src/modules/user/user-controller.ts', [
       `import * as v from 'valibot';`,
-      `export default class UserController {`,
+      `export class UserController {`,
       `@get()
         static getUsers = procedure(`,
       `static createUser = `,
       `static updateUser = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,
@@ -201,14 +201,14 @@ await describe('CLI new controller only', async () => {
 
     await assertFile('src/modules/user/user-controller.ts', [
       `import { type } from 'arktype';`,
-      `export default class UserController {`,
+      `export class UserController {`,
       `@get()
         static getUsers = procedure(`,
       `static createUser = `,
       `static updateUser = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,

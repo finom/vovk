@@ -35,12 +35,18 @@ Object.values(t.schema.segments).forEach((segment) => Object.values(segment.cont
         const name = functionNames.get(handlerName);
         // a JSON-or-file body also has a function with _json, as in lib.rs
         const jsonFunction = t.imports['vovk-rust'].getJSONFunction(handlerSchema.validation?.body, name, functionNames);
+        const freeJSONFunction = segment.segmentType === 'mixin' ? null : t.imports['vovk-rust'].getFreeJSONFunctionName(handlerSchema, name, functionNames);
         handlerFunctions.set(handlerSchema, [
             { name, sample: getSample(handlerSchema, name) },
             ...(jsonFunction ? [{
                 name: jsonFunction.name,
                 summary: 'Sends the branches of the body without a file as JSON',
                 sample: getSample({ ...handlerSchema, validation: { ...handlerSchema.validation, body: jsonFunction.body } }, jsonFunction.name),
+            }] : []),
+            ...(freeJSONFunction ? [{
+                name: freeJSONFunction,
+                summary: 'Sends a JSON body, which the procedure declares no schema for',
+                sample: getSample({ ...handlerSchema, validation: { ...handlerSchema.validation, body: { type: 'object', additionalProperties: true } } }, freeJSONFunction),
             }] : []),
         ]);
     });
@@ -72,7 +78,7 @@ const sampleCrates = [
 ## mod <%= moduleName %>
         <% Object.values(controllerSchema.handlers).forEach((handlerSchema) => {
         // as lib.rs writes it: a mixin path keeps its trailing slash
-        const url = [t._.trimEnd(apiRoot, '/'), ...[segmentPath, controllerSchema.prefix ?? '', handlerSchema.path].map((part) => t._.trim(part, '/'))].filter(Boolean).join('/') + (handlerSchema.path.endsWith('/') ? '/' : '');
+        const url = [t._.trimEnd(handlerSchema.misc?.apiRoot ?? apiRoot, '/'), ...[segmentPath, controllerSchema.prefix ?? '', handlerSchema.path].map((part) => t._.trim(part, '/'))].filter(Boolean).join('/') + (handlerSchema.path.endsWith('/') ? '/' : '');
         handlerFunctions.get(handlerSchema).forEach(({ name, summary, sample }) => { %>
 ### <%= moduleName %>::<%= name %>
 <%- summary ? `> ${summary}` : handlerSchema.operationObject?.summary ? `> ${handlerSchema.operationObject.summary}` : '' %>

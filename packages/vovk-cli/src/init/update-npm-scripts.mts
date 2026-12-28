@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type NPMCliPackageJson from '@npmcli/package-json';
 import { getNextDevPort } from '../dev/get-next-dev-port.mjs';
+import { getLockfilePackageManager, getWorkspaceRoot, readPackageJson } from './install-dependencies.mjs';
 
 type UpdateScriptsMode = 'implicit' | 'explicit';
 
@@ -19,10 +20,12 @@ export function getDevScript(pkgJson: NPMCliPackageJson, updateScriptsMode: Upda
   const nextDevFlags = dev.replace('next dev', '').trim();
   // vovk dev requests the schema on PORT, next dev listens on -p when it's given
   const port = getNextDevPort(nextDevFlags.split(/\s+/)) ?? '3000';
+  // and over https when next dev serves it, with any of its --experimental-https flags
+  const https = nextDevFlags.includes('--experimental-https') ? ' --https' : '';
   // cross-env and double quotes, so cmd.exe runs it too
   return getDevScriptMode(pkgJson, updateScriptsMode) === 'explicit'
-    ? `cross-env PORT=${port} concurrently "${dev.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" "vovk dev" --kill-others`
-    : `vovk dev --next-dev${nextDevFlags ? ` -- ${nextDevFlags}` : ''}`;
+    ? `cross-env PORT=${port} concurrently "${dev.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}" "vovk dev${https}" --kill-others`
+    : `vovk dev --next-dev${https}${nextDevFlags ? ` -- ${nextDevFlags}` : ''}`;
 }
 
 // Yarn 2+ runs no pre scripts, so there the build script runs vovk generate itself
@@ -37,9 +40,15 @@ export function isYarnBerry({
 }) {
   // "yarn@4.9.2" in package.json, "yarn/4.9.2 npm/? node/v24.1.0 darwin arm64" in npm_config_user_agent
   const getYarnMajor = (spec?: string) => Number(spec?.match(/^yarn[@/](\d+)/)?.[1] ?? 0);
-  const { packageManager } = pkgJson.content;
+  // a project with a lockfile of its own is installed apart from the monorepo it lies in
+  const workspaceRoot = getLockfilePackageManager(root) ? null : getWorkspaceRoot(path.resolve(root));
+  const packageManager =
+    pkgJson.content.packageManager ?? (workspaceRoot ? readPackageJson(workspaceRoot)?.packageManager : undefined);
   if (packageManager) return getYarnMajor(packageManager) >= 2;
-  return fs.existsSync(path.join(root, '.yarnrc.yml')) || getYarnMajor(userAgent) >= 2;
+  return (
+    [root, workspaceRoot].some((dir) => dir !== null && fs.existsSync(path.join(dir, '.yarnrc.yml'))) ||
+    getYarnMajor(userAgent) >= 2
+  );
 }
 
 // a script the project already has keeps running, the vovk command runs after it

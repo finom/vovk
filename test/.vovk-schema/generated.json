@@ -577,6 +577,7 @@
               "type": "object",
               "properties": {
                 "todo": {
+                  "type": "boolean",
                   "const": true
                 }
               },
@@ -610,6 +611,7 @@
               "type": "object",
               "properties": {
                 "todo": {
+                  "type": "boolean",
                   "const": true
                 }
               },
@@ -688,6 +690,7 @@
               "type": "object",
               "properties": {
                 "todo": {
+                  "type": "boolean",
                   "const": true
                 }
               },
@@ -721,6 +724,7 @@
               "type": "object",
               "properties": {
                 "todo": {
+                  "type": "boolean",
                   "const": true
                 }
               },

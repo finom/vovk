@@ -15,11 +15,11 @@ export type ToModelOutputRawFn = <TInput, TOutput>(
 // in production an internal error's message stays on the server, as with the other outputs.
 export const toModelOutputRaw: ToModelOutputRawFn = async <TInput, TOutput>(
   result: TOutput | Error,
-  _tool: StandardToolV0<TInput, TOutput, unknown>,
+  tool: StandardToolV0<TInput, TOutput, unknown>,
   _req: Pick<VovkRequest, 'vovk'> | null
 ): Promise<TOutput> => {
   if (result instanceof Error) {
-    const message = toModelErrorMessage(result);
+    const message = toModelErrorMessage(result, tool);
     return (message === result.message
       ? result
       : new HttpException(HttpStatus.INTERNAL_SERVER_ERROR, message)) as unknown as TOutput;

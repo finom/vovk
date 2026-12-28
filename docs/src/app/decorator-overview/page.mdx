@@ -27,7 +27,7 @@ Each takes an optional path and an optional options object:
 import { get, prefix, type VovkRequest } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}', { cors: true, headers: { 'x-custom': 'value' } })
   static getUser(req: VovkRequest, { id }: { id: string }) {
     return { id };
@@ -50,7 +50,7 @@ export default class UserController {
 Every HTTP decorator has an `.auto()` method that makes the path from the method name, in kebab-case:
 
 ```ts showLineNumbers copy {3}
-export default class UserController {
+export class UserController {
   // creates GET /api/get-all-users
   @get.auto()
   static getAllUsers() {
@@ -68,7 +68,7 @@ Adds [OpenAPI](/openapi) metadata to a procedure:
 ```ts showLineNumbers copy {4}
 import { operation, get } from 'vovk';
 
-export default class UserController {
+export class UserController {
   @operation({ summary: 'Get user by ID', description: 'Returns a single user' })
   @get('{id}')
   static getUser() { /* ... */ }
@@ -87,7 +87,7 @@ Adds a path in front of every endpoint of a controller:
 import { prefix, get } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}') // => GET /api/users/{id}
   static getUser() { /* ... */ }
 }
@@ -99,11 +99,11 @@ Copies all metadata from a parent controller to a child class. Use it to reuse a
 
 ```ts showLineNumbers copy {4}
 import { prefix, cloneControllerMetadata } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 @cloneControllerMetadata()
 @prefix('v2')
-export default class UserControllerV2 extends UserController {}
+export class UserControllerV2 extends UserController {}
 ```
 
 ## Custom Decorators
@@ -120,7 +120,7 @@ const authGuard = createDecorator(async (req: VovkRequest, next) => {
   return next();
 });
 
-export default class UserController {
+export class UserController {
   @get('{id}')
   @authGuard()
   static getUser(req: VovkRequest) {

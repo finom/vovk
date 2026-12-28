@@ -20,7 +20,7 @@
 
 ---
 
-## Vovk.ts Multitenancy Example
+## Vovk.ts multitenancy example
 
 An example of a multi-tenant application built with [Next.js](https://nextjs.org) and [Vovk.ts](https://vovk.dev) that implements the following subdomain cases:
 
@@ -30,4 +30,4 @@ An example of a multi-tenant application built with [Next.js](https://nextjs.org
 - [\*.customer.example.com](https://acme.customer.multitenant.vovk.dev/) for a specific customer tenant, like `acme.customer.example.com`,
 - [pro.\*.customer.example.com](https://pro.acme.customer.multitenant.vovk.dev/) for a "pro" version of a customer tenant, like `pro.acme.customer.example.com`.
 
-For more information, please visit the [multitenancy tutorial](https://vovk.dev/multitenant).
+For more information, see the [multitenancy tutorial](https://vovk.dev/multitenant).

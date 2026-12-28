@@ -139,10 +139,10 @@ A controller like this:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" source="examples/hello-world"
 import { operation, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID',
@@ -214,9 +214,9 @@ export default class UserController {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" source="examples/hello-world"
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser = (
     id: VovkParams<typeof UserController.updateUser>['id'],
     body: VovkBody<typeof UserController.updateUser>,
@@ -241,8 +241,8 @@ export default class UserService {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -269,6 +269,8 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 #![allow(unknown_lints)]
 #![allow(clippy::large_enum_variant, clippy::type_complexity)]
 #![allow(clippy::doc_lazy_continuation, clippy::doc_overindented_list_items, clippy::doc_suspicious_footnotes)]
+// a code block of a schema's text may be in any language
+#![allow(rustdoc::invalid_rust_codeblocks)]
 
 mod http_request;
 mod read_full_schema;
@@ -292,13 +294,13 @@ pub mod user_rpc {
     pub mod update_user_ {
       #[allow(unused_imports)]
       use serde::{Serialize, Deserialize};
-      /// User data object
+      #[cfg_attr(not(doctest), doc = "User data object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct body {
-        /// User email
+        #[cfg_attr(not(doctest), doc = "User email")]
         pub email: String,
-        /// User profile object
+        #[cfg_attr(not(doctest), doc = "User profile object")]
         pub profile: body_::profile,
       }
 
@@ -307,22 +309,22 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// User profile object
+        #[cfg_attr(not(doctest), doc = "User profile object")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_snake_case, non_camel_case_types)]
         pub struct profile {
-          /// User full name
+          #[cfg_attr(not(doctest), doc = "User full name")]
           pub name: String,
-          /// User age
+          #[cfg_attr(not(doctest), doc = "User age")]
           pub age: u8,
         }
 
       }
-      /// Query parameters
+      #[cfg_attr(not(doctest), doc = "Query parameters")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct query {
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         pub notify: query_::notify,
       }
 
@@ -331,7 +333,7 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_camel_case_types)]
         pub enum notify {
@@ -344,23 +346,23 @@ pub mod user_rpc {
         }
 
       }
-      /// Path parameters
+      #[cfg_attr(not(doctest), doc = "Path parameters")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct params {
-        /// User ID
+        #[cfg_attr(not(doctest), doc = "User ID")]
         pub id: String,
       }
 
-      /// Response object
+      #[cfg_attr(not(doctest), doc = "Response object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct output {
-        /// Success status
+        #[cfg_attr(not(doctest), doc = "Success status")]
         pub success: bool,
-        /// User ID
+        #[cfg_attr(not(doctest), doc = "User ID")]
         pub id: String,
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         pub notify: output_::notify,
       }
 
@@ -369,7 +371,7 @@ pub mod user_rpc {
         #[allow(unused_imports)]
         use serde::{Serialize, Deserialize};
 
-        /// Notification type
+        #[cfg_attr(not(doctest), doc = "Notification type")]
         #[derive(Debug, Serialize, Deserialize, Clone)]
         #[allow(non_camel_case_types)]
         pub enum notify {
@@ -384,12 +386,12 @@ pub mod user_rpc {
       }
     }
 
-    /// Summary: Update user
-    /// Description: Update user by ID
-    /// Params: Path parameters
-    /// Body: User data object
-    /// Query: Query parameters
-    /// Returns: Response object
+    #[cfg_attr(not(doctest), doc = "Summary: Update user")]
+    #[cfg_attr(not(doctest), doc = "Description: Update user by ID")]
+    #[cfg_attr(not(doctest), doc = "Params: Path parameters")]
+    #[cfg_attr(not(doctest), doc = "Body: User data object")]
+    #[cfg_attr(not(doctest), doc = "Query: Query parameters")]
+    #[cfg_attr(not(doctest), doc = "Returns: Response object")]
     pub async fn update_user(
         body: update_user_::body,
         query: update_user_::query,
@@ -470,13 +472,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The client uses [reqwest](https://docs.rs/reqwest/latest/reqwest/) for HTTP and [jsonschema](https://docs.rs/jsonschema/latest/jsonschema/) for client-side validation. Client-side validation reads a schema as JSON Schema 2020-12, or as draft 7 when the schema declares it. It checks formats such as `email` and `uuid`. It checks `uri`, `duration` and `hostname` as zod does, so it takes what a zod server takes.
 
+The type of an object with named fields holds only those fields: the extra keys of a `z.looseObject` or `.catchall()` are dropped, both from a response and from a request.
+
 The crate needs Rust 1.85 or later. Its `Cargo.toml` sets `rust-version = "1.85"` and resolver 3, so Cargo locks dependency versions that support Rust 1.85. A project that depends on the crate resolves dependencies with its own resolver. With edition 2024, or with `resolver = "3"` (Cargo 1.84+), it builds on Rust 1.85. An edition 2021 project without that resolver gets the newest versions, which need Rust 1.88.
 
 For a procedure that takes `multipart/form-data`, the body is a [`reqwest::multipart::Form`](https://docs.rs/reqwest/latest/reqwest/multipart/struct.Form.html). Field names go out as written, in quotes, as browsers send them. Give files names without `"`, `\` or line breaks. reqwest escapes these with a backslash, which the server keeps in the name, and a `"` makes the form unreadable.
 
+A `POST`, `PUT` or `PATCH` procedure without a body schema has a second function, with `_json` after its name, that takes any `serde_json::Value` as the body.
+
 A function without an output schema returns a `serde_json::Value`: the parsed JSON, or `null` for an empty body. A `text/*` response, or a response of any type with a charset, is a string, decoded as UTF-8 unless the charset names another encoding. Any other response, such as a file, is a string that holds its bytes in base64.
 
-A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` and `cause()` hold the error the server sent. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.
+A failed call returns an `HttpException`. Its `status_code()` is the response status, or 0 when the call failed before a response came, for example in client-side validation. `message()` holds the message the server sent. `cause()` holds the `cause` key of the error body, or the whole body when it has none: a Vovk.ts server sends a `cause` only when its [error format](/response#send-the-cause) adds one. When no response came, or the response broke off, `source()` is the `reqwest::Error`, without the URL.
 
 The calls send their requests with a default `reqwest::Client`, which has no timeout. To set a timeout, a proxy or default headers, give `set_client_factory` a function that builds the client. The crate calls it again for each thread and tokio runtime it sends calls from, since a pooled connection works only on the runtime that opened it.
 
@@ -503,10 +509,10 @@ A controller like this:
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" source="examples/hello-world"
 import { get, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('streams')
-export default class StreamController {
+export class StreamController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',
@@ -531,9 +537,9 @@ export default class StreamController {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" source="examples/hello-world"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *streamTokens() {
     const tokens: VovkIteration<typeof StreamController.streamTokens>[] =
       'Vovk.ts is a RESTful back-end meta-framework with RPC, built on top of the Next.js App Router. This text is a JSONLines stream demo.'
@@ -553,8 +559,8 @@ export default class StreamService {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -590,18 +596,18 @@ pub mod stream_rpc {
     pub mod stream_tokens_ {
       #[allow(unused_imports)]
       use serde::{Serialize, Deserialize};
-      /// Streamed token object
+      #[cfg_attr(not(doctest), doc = "Streamed token object")]
       #[derive(Debug, Serialize, Deserialize, Clone)]
       #[allow(non_snake_case, non_camel_case_types)]
       pub struct iteration {
-        /// Message from the token
+        #[cfg_attr(not(doctest), doc = "Message from the token")]
         pub message: String,
       }
 
     }
 
-    /// Summary: Stream tokens
-    /// Description: Stream tokens to the client
+    #[cfg_attr(not(doctest), doc = "Summary: Stream tokens")]
+    #[cfg_attr(not(doctest), doc = "Description: Stream tokens to the client")]
     #[allow(unused_variables)]
     pub async fn stream_tokens(
         body: (),

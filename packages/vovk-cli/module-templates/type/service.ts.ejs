@@ -9,9 +9,9 @@ sourceName: <%= vars.ServiceName %>
 ---
 
 import type { VovkBody, VovkParams } from 'vovk';
-import type <%= vars.ControllerName %> from './<%= t['the-thing'] %>-controller<%= t.nodeNextResolutionExt.ts %>';
+import type { <%= vars.ControllerName %> } from './<%= t['the-thing'] %>-controller<%= t.nodeNextResolutionExt.ts %>';
 
-export default class <%= vars.ServiceName %> {
+export class <%= vars.ServiceName %> {
   static get<%= t.TheThings %> = () => {
     return { message: 'TODO: get <%= t.theThings %>' };
   };

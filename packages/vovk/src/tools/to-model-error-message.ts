@@ -1,9 +1,22 @@
-import { isHttpException } from '../core/http-exception.js';
+import { isHttpException, isNetworkFailure } from '../core/http-exception.js';
+import { HttpStatus } from '../types/enums.js';
+
+const controllerTools = new WeakSet<object>();
+
+/** Marks a tool that runs a procedure of a controller, not a call of an RPC module */
+export const markControllerTool = (tool: object) => controllerTools.add(tool);
+
+// status 0 is a call the client made that got no response. In a controller it is a nested call, internal as on the
+// HTTP path; the tool of an RPC module tells the model what the client found wrong with the input
+const isInternal = (error: Error, tool: object) =>
+  !isHttpException(error) ||
+  isNetworkFailure(error) ||
+  (error.statusCode === HttpStatus.NULL && controllerTools.has(tool));
 
 // as on the HTTP path, an error other than an HttpException is internal: in production the model gets a generic one
-export function toModelErrorMessage(error: Error): string {
+export function toModelErrorMessage(error: Error, tool: object): string {
   // tools also run in the browser, where `process` can be missing
-  if (!isHttpException(error) && typeof process !== 'undefined' && process.env.NODE_ENV === 'production') {
+  if (isInternal(error, tool) && typeof process !== 'undefined' && process.env.NODE_ENV === 'production') {
     console.error('[[v]] Unhandled error in a Vovk tool:', error);
     return 'Internal server error';
   }

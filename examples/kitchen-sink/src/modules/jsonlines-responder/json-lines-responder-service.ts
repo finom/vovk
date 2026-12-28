@@ -1,9 +1,9 @@
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type JSONLinesResponderController from './json-lines-responder-controller.ts';
+import type { JSONLinesResponderController } from './json-lines-responder-controller.ts';
 
 type Token = VovkIteration<typeof JSONLinesResponderController.streamTokens>;
 
-export default class JSONLinesResponderService {
+export class JSONLinesResponderService {
   static async streamTokens(responder: JSONLinesResponder<Token>) {
     const tokens: Token[] = [
       { message: 'Hello,' },

@@ -48,6 +48,18 @@ export function compileTs(options: CompileOptions): string {
     : `${comment}export type ${mainTypeName} = ${mainType};`;
 }
 
+// the definitions are kept by name, a ref has the name of a generic type such as Page[User] percent-encoded
+function getRef(ref: string, { refs }: CompileContext): JSONSchema7 | undefined {
+  if (refs.has(ref)) return refs.get(ref);
+  const nameStart = ref.lastIndexOf('/') + 1;
+  try {
+    const name = decodeURIComponent(ref.slice(nameStart)).replace(/~1/g, '/').replace(/~0/g, '~');
+    return refs.get(ref.slice(0, nameStart) + name);
+  } catch {
+    return undefined;
+  }
+}
+
 function collectDefinitions(schema: JSONSchema7, refs: Map<string, JSONSchema7>) {
   if (schema.$defs) {
     Object.entries(schema.$defs).forEach(([key, def]) => {
@@ -169,7 +181,7 @@ function compileSchemaWithType(schema: JSONSchema7, name: string, context: Compi
     case 'boolean':
       return 'boolean';
     case 'string':
-      return schema.format === 'binary' ? 'Blob' : 'string';
+      return schema.format === 'binary' ? 'globalThis.Blob' : 'string';
     case 'number':
       return 'number';
     case 'integer':
@@ -193,7 +205,7 @@ function handleRef(ref: string, context: CompileContext, typeName = refToTypeNam
     return typeName;
   }
 
-  const referencedSchema = context.refs.get(ref);
+  const referencedSchema = getRef(ref, context);
   if (!referencedSchema) {
     return 'any';
   }
@@ -303,7 +315,7 @@ function handleObject(schema: JSONSchema7, name: string, context: CompileContext
 function isLeftOut(property: JSONSchema7, context: CompileContext): boolean {
   const { leftOutKey } = context;
   if (!leftOutKey) return false;
-  const target = property.$ref ? context.refs.get(property.$ref) : undefined;
+  const target = property.$ref ? getRef(property.$ref, context) : undefined;
   return property[leftOutKey] === true || target?.[leftOutKey] === true;
 }
 
@@ -319,7 +331,7 @@ function leavesOutProperty(ref: string, context: CompileContext): boolean {
       if (properties && Object.values(properties).some((p) => isSchema(p) && isLeftOut(p, context))) return true;
       if (typeof $ref === 'string' && !seen.has($ref)) {
         seen.add($ref);
-        if (visit(context.refs.get($ref))) return true;
+        if (visit(getRef($ref, context))) return true;
       }
       return Object.values(value).some(visit);
     };

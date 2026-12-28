@@ -289,6 +289,7 @@ export async function generate({
           ? parseFrontMatter<{ imports?: string[] }>(templateContent)
           : { data: { imports: [] }, content: templateContent };
 
+        const composedFullSchema = pickSegmentFullSchema(fullSchema, segmentNames.filter(isRendered));
         const {
           package: packageJson,
           readme,
@@ -299,7 +300,7 @@ export async function generate({
         } = vovkSchemaToOpenAPI({
           config: projectInfo.config,
           rootEntry: config.rootEntry,
-          schema: fullSchema,
+          schema: composedFullSchema,
           outputConfigs: getOutputConfigs(config, templateDef, 'composedClient'),
           forceOutputConfigs: [{ origin: cliGenerateOptions?.origin }],
           projectPackageJson,
@@ -307,7 +308,6 @@ export async function generate({
           segmentName: null,
         });
 
-        const composedFullSchema = pickSegmentFullSchema(fullSchema, segmentNames.filter(isRendered));
         const hasMixins = Object.values(composedFullSchema.segments).some((segment) => segment.segmentType === 'mixin');
         if (templateName === BuiltInTemplateName.mixins && !hasMixins) {
           return null;

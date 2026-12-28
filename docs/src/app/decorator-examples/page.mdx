@@ -26,7 +26,7 @@ import { get, prefix } from 'vovk';
 import log from '../../decorators/log';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('info')
   @log('Fetching user info')
   static async getUserInfo() {
@@ -40,7 +40,15 @@ export default class UserController {
 With Basic authentication, the client sends the username and password in the `Authorization` header, encoded in Base64. It is not the most secure method, but it can be useful between older services.
 
 ```ts showLineNumbers copy filename="src/decorators/basic-auth-guard.ts"
+import { timingSafeEqual } from 'node:crypto';
 import { HttpException, HttpStatus, createDecorator } from 'vovk';
+
+// compares in constant time
+const safeEqual = (given: string, expected: string) => {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
 
 const basicAuthGuard = createDecorator((req, next) => {
   const authorisation = req.headers.get('authorization');
@@ -55,15 +63,26 @@ const basicAuthGuard = createDecorator((req, next) => {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'No token provided');
   }
 
-  let login, password;
+  let login: string, password: string;
 
   try {
-    [login, password] = Buffer.from(token, 'base64').toString().split(':');
+    const decoded = Buffer.from(token, 'base64').toString();
+    // split on the first colon only: the password may contain more
+    const colon = decoded.indexOf(':');
+    [login, password] = colon === -1 ? [decoded, ''] : [decoded.slice(0, colon), decoded.slice(colon + 1)];
   } catch (error) {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unable to parse token. ' + String(error));
   }
 
-  if (login !== process.env.BASIC_AUTH_LOGIN || password !== process.env.BASIC_AUTH_PASSWORD) {
+  const { BASIC_AUTH_LOGIN, BASIC_AUTH_PASSWORD } = process.env;
+
+  // refuse everyone when a variable is missing
+  if (
+    !BASIC_AUTH_LOGIN ||
+    !BASIC_AUTH_PASSWORD ||
+    !safeEqual(login, BASIC_AUTH_LOGIN) ||
+    !safeEqual(password, BASIC_AUTH_PASSWORD)
+  ) {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'Invalid login or password');
   }
   return next();
@@ -79,7 +98,7 @@ import { get, prefix } from 'vovk';
 import basicAuthGuard from '../../decorators/basic-auth-guard';
 
 @prefix('secure')
-export default class SecureController {
+export class SecureController {
   @get('data')
   @basicAuthGuard()
   static async getSecureData() {
@@ -94,11 +113,11 @@ export default class SecureController {
 
 The `authGuard` decorator below:
 
-- Checks that the user is authorized, and otherwise responds with the `Unauthorized` status.
+- Identifies the user, and responds with the `Unauthorized` (401) status when nobody is signed in.
 - Adds `currentUser` to the request metadata, typed by the `AuthMeta` interface.
-- Checks the role with the `Permission` enum.
+- Checks the permission with the `Permission` enum, and responds with the `Forbidden` (403) status when it is missing.
 
-`identifyUserAndCheckPermissions` stands for your code that finds the user from the request (for example, from a JWT or a session) and checks that they have the permission.
+`identifyUser` stands for your code that finds the user from the request (for example, from a JWT or a session). `checks` holds one function per permission.
 
 ```ts showLineNumbers copy filename="src/decorators/auth-guard.ts"
 import { createDecorator, HttpException, HttpStatus, type VovkRequest } from 'vovk';
@@ -114,47 +133,55 @@ export interface AuthMeta {
   currentUser: User;
 }
 
-// identify the user, check the permission and set the request metadata
-const checkAuth = async (req: VovkRequest, permission: Permission) => {
-  const currentUser = identifyUserAndCheckPermissions(req, permission);
+// one check per permission
+const checks: Record<Permission, (req: VovkRequest, user: User) => boolean | Promise<boolean>> = {
+  [Permission.CAN_DO_THIS]: (req, user) => user.canDoThis,
+  [Permission.CAN_DO_THAT]: (req, user) => user.canDoThat,
+};
+
+// Create the decorator; an array of permissions means any one of them is enough
+const authGuard = createDecorator(async (req, next, permission: Permission | Permission[]) => {
+  // a guard above may have identified the user already
+  const currentUser = req.vovk.meta<AuthMeta>().currentUser ?? (await identifyUser(req));
 
   if (!currentUser) {
-    return false;
+    throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unauthorized');
   }
 
   // Add currentUser to the request metadata
   req.vovk.meta<AuthMeta>({ currentUser });
 
-  return true;
-};
-
-// Create the decorator
-const authGuard = createDecorator(async (req, next, permission: Permission) => {
-  const isAuthorized = await checkAuth(req, permission);
-
-  if (!isAuthorized) {
-    throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unauthorized');
+  for (const p of Array.isArray(permission) ? permission : [permission]) {
+    // allowed: call the next decorator or the handler
+    if (await checks[p](req, currentUser)) return next();
   }
-  // authorized, with the metadata set: call the next decorator or the handler
-  return next();
+
+  throw new HttpException(HttpStatus.FORBIDDEN, 'Forbidden');
 });
 
 export default authGuard;
 ```
 
-Import `authGuard` with `Permission` and `AuthMeta`, then apply it to procedures below the HTTP decorator.
+Import `authGuard` with `Permission` and `AuthMeta`, then apply it to procedures below the HTTP decorator. When several permissions are all required, put one `@authGuard` line for each.
 
-```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {8,10}
+```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {8,10,15,16}
 import { get, prefix, type VovkRequest } from 'vovk';
 import authGuard, { Permission, type AuthMeta } from '../../decorators/auth-guard';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // ...
   @get('something')
-  @authGuard(Permission.CAN_DO_THIS)
+  @authGuard([Permission.CAN_DO_THIS, Permission.CAN_DO_THAT])
   static async getSomething(req: VovkRequest) {
     const { currentUser } = req.vovk.meta<AuthMeta>();
+    // ...
+  }
+
+  @get('something-else')
+  @authGuard(Permission.CAN_DO_THIS)
+  @authGuard(Permission.CAN_DO_THAT)
+  static async getSomethingElse(req: VovkRequest) {
     // ...
   }
 
@@ -167,10 +194,16 @@ export default class UserController {
 [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs) authorize with a secret in an environment variable. A decorator can check the `Authorization` header against it.
 
 ```ts showLineNumbers copy filename="src/decorators/cron-guard.ts"
+import { timingSafeEqual } from 'node:crypto';
 import { HttpException, HttpStatus, createDecorator } from 'vovk';
 
 const cronGuard = createDecorator(async (req, next) => {
-  if (req.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET;
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${secret}`);
+
+  // refuse everyone when CRON_SECRET is missing; compare in constant time
+  if (!secret || given.length !== expected.length || !timingSafeEqual(given, expected)) {
     throw new HttpException(HttpStatus.UNAUTHORIZED, 'Unauthorized');
   }
 
@@ -187,7 +220,7 @@ import { get, prefix } from 'vovk';
 import cronGuard from '../../decorators/cron-guard';
 
 @prefix('cron')
-export default class CronController {
+export class CronController {
   @get('do-something')
   @cronGuard()
   static async doSomething() {

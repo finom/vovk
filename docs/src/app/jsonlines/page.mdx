@@ -35,7 +35,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, type VovkIteration } from 'vovk';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static getJSONLines = procedure({
     // ...
@@ -64,10 +64,10 @@ To stream from a service, delegate to it with `yield*`:
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" {14}
 import { z } from 'zod';
 import { procedure, prefix, post } from 'vovk';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static getJSONLines = procedure({
     // ...
@@ -82,9 +82,9 @@ export default class StreamController {
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *getJSONLines() {
     const tokens: VovkIteration<typeof StreamController.getJSONLines>[] = [
       { message: 'Hello,' },
@@ -146,7 +146,7 @@ import { post, prefix, operation, type VovkRequest } from 'vovk';
 import OpenAI from 'openai';
 
 @prefix('openai')
-export default class OpenAiController {
+export class OpenAiController {
   @operation({
     summary: 'Create a chat completion',
   })
@@ -201,10 +201,10 @@ The constructor takes two optional parameters:
 
 The responder has these members:
 
-- `send(item: T): Promise<void>`: sends a JSON line to the client. The item is validated (when the procedure has `iteration`, only the first item, unless `validateEachIteration: true` is set), serialized to JSON and followed by a newline. Lines go out in call order, also when `send()` is not awaited. A send that fails, on iteration validation or with an item JSON can't serialize, ends the stream as `throw()` does, and the segment's `onError` gets the error.
+- `send(item: T): Promise<void>`: sends a JSON line to the client. The item is validated (when the procedure has `iteration`, only the first item, unless `validateEachIteration: true` is set), serialized to JSON and followed by a newline. Lines go out in call order, also when `send()` is not awaited. A send that fails, on iteration validation or with an item JSON can't serialize, ends the stream as `throw()` does. In both cases the segment's `onError` gets the error.
 - `close(): Promise<void>`: closes the response stream once the lines sent before it are out. A line sent after `close()` is dropped.
 - `throw(err: Error): Promise<void>`: sends an error line after the lines sent before it, and closes the stream; a line sent after `throw()` is dropped. The error line is `{"isError":true,"reason":"…"}`, plus the `statusCode` of an `HttpException{:ts}`, which is 500 for a status that is not a number from 200 to 599, as on a JSON response. The client rethrows it as an `HttpException{:ts}` with that status. The error of `notFound(){:ts}`, `forbidden(){:ts}` or `unauthorized(){:ts}` from `next/navigation`, which Next.js can no longer answer once the stream started, sends its status: 404, 403 or 401. In production, an error that is not an `HttpException{:ts}`, or is one with status 0, which a client throws for a call that got no response, reads "Internal server error".
-- `isClosed: boolean`: whether the stream is closed, by `close()` or `throw()` (from the moment either is called), by a failed send, or by the client going away. `send()` waits while the client reads slower than the handler writes, and a generator handler is stopped, with its `finally` run, when the client disconnects or an item fails.
+- `isClosed: boolean`: whether the stream is closed, by `close()` or `throw()` (from the moment either is called), by a failed send, or by the client going away. `send()` waits while the client reads slower than the handler writes, and a generator handler is stopped at its next `yield`, with its `finally` run, when the client disconnects or an item fails. Pass `req.signal{:ts}` to whatever a generator waits on for long, such as `on(emitter, 'message', { signal: req.signal }){:ts}`, so that it stops at once.
 - `response: Response`: the `Response` that the Next.js route handler returns.
 - `headers: Record<string, string>`: the `content-type` of the response.
 - `readableStream: ReadableStream<Uint8Array>`: the stream used as the response body.
@@ -213,11 +213,11 @@ With `JSONLinesResponder`, the service method is a regular function, not a gener
 
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" {7,12}
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
 export type Token = VovkIteration<typeof StreamController.streamTokens>
 
-export default class StreamService {
+export class StreamService {
   static async streamTokens(responder: JSONLinesResponder<Token>) {
     const tokens: Token[] = [{ message: 'Hello,' }, { message: ' World' }, { message: '!' }];
 
@@ -236,10 +236,10 @@ The handler returns the responder. The streaming runs in a promise that starts b
 ```ts showLineNumbers copy {11,13,15}
 import { z } from 'zod';
 import { prefix, get, procedure, JSONLinesResponder } from 'vovk';
-import StreamService, { type Token } from './stream-service';
+import { StreamService, type Token } from './stream-service';
 
 @prefix('stream')
-export default class StreamController {
+export class StreamController {
   @get('tokens')
   static streamTokens = procedure({
     iteration: z.object({ message: z.string() }),

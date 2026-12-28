@@ -18,7 +18,7 @@ const tools = deriveTools({
 A JSON response becomes text content with a `structuredContent` field. This includes responses made with `Response` or `NextResponse`, and `+json` types such as `application/problem+json`. MCP structured content is an object, so an array goes under `structuredContent.items`. A `Response` with an error status gives `isError: true` and no `structuredContent`. A thrown error is reported the same way. In production, only an `HttpException{:ts}` keeps its message, and any other error reads "Internal server error".
 
 ```ts showLineNumbers copy
-export default class UserController {
+export class UserController {
   @operation({ summary: 'Get user' })
   @get('{id}')
   static getUser = procedure().handle(async (req, { id }) => {
@@ -46,7 +46,7 @@ With the `ToModelOutput.MCP` formatter, the tool's output is:
 When a procedure returns a `Response` with the `Content-Type` header set to `audio/*` or `image/*`, the output is audio or image content. Its `data` field holds the body in base64.
 
 ```ts showLineNumbers copy {5-7}
-export default class MediaController {
+export class MediaController {
   @operation({ summary: 'Get image' })
   @get('image')
   static getImage = procedure().handle(() => {
@@ -76,7 +76,7 @@ You can create the response with the [`toDownloadResponse`](/response#downloads)
 ```ts showLineNumbers copy {7}
 import { get, operation, procedure, toDownloadResponse } from 'vovk';
 
-export default class MediaController {
+export class MediaController {
   @operation({ summary: 'Get audio' })
   @get('audio')
   static getAudio = procedure().handle(() => {
@@ -86,7 +86,7 @@ export default class MediaController {
 ```
 
 ```ts showLineNumbers copy {5}
-export default class MediaController {
+export class MediaController {
   @operation({ summary: 'Get audio from a URL' })
   @get('from-url')
   static getAudioFromURL = procedure().handle(() => {
@@ -100,7 +100,7 @@ export default class MediaController {
 When a procedure returns a `Response` with the `Content-Type` header set to `text/*` or another text type, such as XML, the output is text content.
 
 ```ts showLineNumbers copy {5-7}
-export default class TextController {
+export class TextController {
   @operation({ summary: 'Get greeting' })
   @get('greeting')
   static getGreeting = procedure().handle(() => {
@@ -124,14 +124,14 @@ With the `ToModelOutput.MCP` formatter, the tool's output is:
 }
 ```
 
-A `Response` of any other content type, such as `application/pdf`, gives `isError: true` and the text `Unsupported response content type application/pdf`.
+A `Response` of any other content type, such as `application/pdf`, gives `isError: true` and the text `Unsupported response content type application/pdf`. A `Response` with no body, such as a 204, gives an empty text block.
 
 ## `annotations`
 
 To add annotations to the output, set the `mcpOutput` metadata key with the [req.vovk.meta](/req-vovk#meta) function. When the procedure serves as an endpoint, its response stays the same. MCP takes a `priority` from 0 (least important) to 1 (most important).
 
 ```ts showLineNumbers copy {5-7}
-export default class AnnotatedController {
+export class AnnotatedController {
   @operation({ summary: 'Get annotated image' })
   @get('annotated-image')
   static getAnnotatedImage = procedure().handle((req) => {

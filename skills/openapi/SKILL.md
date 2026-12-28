@@ -155,7 +155,7 @@ Import path follows the client layout; same rules as generated RPC modules (see 
 
 ```ts
 import { openapi } from '@/client/openapi';
-// Full OpenAPI 3.x object merged from all segments
+// OpenAPI 3.x object merged from the segments of the composed client (all, unless includeSegments/excludeSegments is set)
 ```
 
 This is what `vovk init` scaffolds. Composed client generates into `composedClient.outDir` (default `src/client`, or `client/` when the app isn't in `src/app`); `@/client` is the standard Next.js alias for that dir. Custom `outDir` shifts the path; projects without the alias use a relative import.
@@ -183,7 +183,7 @@ import { get, prefix, operation } from 'vovk';
 import { openapi } from '@/client/openapi';
 
 @prefix('openapi')
-export default class OpenApiController {
+export class OpenApiController {
   @get()
   @operation({ summary: 'OpenAPI spec', tags: ['meta'] })
   static getOpenAPI() {

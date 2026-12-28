@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { get } from 'vovk';
 
-export default class CustomerController {
+export class CustomerController {
   @get()
   static async getMessage() {
     const subdomains = Object.fromEntries(

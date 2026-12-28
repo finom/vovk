@@ -2,7 +2,7 @@ import { procedure, get, prefix } from 'vovk';
 import { z } from 'zod';
 
 @prefix('polling')
-export default class PollController {
+export class PollController {
   @get('', { cors: true })
   static streamPollResponse = procedure({
     query: z.object({

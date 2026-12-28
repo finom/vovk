@@ -1,12 +1,13 @@
 import { forEach, groupBy } from 'lodash';
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
-import type DatabasePollController from './database-poll-controller';
-import DatabaseService from './database-service';
+import type { DatabasePollController } from './database-poll-controller';
+import { DatabaseService } from './database-service';
 
-export default class PollService {
+export class DatabasePollService {
   static poll(
     responder: JSONLinesResponder<
       VovkIteration<typeof DatabasePollController.poll>

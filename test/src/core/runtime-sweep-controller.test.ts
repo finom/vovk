@@ -5,6 +5,65 @@ import { apiUrl, request } from '../lib.ts';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('Runtime sweep over HTTP', () => {
+  describe('maxBodySize', () => {
+    const send = (init: RequestInit & { duplex?: 'half' }) =>
+      fetch(`${apiUrl}/runtime-sweep/limited`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        ...init,
+      });
+    const encoder = new TextEncoder();
+
+    it('Answers 413 for a body over the limit, with a Content-Length', async () => {
+      // a connection each: Deno may reset the one it answered on before it read the whole body
+      const sendText = (length: number) =>
+        request
+          .post('/runtime-sweep/limited')
+          .set('content-type', 'application/json')
+          .send(JSON.stringify({ text: 'a'.repeat(length) }));
+      const response = await sendText(100_000);
+
+      strictEqual(response.status, 413);
+      deepStrictEqual(response.body, {
+        statusCode: 413,
+        message: 'The request body is larger than 100000 bytes',
+        isError: true,
+      });
+      strictEqual((await sendText(99_000)).status, 201);
+    });
+
+    it('Answers 413 while a chunked body is still coming', async () => {
+      let sent = 0;
+      const abortController = new AbortController();
+      const body = new ReadableStream({
+        async pull(controller) {
+          // it doesn't end before the answer: only a server that stops reading gives one
+          await wait(5);
+          if (abortController.signal.aborted) return controller.close();
+          controller.enqueue(encoder.encode(sent++ ? 'a'.repeat(10_000) : '{"text":"'));
+        },
+      });
+      const response = await send({ body, duplex: 'half', signal: abortController.signal });
+
+      strictEqual(response.status, 413);
+      ok(sent < 200, `${sent} chunks sent`);
+      abortController.abort();
+    });
+
+    it('Takes a chunked body under the limit', async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          for (const part of ['{"text":"', 'a'.repeat(50_000), '"}']) controller.enqueue(encoder.encode(part));
+          controller.close();
+        },
+      });
+      const response = await send({ body, duplex: 'half' });
+
+      strictEqual(response.status, 201);
+      deepStrictEqual(await response.json(), { length: 50_000 });
+    });
+  });
+
   describe('Content-Type', () => {
     it('Rejects a header that lists several media types', async () => {
       // "text/plain" with a parameter is CORS-safelisted, a browser sends it cross-origin without a preflight

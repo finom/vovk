@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user (Zod)',
     description: 'Update user by ID with Zod validation',
@@ -261,7 +261,7 @@ const updatedUser = await UserRPC.updateUser<SomeType>(/* ... */);
 
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts"
 import { get } from 'vovk';
-export default class UserController {
+export class UserController {
   @get()
   static async *doSomething(/* ... */) {
     yield* iterable;

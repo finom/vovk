@@ -54,7 +54,7 @@ A built-in [text chat interface](https://vovk.dev/realtime-ui/text-ai) lets user
 
 ## Telegram bot
 
-The bot's webhook, `POST /api/bots/telegram/bot`, answers only when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and only to requests whose `X-Telegram-Bot-Api-Secret-Token` header holds the secret. `PASSWORD` doesn't cover it. Register the webhook with the same secret:
+The bot's webhook, `POST /api/bots/telegram/bot`, answers only when `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and only to requests whose `X-Telegram-Bot-Api-Secret-Token` header holds the secret. `PASSWORD` doesn't cover it. The bot serves only the chats whose ids are in `TELEGRAM_ALLOWED_CHAT_IDS`, separated by commas. Register the webhook with the same secret:
 
 ```sh
 curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \

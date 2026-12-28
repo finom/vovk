@@ -319,7 +319,7 @@ await UserRPC.updateUser({
 
 ## Error handling
 
-`HttpException` thrown on server rethrown on client with same `statusCode`, `message`, `cause`:
+`HttpException` thrown on server rethrown on client with same `statusCode` and `message`:
 
 ```ts
 import { HttpException } from 'vovk';
@@ -330,10 +330,11 @@ try {
   if (e instanceof HttpException) {
     console.log(e.statusCode); // 404
     console.log(e.message);    // 'User not found'
-    console.log(e.cause);      // any extra context passed server-side
   }
 }
 ```
+
+The server keeps the `cause` of an error to itself. With an `errorFormat` that sends it (**`base`** skill, "A different error format"), `e.cause` holds it; else `e.cause` is the error body as a JSON string.
 
 Bare `Error` on server → `HttpException` with status 500 on client. Network failures (no server, DNS error) and client-side validation failures both throw `HttpException` with status 0 (`HttpStatus.NULL`) — same `instanceof HttpException` check covers transport, validation, HTTP-status failures uniformly. Disambiguate by `e.statusCode`.
 
@@ -345,7 +346,7 @@ Bare `Error` on server → `HttpException` with status 500 on client. Network fa
 
 Every generated RPC method = more than just callable. Useful properties:
 
-- `.withDefaults(options)` — returns new RPC module with given options **deeply merged** into every call. Handy for per-environment `apiRoot`, persistent `init.headers`, scoped fetcher.
+- `.withDefaults(options)` — returns new RPC module with given options **deeply merged** into every call. Handy for per-environment `apiRoot`, persistent `init.headers`.
 - `.getURL({ params, query, apiRoot })` — compute URL call would hit, without making request. Useful for `<a href>`, `<form action>`, or calling `fetch` directly.
 - `.queryKey(key?)` — returns globally unique React Query / TanStack Query cache key. Shape: `[segmentName, controllerPrefix, rpcModuleName, decoratorPath, httpMethod, ...key]`. Optional `key` = array of **extra scalars** to disambiguate similar queries (typically same values passed in `params` / `query`).
 - `.apiRoot` — baked-in `apiRoot` string.

@@ -36,6 +36,25 @@ describe('vovk-ajv', () => {
     await rejects(validateBody({ name: 'Robert' }, schema), /data\/name must NOT have more than 5 characters/);
   });
 
+  it('Validates a schema that refers to itself, as a tree used as the whole body', async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const Category = z.object({
+      name: z.string(),
+      get children() {
+        return z.array(Category);
+      },
+    });
+    const schema = z.toJSONSchema(Category);
+    strictEqual(JSON.stringify(schema).includes('"$ref":"#"'), true);
+
+    await validateBody({ name: 'a', children: [{ name: 'b', children: [] }] }, schema);
+    await rejects(
+      validateBody({ name: 'a', children: [{ name: 1, children: [] }] }, schema),
+      /children\/0\/name must be string/
+    );
+    strictEqual(warn.mock.callCount(), 0);
+  });
+
   it('Skips client-side validation for a schema Ajv cannot compile', async (t) => {
     const warn = t.mock.method(console, 'warn', () => {});
     const schema = { $schema, type: 'object', properties: { a: { $ref: '#/$defs/Missing' } } };
@@ -228,14 +247,13 @@ describe('vovk-ajv', () => {
     // an invalid body, then a form, which another Ajv instance would check
     const script = `
       const { validateOnClient } = await import(${JSON.stringify(vovkAjv)});
-      let warnings = 0;
-      console.warn = () => warnings++;
-      console.error = () => {};
+      const calls = [];
+      for (const level of ['warn', 'error', 'log', 'info']) console[level] = () => calls.push(level);
       const schema = { $schema: '${$schema}', type: 'object', properties: { a: { type: 'string' } }, required: ['a'] };
       const options = { fullSchema: { $schema: '', segments: {} }, endpoint: '/x' };
       await validateOnClient({ body: { a: 1 } }, { body: schema }, options);
       await validateOnClient({ body: new FormData() }, { body: schema }, options);
-      console.log(warnings);
+      process.stdout.write(calls.join());
     `;
     const { status, stdout, stderr } = spawnSync(
       process.execPath,
@@ -244,12 +262,13 @@ describe('vovk-ajv', () => {
     );
 
     strictEqual(status, 0, stderr);
-    strictEqual(stdout.trim(), '1');
+    // Ajv logs an error of its own when it fails to compile a schema
+    strictEqual(stdout, 'warn');
   });
 
-  it('Throws for an Ajv option that ajv-errors refuses', async () => {
+  it('Throws for an Ajv option that Ajv refuses', async () => {
     // only a failure to generate code skips validation
-    const options = { allErrors: false };
+    const options = { keywords: ['type'] };
     const withOptions = { ...fullSchema, meta: { $schema: '', config: { $schema: '', libs: { ajv: { options } } } } };
 
     await rejects(
@@ -258,9 +277,82 @@ describe('vovk-ajv', () => {
         { body: { $schema, type: 'object' } },
         { fullSchema: withOptions, endpoint: '/x' }
       ),
-      /ajv-errors: Ajv option allErrors must be true/
+      /Keyword type is already defined/
     );
   });
+
+  it('Takes the allErrors option', async () => {
+    const options = { allErrors: false };
+    const withOptions = { ...fullSchema, meta: { $schema: '', config: { $schema: '', libs: { ajv: { options } } } } };
+    const schema: VovkJSONSchemaBase = { $schema, type: 'object', required: ['a', 'b'] };
+
+    await rejects(
+      validateOnClient({ body: {} }, { body: schema }, { fullSchema: withOptions, endpoint: '/x' }),
+      ({ message }: Error) => message.includes("property 'a'") && !message.includes("property 'b'")
+    );
+  });
+
+  it('Checks multipleOf in decimal, as the server does', async () => {
+    const schema = { $schema, type: 'number', multipleOf: 0.01 } as VovkJSONSchemaBase;
+    const validate = (body: number) => validateOnClient({ body }, { body: schema }, { fullSchema, endpoint: '/x' });
+
+    for (const price of [19.99, 4.35, 0.07, 20]) await validate(price);
+    await rejects(validate(19.999), ({ message }: Error) => message.includes('multiple of 0.01'));
+  });
+
+  it('Never runs code from an errorMessage keyword', async () => {
+    const holder = globalThis as { errorMessageRan?: string[] };
+    // a key that is code when the validator writes it unquoted, and a message that makes it write the key
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: a message template
+    const template = '${/a}';
+    const attack = (form: string) => ({ [`[globalThis.errorMessageRan.push('${form}')]`]: template });
+    const isNumber = { type: 'number' };
+    const schemas: Record<string, object> = {
+      required: { type: 'object', required: ['z'], errorMessage: { required: attack('required') } },
+      properties: {
+        type: 'object',
+        properties: { a: isNumber, ...Object.fromEntries(Object.keys(attack('properties')).map((k) => [k, isNumber])) },
+        errorMessage: { properties: attack('properties') },
+      },
+      dependencies: {
+        type: 'object',
+        dependencies: { a: ['z'] },
+        errorMessage: { dependencies: attack('dependencies') },
+      },
+      keyword: { type: 'object', required: ['z'], errorMessage: { ...attack('keyword'), required: template } },
+    };
+    holder.errorMessageRan = [];
+    try {
+      for (const [form, schema] of Object.entries(schemas)) {
+        for (const type of ['body', 'query', 'params'] as const) {
+          const call = (input: object) =>
+            validateOnClient({ [type]: input }, { [type]: schema }, { fullSchema, endpoint: '/x' });
+          const passing = form === 'properties' ? { a: 1 } : { a: 1, z: 1 };
+
+          await call(passing);
+          await rejects(call({ a: 'x' }), /Client-side validation failed/, `${form}, ${type}`);
+        }
+      }
+      deepStrictEqual(holder.errorMessageRan, []);
+    } finally {
+      delete holder.errorMessageRan;
+    }
+  });
+
+  it("Ignores a harmless errorMessage: the messages are Ajv's own", async () => {
+    const schema = {
+      $schema,
+      type: 'object',
+      properties: { name: { type: 'string', maxLength: 5, errorMessage: 'Too long' } },
+      required: ['name'],
+      errorMessage: { required: { name: 'Name it' } },
+    };
+
+    await validateBody({ name: 'Bob' }, schema);
+    await rejects(validateBody({ name: 'Robert' }, schema), /data\/name must NOT have more than 5 characters/);
+    await rejects(validateBody({}, schema), /data must have required property 'name'/);
+  });
+
   it('Accepts the URLs and durations Zod accepts', async () => {
     const schema = z.toJSONSchema(z.object({ url: z.url(), duration: z.iso.duration() }));
     const urls = [
@@ -282,5 +374,30 @@ describe('vovk-ajv', () => {
     }
     for (const duration of ['P1D', 'PT1,5S', 'P2W']) await validateBody({ url: 'https://a.b', duration }, schema);
     await rejects(validateBody({ url: 'https://a.b', duration: 'P' }, schema), /must match format "duration"/);
+  });
+
+  it('Accepts the dates, times and emails the validation libraries accept', async () => {
+    const check = (format: string, value: string) =>
+      validateBody({ value }, { type: 'object', properties: { value: { type: 'string', format } } });
+    const accepted: [string, string[]][] = [
+      ['date-time', ['2026-01-01T10:30', '2026-01-01 10:30:05', '2026-01-01T10:30:05.123Z', '2026-01-01']],
+      ['time', ['09:00', '09:00:30', '09:00:30.5+02:00']],
+      ['email', ['user@example.com', 'юзер@пример.рф']],
+    ];
+    const refused: [string, string[]][] = [
+      ['date-time', ['2026-13-01T10:30', '2026-02-30', '2026-01-01T25:00', 'today', '10:30']],
+      ['time', ['24:00', '9:00', '09:60', 'noon']],
+      ['email', ['user', 'user@', 'user@example', 'a b@example.com', 'a@b@example.com', 'user@example..com']],
+    ];
+    for (const [format, values] of accepted) for (const value of values) await check(format, value);
+    for (const [format, values] of refused) {
+      for (const value of values) await rejects(check(format, value), /must match format/, `${format} ${value}`);
+    }
+  });
+
+  it('Leaves bytes of any kind to the server, as a Blob', async () => {
+    const schema: VovkJSONSchemaBase = { type: 'string', format: 'binary' };
+    const bytes = new Uint8Array([1, 2]);
+    for (const body of [new Blob([bytes]), bytes, bytes.buffer, Buffer.from(bytes)]) await validateBody(body, schema);
   });
 });

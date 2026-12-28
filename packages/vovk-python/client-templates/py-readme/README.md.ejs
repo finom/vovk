@@ -37,7 +37,7 @@ Object.entries(t.schema.segments).forEach(([segmentName, segment]) => {
 
 <%- handlerSchema.operationObject?.description ? `${handlerSchema.operationObject.description}` : '' %>
 
-`<%= handlerSchema.httpMethod %> <%= [segmentRoot, ...[segmentPath, controllerSchema.prefix, handlerSchema.path].map((part) => t._.trim(part ?? '', '/'))].filter(Boolean).join('/') + (handlerSchema.path.endsWith('/') ? '/' : '') %>`
+`<%= handlerSchema.httpMethod %> <%= [t._.trimEnd(handlerSchema.misc?.apiRoot ?? segmentRoot, '/'), ...[segmentPath, controllerSchema.prefix, handlerSchema.path].map((part) => t._.trim(part ?? '', '/'))].filter(Boolean).join('/') + (handlerSchema.path.endsWith('/') ? '/' : '') %>`
 
 ```py
 <%- t.createCodeSamples({

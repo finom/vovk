@@ -1,6 +1,5 @@
 import { Ajv, type Options, type ValidateFunction } from 'ajv';
 import _Ajv2020 from 'ajv/dist/2020.js';
-import _ajvErrors from 'ajv-errors';
 import _ajvFormats from 'ajv-formats';
 import {
   createValidateOnClient,
@@ -13,7 +12,6 @@ import {
 // CJS packages: imported from ESM, the export may sit on .default
 const Ajv2020 = _Ajv2020.default ?? _Ajv2020;
 const ajvFormats = _ajvFormats.default ?? _ajvFormats;
-const ajvErrors = _ajvErrors.default ?? _ajvErrors;
 
 export type VovkAjvConfig = {
   options?: Options;
@@ -57,10 +55,24 @@ const canParseURL = (value: string) => {
 // Zod's duration, which also takes a fraction of a second (PT0.5S)
 const ZOD_DURATION = /^P(?:(\d+W)|(?!.*W)(?=\d|T\d)(\d+Y)?(\d+M)?(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+([.,]\d+)?S)?)?)$/;
 
+// Valibot's isoDateTime() and isoTime() take no time zone and no seconds, ArkType's string.date.iso a date alone
+const ZONE = '(?:Z|[+-]\\d{2}(?::?\\d{2})?)?';
+const LOCAL_TIME = `(?:[01]\\d|2[0-3])(?::[0-5]\\d(?::(?:[0-5]\\d|60)(?:[.,]\\d+)?)?)?${ZONE}`;
+const ISO_TIME = new RegExp(`^${LOCAL_TIME}$`, 'i');
+const ISO_DATE_TIME = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})(?:[T ]${LOCAL_TIME})?$`, 'i');
+// a letter outside ASCII, which Zod's unicodeEmail takes
+const UNICODE_EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u;
+
 // Zod's z.url() takes what the URL parser takes, such as an IRI host or a space in the path, and z.iso.duration() a
-// fraction of a second: a value that either ajv-formats or Zod takes passes
+// fraction of a second: a value that either ajv-formats or the validation library takes passes
 const widenFormats = (ajv: Ajv) => {
-  const { uri, duration } = ajv.formats;
+  const { uri, duration, date, time, email, 'date-time': dateTime } = ajv.formats;
+  ajv.addFormat('time', (value: string) => testFormat(time, value) || ISO_TIME.test(value));
+  ajv.addFormat('date-time', (value: string) => {
+    const [, day] = ISO_DATE_TIME.exec(value) ?? [];
+    return testFormat(dateTime, value) || (day !== undefined && testFormat(date, day));
+  });
+  ajv.addFormat('email', (value: string) => testFormat(email, value) || UNICODE_EMAIL.test(value));
   ajv.addFormat('uri', (value: string) => testFormat(uri, value) || canParseURL(value));
   ajv.addFormat('duration', (value: string) => testFormat(duration, value) || ZOD_DURATION.test(value));
 };
@@ -73,6 +85,8 @@ const createAjv = (options: Options, target: Target, coercesStrings: boolean) =>
     addUsedSchema: false,
     // strict mode refuses keywords JSON Schema doesn't define, such as Zod's example or OpenAPI's discriminator and x-*
     strict: false,
+    // multipleOf is checked to six decimal places: 19.99 / 0.01 is not a whole number in floating point
+    multipleOfPrecision: 6,
     // a form, the query and params hold strings, so "5" is checked as the number the server reads it as
     ...(coercesStrings && { coerceTypes: true }),
     ...options,
@@ -80,7 +94,6 @@ const createAjv = (options: Options, target: Target, coercesStrings: boolean) =>
   });
   ajvFormats(ajv);
   widenFormats(ajv);
-  ajvErrors(ajv);
   ajv.addKeyword('x-contentType');
   ajv.addKeyword('x-tsType');
   return ajv;
@@ -89,12 +102,14 @@ const createAjv = (options: Options, target: Target, coercesStrings: boolean) =>
 type AjvInstance = ReturnType<typeof createAjv>;
 
 // where Ajv can't generate code, as under a CSP without 'unsafe-eval', the whole page or process gets no Ajv and the
-// server validates alone; any other error, such as an option ajv-errors refuses, still throws
+// server validates alone; any other error, such as an option Ajv refuses, still throws
 let generatesCode = true;
 
 const tryCreateAjv = (options: Options, target: Target, coercesStrings: boolean) => {
   if (!generatesCode) return null;
   try {
+    // Ajv generates code this way once it compiles a schema, and logs an error of its own when it can't
+    new Function('');
     return createAjv(options, target, coercesStrings);
   } catch (error) {
     if ((error as Error | null)?.name !== 'EvalError') throw error;
@@ -185,7 +200,12 @@ const getValidator = (
     if (validator === undefined) {
       allowUnknownFormats(cached.ajv, schema);
       try {
-        validator = cached.ajv.compile(toNumericBounds(schema) as VovkJSONSchemaBase);
+        const bounded = toNumericBounds(schema) as VovkJSONSchemaBase;
+        // Ajv resolves "$ref": "#", which a schema that refers to itself has, only in a schema with an $id;
+        // with addUsedSchema set by the user the id would be registered, and two schemas would collide
+        validator = cached.ajv.compile(
+          cached.ajv.opts.addUsedSchema ? bounded : ({ $id: 'vovk', ...bounded } as VovkJSONSchemaBase)
+        );
       } catch (error) {
         console.warn(`[[v]] Client-side validation of ${description} is skipped, Ajv can't compile its schema:`, error);
         validator = null;
@@ -256,7 +276,8 @@ const validate = ({
   target: VovkAjvConfig['target'] | undefined;
 }) => {
   // a falsy value is checked, but no value and binary data are not
-  if (input === undefined || !schema || input instanceof Blob) return;
+  const isBinary = input instanceof Blob || input instanceof ArrayBuffer || ArrayBuffer.isView(input);
+  if (input === undefined || !schema || isBinary) return;
   const schemaTarget = schema.$schema?.includes('://json-schema.org/draft-07/schema') ? 'draft-07' : 'draft-2020-12';
   const isForm = input instanceof FormData || input instanceof URLSearchParams;
   // a URL carries the query and params as strings

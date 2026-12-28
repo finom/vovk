@@ -1,5 +1,5 @@
 import { initSegment } from 'vovk';
-import AdminController from '../../../../modules/admin/admin/admin-controller';
+import { AdminController } from '../../../../modules/admin/admin/admin-controller';
 
 const controllers = {
   AdminRPC: AdminController,

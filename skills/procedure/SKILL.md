@@ -14,6 +14,8 @@ description: Vovk.ts procedures in depth (`base` already has a complete endpoint
 
 Opposite of most frameworks: procedures first, HTTP opt-in.
 
+**Rule of thumb:** procedure = everything needing guard and/or validation. Service = general-purpose server-side function. Page / server action / route handler never touches database or checks access itself — calls procedure via `.fn()`. No loose server logic in `src/lib`.
+
 ## Procedure, minimally
 
 ```ts
@@ -41,10 +43,10 @@ Expose over HTTP — add HTTP decorator:
 ```ts
 import { z } from 'zod';
 import { get, prefix, procedure } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
@@ -133,6 +135,9 @@ procedure({
 
   // Return the parsed/transformed result (default: true):
   preferTransformed: true,
+
+  // Largest request body in bytes, a larger one gets 413; wins over the segment's maxBodySize (default: no limit):
+  maxBodySize: 50_000_000,
 }).handle(async (req, params) => { ... });
 ```
 
@@ -178,7 +183,7 @@ Multiple `meta()` calls merge. Clients can send meta via `x-meta` header → lan
 import { get, post, put, patch, del, prefix } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get()                          // GET  /api/users
   static list = procedure(...).handle(...);
 
@@ -240,7 +245,7 @@ Every procedure exposes `.fn()` → invokes handler without HTTP.
 
 ```tsx
 // Server component — no 'use client'. Next.js 15+ passes `params` as a Promise: await it.
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await UserController.getUser.fn({ params: await params });
@@ -344,7 +349,7 @@ Default = `application/json`. Override via `contentType`:
 | `multipart/form-data` | Parsed object with `File` fields for file inputs. | Schema-typed value, `FormData`, or `Blob`. |
 | `application/x-www-form-urlencoded` | Parsed object. | Schema-typed value, `URLSearchParams`, `FormData`, or `Blob`. |
 | `text/*` | `string`. | `string` or `Blob`. |
-| `image/*`, `video/*`, binary | `File`. | `File`, `ArrayBuffer`, `Uint8Array`, `Blob`. |
+| `image/*`, `video/*`, binary | `File`, SVG under `image/*` too. | `File`, `ArrayBuffer`, `Uint8Array`, `Blob`. |
 | `*/*` | Same as binary. | Any of above. |
 
 Wildcards allowed. Requests without matching `Content-Type` header → **415 Unsupported Media Type**.
@@ -419,7 +424,7 @@ import type {
   VovkYieldType,    // actual yielded type even when input isn't validated
   VovkReturnType,   // actual return type even when input isn't validated
 } from 'vovk';
-import UserController from './user-controller';
+import { UserController } from './user-controller';
 
 type Body   = VovkBody<typeof UserController.updateUser>;
 type Query  = VovkQuery<typeof UserController.updateUser>;
@@ -433,7 +438,7 @@ All work identically against controller methods, RPC modules, imported mixin mod
 Most common use: type service's inputs against controller's procedure → schema = single source of truth: controller declares, service consumes, client infers via RPC module.
 
 ```ts
-export default class UserService {
+export class UserService {
   static async updateUser(
     body: VovkBody<typeof UserController.updateUser>,
     params: VovkParams<typeof UserController.updateUser>,

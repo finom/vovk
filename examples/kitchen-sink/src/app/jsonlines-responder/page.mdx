@@ -23,11 +23,11 @@ This example uses [JSONLinesResponder](https://vovk.dev/jsonlines#jsonlinesrespo
   <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/jsonlines-responder/json-lines-responder-service.ts" source="examples/kitchen-sink"
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type JSONLinesResponderController from './json-lines-responder-controller.ts';
+import type { JSONLinesResponderController } from './json-lines-responder-controller.ts';
 
 type Token = VovkIteration<typeof JSONLinesResponderController.streamTokens>;
 
-export default class JSONLinesResponderService {
+export class JSONLinesResponderService {
   static async streamTokens(responder: JSONLinesResponder<Token>) {
     const tokens: Token[] = [
       { message: 'Hello,' },
@@ -57,11 +57,11 @@ export default class JSONLinesResponderService {
   <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/jsonlines-responder/json-lines-responder-controller.ts" source="examples/kitchen-sink"
 import { prefix, get, operation, JSONLinesResponder, procedure, type VovkIteration } from 'vovk';
-import JSONLinesResponderService from './json-lines-responder-service.ts';
+import { JSONLinesResponderService } from './json-lines-responder-service.ts';
 import z from 'zod';
 
 @prefix('jsonlines-responder')
-export default class JSONLinesResponderController {
+export class JSONLinesResponderController {
   @operation({
     summary: 'Stream tokens using Response object',
     description: 'Stream tokens to the client using Response object',

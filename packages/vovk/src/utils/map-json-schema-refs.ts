@@ -67,6 +67,28 @@ export function encodeJSONPointerToken(name: string): string {
 
 export const isLocalJSONSchemaRef = (ref: string) => ref === '#' || ref.startsWith('#/');
 
+// a schema that is only a local $ref, as a library writes a schema with an id, reads as what it refers to in the root;
+// undefined for a ref to nothing or to itself
+export function resolveLocalRef(schema: unknown, root: unknown): unknown {
+  const seen = new Set<string>();
+  let resolved = schema;
+  while (isJSONObject(resolved) && typeof resolved.$ref === 'string' && isLocalJSONSchemaRef(resolved.$ref)) {
+    const { $ref } = resolved;
+    if (seen.has($ref)) return undefined;
+    seen.add($ref);
+    resolved = $ref
+      .split('/')
+      .slice(1)
+      .reduce<unknown>((parent, token) => {
+        const name = decodeJSONPointerToken(token);
+        return typeof parent === 'object' && parent !== null && name !== null && Object.hasOwn(parent, name)
+          ? (parent as Record<string, unknown>)[name]
+          : undefined;
+      }, root);
+  }
+  return resolved;
+}
+
 // splits `#/$defs/Name/rest` (or `#/definitions/...`) into the definition name, its raw pointer token and the rest
 export function parseDefinitionRef(
   ref: string

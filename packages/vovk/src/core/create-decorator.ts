@@ -1,3 +1,4 @@
+import { reqMeta } from '../req/req-meta.js';
 import type { VovkController, VovkHandlerSchema } from '../types/core.js';
 import type { VovkRequest } from '../types/request.js';
 import type { KnownAny } from '../types/utils.js';
@@ -25,12 +26,32 @@ type InitHandler<TArgs extends unknown[]> = (
   | null
   | undefined;
 
+type ServerMeta = Record<string, unknown>;
+
+type ServerMetaHandler<TArgs extends unknown[]> = (
+  this: VovkController,
+  ...args: TArgs
+) =>
+  | ServerMeta
+  | ((existing: Record<string, KnownAny> | null, options: { handlerName: string }) => ServerMeta | null | undefined)
+  | null
+  | undefined;
+
+type DecoratorCreator<TArgs extends unknown[]> = {
+  (...args: TArgs): (target: KnownAny, propertyKeyOrContext?: unknown) => KnownAny;
+  /**
+   * Above a member or a class: leaves it out of this decorator when the decorator is set on its class or its segment.
+   */
+  skip: () => (target: KnownAny, propertyKeyOrContext?: unknown) => KnownAny;
+};
+
 // a decorator put above a class or given to initSegment: it wraps a route when the route is called
 export type DecoratorLayer = {
   // what createDecorator returned, skip() marks are kept by it
   creator: object;
   handler: null | ((this: VovkController, req: KnownAny, next: Next, ...args: KnownAny[]) => unknown);
   initHandler?: InitHandler<KnownAny[]>;
+  serverMetaHandler?: ServerMetaHandler<KnownAny[]>;
   args: unknown[];
 };
 
@@ -164,6 +185,104 @@ export function withLayersInit(
   return schema;
 }
 
+// requests share the server meta of a member: plain objects and arrays are frozen, class instances stay as they are
+function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
+  if (typeof value !== 'object' || value === null || seen.has(value)) return value;
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return value;
+  seen.add(Object.freeze(value));
+  for (const nested of Object.values(value)) deepFreeze(nested, seen);
+  return value;
+}
+
+// the server meta of a member with the piece a decorator adds, merged as req.vovk.meta(piece) does
+function withServerMeta(
+  controller: VovkController,
+  { serverMetaHandler, args }: Pick<DecoratorLayer, 'serverMetaHandler' | 'args'>,
+  serverMeta: ServerMeta | undefined,
+  handlerName: string
+): ServerMeta | undefined {
+  const result = serverMetaHandler?.call(controller, ...args);
+  const piece = typeof result === 'function' ? result(serverMeta ?? null, { handlerName }) : result;
+  return piece ? deepFreeze({ ...serverMeta, ...piece }) : serverMeta;
+}
+
+/** The server meta of a member with what the layers add, the innermost layer first */
+export const withLayersServerMeta = (
+  controller: VovkController,
+  layers: DecoratorLayer[] | undefined,
+  serverMeta: ServerMeta | undefined,
+  handlerName: string
+) => (layers ?? []).reduceRight((result, layer) => withServerMeta(controller, layer, result, handlerName), serverMeta);
+
+/**
+ * What req.vovk.meta() of a member starts from: its server meta with what the classes that inherit it add, then what
+ * the outer layers, as those of a segment, add
+ */
+export const getMemberServerMeta = (
+  servingController: VovkController,
+  declaringController: VovkController,
+  propertyKey: string,
+  outerLayers?: DecoratorLayer[]
+) =>
+  withLayersServerMeta(
+    servingController,
+    getLayers(servingController, declaringController, propertyKey, outerLayers, false),
+    getOwn(declaringController, '_handlersMetadata')?.[propertyKey]?.serverMeta,
+    propertyKey
+  );
+
+// kept out of _handlers, which is the public schema
+function setServerMeta(controller: VovkController, propertyKey: string, serverMeta: ServerMeta | undefined) {
+  if (!serverMeta) return;
+  const handlersMetadata = getOwn(controller, '_handlersMetadata');
+  controller._handlersMetadata = {
+    ...handlersMetadata,
+    [propertyKey]: { ...handlersMetadata?.[propertyKey], serverMeta },
+  };
+}
+
+type Member = ((...args: KnownAny[]) => unknown) & {
+  _controller?: VovkController;
+  _sourceMethod?: Member;
+  _createFn?: (run: Member) => unknown;
+  _serverMeta?: ServerMeta;
+  schema?: VovkHandlerSchema;
+  definition?: Record<string, unknown>;
+  fn?: unknown;
+};
+
+/**
+ * Gives a decorated class its own copy of each procedure that no decorator above the member made one of, so fn(), and
+ * a tool, runs the decorators above the class. Returns the names of the members that hold a procedure.
+ */
+function adoptProcedures(controller: VovkController) {
+  const procedureKeys: string[] = [];
+  for (const [propertyKey, { value }] of Object.entries(Object.getOwnPropertyDescriptors(controller))) {
+    const target = value as Member | undefined;
+    const sourceMethod = typeof target === 'function' ? (target._sourceMethod ?? target) : undefined;
+    if (!target || !sourceMethod?._createFn) continue;
+    procedureKeys.push(propertyKey);
+    const { _controller: holder } = target;
+    if (holder === controller || getDecoratedMember(controller, propertyKey)) continue;
+
+    // a member of another class keeps the decorators above that class too
+    const holderKey = holder && Object.keys(holder).find((key) => holder[key] === target);
+    const member: Member = (req: VovkRequest, params?: unknown) =>
+      runLayers(holder && holderKey ? getLayers(holder, holder, holderKey) : undefined, controller, req, () =>
+        target.call(controller, req, params)
+      );
+    member._controller = controller;
+    member._sourceMethod = sourceMethod;
+    member.definition = target.definition;
+    member.schema = target.schema;
+    member._serverMeta = target._serverMeta;
+    member.fn = sourceMethod._createFn(withClassLayers(controller, propertyKey, member));
+    controller[propertyKey] = member;
+  }
+  return procedureKeys;
+}
+
 /** The layers above a class itself, for the members it gets from its parent */
 export const getOwnClassLayers = (controller: VovkController, propertyKey: string) =>
   classLayers.get(controller)?.filter((layer) => !isSkipped(layer, [controller], propertyKey));
@@ -207,17 +326,47 @@ function applyClassDecoratorAdapter(
  * Creates a custom decorator for Vovk controllers. Above a static member it wraps that member; above a controller
  * class it wraps every route the class serves, before the decorators of the members. `decorator.skip()` above a
  * member or a class leaves it out of the same decorator set on its class or on its segment.
+ * @deprecated Pass an object with the function as `schema`: `createDecorator(handler, { schema })`.
  * @see https://vovk.dev/decorator
  */
 export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>(
   handler: null | ((this: VovkController, req: TRequest, next: Next, ...args: TArgs) => unknown),
-  initHandler?: InitHandler<TArgs>
-) {
+  initHandler: InitHandler<TArgs> | undefined
+): DecoratorCreator<TArgs>;
+
+/**
+ * Creates a custom decorator for Vovk controllers. Above a static member it wraps that member; above a controller
+ * class it wraps every route the class serves, before the decorators of the members. `decorator.skip()` above a
+ * member or a class leaves it out of the same decorator set on its class or on its segment.
+ * @see https://vovk.dev/decorator
+ */
+export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>(
+  handler: null | ((this: VovkController, req: TRequest, next: Next, ...args: TArgs) => unknown),
+  options?: {
+    /** Adds to the schema of the member, which is public: `.vovk-schema`, the client and OpenAPI have it */
+    schema?: InitHandler<TArgs>;
+    /**
+     * Returns the piece to add to the server meta of the member, or a function that gets the server meta collected so
+     * far and returns the piece. It stays on the server: `req.vovk.meta()` starts from it, `deriveTools` gives it as
+     * `tool.serverMeta`.
+     */
+    serverMeta?: ServerMetaHandler<TArgs>;
+  }
+): DecoratorCreator<TArgs>;
+
+export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>(
+  handler: null | ((this: VovkController, req: TRequest, next: Next, ...args: TArgs) => unknown),
+  options?: InitHandler<TArgs> | { schema?: InitHandler<TArgs>; serverMeta?: ServerMetaHandler<TArgs> }
+): DecoratorCreator<TArgs> {
+  const { schema: initHandler, serverMeta: serverMetaHandler } =
+    typeof options === 'function' ? { schema: options, serverMeta: undefined } : (options ?? {});
+
   function decoratorCreator(...args: TArgs) {
     const layer: DecoratorLayer = {
       creator: decoratorCreator,
       handler: handler as DecoratorLayer['handler'],
       initHandler: initHandler as DecoratorLayer['initHandler'],
+      serverMetaHandler: serverMetaHandler as DecoratorLayer['serverMetaHandler'],
       args,
     };
 
@@ -230,19 +379,33 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
       function applyClassDecorator(controller: VovkController) {
         // a decorator placed higher is applied later and runs first
         classLayers.set(controller, [layer, ...(classLayers.get(controller) ?? [])]);
-        if (!initHandler) return;
+        const procedureKeys = adoptProcedures(controller);
+        if (!initHandler && !serverMetaHandler) return;
         const handlers = getOwn(controller, '_handlers');
-        if (!handlers) return;
         const described = { ...handlers };
-        for (const propertyKey of Object.keys(handlers)) {
+        for (const propertyKey of new Set([...Object.keys(described), ...procedureKeys])) {
           if (isSkipped(layer, [controller], propertyKey)) continue;
-          described[propertyKey] = withInit(controller, layer, handlers[propertyKey], propertyKey);
-          // the member's own schema follows, unless the member is the parent's
-          const member =
-            getDecoratedMember(controller, propertyKey) ??
-            (Object.hasOwn(controller, propertyKey) ? controller[propertyKey] : undefined);
-          if (typeof member === 'function') (member as { schema?: VovkHandlerSchema }).schema = described[propertyKey];
+          // the member's own schema and server meta follow, unless the member is the parent's
+          const member = (getDecoratedMember(controller, propertyKey) ??
+            (Object.hasOwn(controller, propertyKey) ? controller[propertyKey] : undefined)) as Member | undefined;
+          // a procedure with no HTTP decorator is not in the schema of the controller, which lists its routes
+          const handlerSchema = handlers?.[propertyKey];
+          const serverMeta = withServerMeta(
+            controller,
+            layer,
+            handlerSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : member?._serverMeta,
+            propertyKey
+          );
+          setServerMeta(controller, propertyKey, serverMeta);
+          if (handlerSchema) described[propertyKey] = withInit(controller, layer, handlerSchema, propertyKey);
+          if (typeof member === 'function') {
+            Object.assign(member, {
+              ...(handlerSchema ? { schema: described[propertyKey] } : {}),
+              _serverMeta: serverMeta,
+            });
+          }
         }
+        if (!handlers) return;
         controller._handlers = described;
       }
 
@@ -253,6 +416,7 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
           _sourceMethod?: ((...args: unknown[]) => unknown) & { _createFn?: CreateFn };
           _createFn?: CreateFn;
           schema?: VovkHandlerSchema;
+          _serverMeta?: ServerMeta;
           definition?: Record<string, unknown>;
         };
         if (typeof originalMethod !== 'function') {
@@ -278,8 +442,8 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
         method.definition = originalMethod.definition;
 
         // before the HTTP decorator, the procedure's own schema is the one to add to
-        const handlerSchema: VovkHandlerSchema | null =
-          getOwn(controller, '_handlers')?.[propertyKey] ?? originalMethod.schema ?? null;
+        const ownSchema = getOwn(controller, '_handlers')?.[propertyKey];
+        const handlerSchema: VovkHandlerSchema | null = ownSchema ?? originalMethod.schema ?? null;
         const methodSchema = withInit(controller, layer, handlerSchema, propertyKey);
         method.schema = methodSchema;
 
@@ -288,6 +452,15 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
           // path and httpMethod come with the HTTP decorator
           [propertyKey]: methodSchema,
         };
+
+        const serverMeta = withServerMeta(
+          controller,
+          layer,
+          ownSchema ? getOwn(controller, '_handlersMetadata')?.[propertyKey]?.serverMeta : originalMethod._serverMeta,
+          propertyKey
+        );
+        method._serverMeta = serverMeta;
+        setServerMeta(controller, propertyKey, serverMeta);
       }
     }
 
@@ -295,9 +468,6 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
     return decorator;
   }
 
-  /**
-   * Above a member or a class: leaves it out of this decorator when the decorator is set on its class or its segment.
-   */
   decoratorCreator.skip = () =>
     function skip(target: KnownAny, propertyKeyOrContext?: unknown): KnownAny {
       const mark = (controller: VovkController, propertyKey: string | typeof WHOLE_CLASS) => {
@@ -315,13 +485,15 @@ export function createDecorator<TArgs extends unknown[], TRequest = VovkRequest>
   return decoratorCreator;
 }
 
-/** The member called through the decorators above its class */
+/** The member fn() calls: through the decorators above its class, with its server meta in req.vovk.meta() */
 export function withClassLayers<TMember extends (req: KnownAny, params?: KnownAny) => unknown>(
   controller: VovkController,
   propertyKey: string,
   member: TMember
 ) {
-  return function withLayers(this: unknown, req: unknown, params?: unknown) {
+  return function withLayers(this: unknown, req: VovkRequest, params?: unknown) {
+    // over the meta option of fn(), so a caller can't replace a key of the server meta
+    reqMeta(req, getMemberServerMeta(controller, controller, propertyKey));
     return runLayers(getLayers(controller, controller, propertyKey), controller, req, () =>
       member.call(controller, req, params)
     );

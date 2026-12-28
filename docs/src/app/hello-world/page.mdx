@@ -76,10 +76,10 @@ The service method takes its parameter types from the procedure. The handler ret
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" source="examples/hello-world"
 import { operation, post, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID',
@@ -151,9 +151,9 @@ export default class UserController {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" source="examples/hello-world"
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser = (
     id: VovkParams<typeof UserController.updateUser>['id'],
     body: VovkBody<typeof UserController.updateUser>,
@@ -178,8 +178,8 @@ export default class UserService {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"  
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -207,10 +207,10 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 ```ts showLineNumbers copy filename="src/modules/stream/stream-controller.ts" source="examples/hello-world"
 import { get, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('streams')
-export default class StreamController {
+export class StreamController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',
@@ -235,9 +235,9 @@ export default class StreamController {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/modules/stream/stream-service.ts" source="examples/hello-world"
 import type { VovkIteration } from 'vovk';
-import type StreamController from './stream-controller';
+import type { StreamController } from './stream-controller';
 
-export default class StreamService {
+export class StreamService {
   static async *streamTokens() {
     const tokens: VovkIteration<typeof StreamController.streamTokens>[] =
       'Vovk.ts is a RESTful back-end meta-framework with RPC, built on top of the Next.js App Router. This text is a JSONLines stream demo.'
@@ -257,8 +257,8 @@ export default class StreamService {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/app/api/[[...vovk]]/route.ts" source="examples/hello-world"  
 import { initSegment } from 'vovk';
-import StreamController from '../../../modules/stream/stream-controller';
-import UserController from '../../../modules/user/user-controller';
+import { StreamController } from '../../../modules/stream/stream-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = {
   UserRPC: UserController,
@@ -659,34 +659,33 @@ The package files listed below take their metadata (`repository`, `homepage`, `b
     "api"
   ],
   "dependencies": {
-    "@scalar/api-reference-react": "^0.9.98",
+    "@scalar/api-reference-react": "^0.9.102",
     "@standard-schema/spec": "^1.1.0",
     "@tanstack/react-query": "^5.108.4",
     "ajv": "^8.20.0",
-    "ajv-errors": "^3.0.0",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "vovk": "^4.1.4",
+    "vovk": "^4.3.1",
     "vovk-ajv": "^0.2.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "postcss": "^8",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.8",
     "tsx": "^4.23.15",
     "typescript": "^7",
-    "vovk-cli": "^0.3.6",
+    "vovk-cli": "^0.3.10",
     "vovk-hello-world-published": "npm:vovk-hello-world@^0.0.88",
-    "vovk-python": "^0.0.5",
-    "vovk-rust": "^0.0.6"
+    "vovk-python": "^0.0.6",
+    "vovk-rust": "^0.0.7"
   }
 }
 ```
@@ -704,7 +703,7 @@ A `GET` endpoint serves the [OpenAPI specification](https://hello-world.vovk.dev
 import { get, operation } from 'vovk';
 import { openapi } from '@/client/openapi';
 
-export default class OpenApiController {
+export class OpenApiController {
   @operation({
     summary: 'OpenAPI spec',
     description: 'Get the OpenAPI spec for the "Hello World" app API',
@@ -718,7 +717,7 @@ export default class OpenApiController {
 <Tabs.Tab>
 ```ts showLineNumbers copy filename="src/app/api/static/[[...vovk]]/route.ts" source="examples/hello-world"  
 import { controllersToStaticParams, initSegment } from 'vovk';
-import OpenApiController from '../../../../modules/static/openapi/openapi-controller';
+import { OpenApiController } from '../../../../modules/static/openapi/openapi-controller';
 
 const controllers = {
   OpenApiRPC: OpenApiController,

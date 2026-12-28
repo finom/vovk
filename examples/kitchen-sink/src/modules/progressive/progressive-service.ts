@@ -1,7 +1,7 @@
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type ProgressiveController from './progressive-controller.ts';
+import type { ProgressiveController } from './progressive-controller.ts';
 
-export default class ProgressiveService {
+export class ProgressiveService {
   static async getUsers() {
     await new Promise((resolve) => setTimeout(resolve, Math.random() * 10_000));
     return [

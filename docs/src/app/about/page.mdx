@@ -31,7 +31,7 @@ npx vovk-cli@latest init
 A procedure is a typed, validated function. Define its params, query, body and output with [`procedure`](/procedure), and call it on the server in SSR, server components or server actions:
 
 ```ts {2}
-export default class UserController {
+export class UserController {
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
     output: z.object({ id: z.string(), name: z.string() }),
@@ -48,7 +48,7 @@ const user = await UserController.getUser.fn({ params: { id: '123e4567-e89b-12d3
 Services hold the business logic in plain classes without decorators:
 
 ```ts
-export default class UserService {
+export class UserService {
   static async getUser(id: VovkParams<typeof UserController.getUser>['id']) {
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) throw new HttpException(HttpStatus.NOT_FOUND, 'User not found');
@@ -60,7 +60,7 @@ export default class UserService {
 Add an HTTP decorator, and the same procedure is also a Next.js Route Handler, with the same call shape:
 
 ```ts {2}
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
@@ -82,7 +82,7 @@ const user = await UserRPC.getUser({ params: { id: '123e4567-e89b-12d3-a456-4266
 Procedures can yield JSON Lines for real-time streaming:
 
 ```ts {4-6}
-export default class StreamController {
+export class StreamController {
   @post('completions')
   static streamTokens = procedure({
     iteration: z.object({ message: z.string() }),
@@ -177,7 +177,7 @@ See [OpenAPI Mixins](/mixins).
 Add `@operation` to methods, then derive tools for LLM function calling from controllers (in-process), RPC modules (over HTTP) or third-party APIs:
 
 ```ts {2}
-export default class TaskController {
+export class TaskController {
   @operation({ summary: 'Create task', description: 'Creates a new task.' })
   @post()
   static createTask = procedure({
@@ -231,7 +231,7 @@ See [Packages](/packages).
 
 ## Agent Skills
 
-16 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
+17 topic skills teach a coding agent Vovk.ts as you describe what to build: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when needed: *"scaffold a tenant"* loads the multitenant skill, *"stream chat tokens"* the JSON Lines one.
 
 Install them in your project, an empty folder or a Next.js app:
 
@@ -276,7 +276,7 @@ In Claude Code you can also install the skills as a plugin. Its skill names star
 
 `finom/vovk` points to `.claude-plugin/marketplace.json` in the GitHub repo. The plugin and the marketplace are both named `vovk`: `vovk@vovk` is `<plugin-name>@<marketplace-name>`. For a local checkout (development), use its path: `claude plugin marketplace add /path/to/vovk` (the repo root).
 
-Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 16 skills.
+Run `/plugin` to check: the **Installed** tab lists `vovk`, and typing `/vovk:` (with the colon) lists all 17 skills.
 
 The plugin installs from the repo's `main` branch. It has its own version in `.claude-plugin/plugin.json`, separate from the npm packages. A new plugin version brings the skill updates: run `claude plugin update vovk@vovk`, or turn on auto-update for the `vovk` marketplace in `/plugin` → **Marketplaces** (it's off by default for third-party marketplaces). The new version loads in your next session, or after `/reload-plugins`.
 
@@ -292,6 +292,7 @@ With `npx skills`, they carry the names below without the `vovk:` prefix.
 - **`vovk:multitenant`**: routing tenants by subdomain (the `multitenant()` proxy, the `overrides` shape, per-tenant segments and front-end pages, wildcard DNS).
 - **`vovk:procedure`**: procedures, validation (Zod / Valibot / ArkType), controllers, HTTP decorators, `req.vovk`, error handling, content types, `.fn()` for SSR / server components / server actions.
 - **`vovk:decorators`**: built-in and custom decorators (`createDecorator`), authorization patterns, `req.vovk.meta()`, stacking order.
+- **`vovk:authorization`**: who may call a procedure (one `authGuard` decorator with a `Permission` enum, 401 vs 403, a row loaded once by its check, lists filtered by the person, a page calling a guarded procedure with `.fn()`).
 - **`vovk:rpc`**: the generated RPC client (`@/client`), composed vs segmented clients, call shape, `createFetcher`, error rethrow, type inference from client methods.
 - **`vovk:jsonlines`**: JSON Lines streaming (generator handlers, `JSONLinesResponder`, `progressive()`, client async iteration, `using`, `asPromise`, abort).
 - **`vovk:openapi`**: OpenAPI 3.x generation (`@operation` metadata, `outputConfig.openAPIObject`, per-segment overrides, serving the spec, Scalar docs).

@@ -38,9 +38,9 @@ The full service module:
 
 ```ts showLineNumbers copy filename="src/modules/progressive/progressive-service.ts" source="examples/kitchen-sink"
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import type ProgressiveController from './progressive-controller.ts';
+import type { ProgressiveController } from './progressive-controller.ts';
 
-export default class ProgressiveService {
+export class ProgressiveService {
   static async getUsers() {
     await new Promise((resolve) => setTimeout(resolve, Math.random() * 10_000));
     return [
@@ -92,10 +92,10 @@ The full controller, with types and validation:
 ```ts showLineNumbers copy filename="src/modules/progressive/progressive-controller.ts" source="examples/kitchen-sink"
 import { procedure, get, JSONLinesResponder, prefix, type VovkIteration } from 'vovk';
 import { z } from 'zod';
-import ProgressiveService from './progressive-service.js';
+import { ProgressiveService } from './progressive-service.js';
 
 @prefix('progressive')
-export default class ProgressiveController {
+export class ProgressiveController {
   @get('', { cors: true })
   static streamProgressiveResponse = procedure({
     validateEachIteration: true,

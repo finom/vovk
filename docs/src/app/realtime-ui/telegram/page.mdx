@@ -71,7 +71,7 @@ A new segment, `bots`, holds the `TelegramController` under the `TelegramBot` ke
 
 ```ts showLineNumbers copy filename="src/app/api/bots/[[...vovk]]/route.ts" source="examples/realtime-kanban" {12}
 import { initSegment } from 'vovk';
-import TelegramController from '../../../../modules/telegram/telegram-controller';
+import { TelegramController } from '../../../../modules/telegram/telegram-controller';
 
 const controllers = {
   TelegramBot: TelegramController,
@@ -92,10 +92,10 @@ The `TelegramController` class has a single `handle` procedure. It serves the `/
 ```ts showLineNumbers copy filename="src/modules/telegram/telegram-controller.ts" source="examples/realtime-kanban" {7-9}
 import { post, prefix } from 'vovk';
 import { telegramGuard } from '@/decorators/telegram-guard';
-import TelegramService from './telegram-service';
+import { TelegramService } from './telegram-service';
 
 @prefix('telegram')
-export default class TelegramController {
+export class TelegramController {
   @post('bot')
   @telegramGuard()
   static handle = TelegramService.handle.bind(TelegramService);
@@ -103,7 +103,7 @@ export default class TelegramController {
 ```
 *[The code above is fetched from GitHub repository.](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/telegram/telegram-controller.ts)*
 
-The app's `PASSWORD` doesn't cover this endpoint, because Telegram sends no session cookie. The `telegramGuard` decorator checks the `X-Telegram-Bot-Api-Secret-Token` header instead. The endpoint answers `404` until both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and `401` to a request whose header doesn't hold the secret.
+The app's `PASSWORD` doesn't cover this endpoint, because Telegram sends no session cookie. The `telegramGuard` decorator checks the `X-Telegram-Bot-Api-Secret-Token` header instead. The endpoint answers `404` until both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and `401` to a request whose header doesn't hold the secret. The bot serves only the chats whose ids are in `TELEGRAM_ALLOWED_CHAT_IDS`, separated by commas.
 
 ```ts showLineNumbers copy filename="src/decorators/telegram-guard.ts" source="examples/realtime-kanban" {11,14}
 import { timingSafeEqual } from 'node:crypto';
@@ -141,7 +141,7 @@ The `TelegramService` class holds the main logic: it handles incoming messages, 
 
 ```ts showLineNumbers copy filename="src/modules/telegram/telegram-service.ts" {12}
 // ...
-export default class TelegramService {
+export class TelegramService {
   // ...
   private static async generateAIResponse(
     chatId: number,

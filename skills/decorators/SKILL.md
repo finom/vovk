@@ -1,6 +1,6 @@
 ---
 name: decorators
-description: Vovk.ts decorators — built-in (`@prefix`, `@operation`, `@get/@post/@put/@patch/@del`, `.auto()`) and custom via `createDecorator`. Covers authorization / auth decorators, middleware-style wrapping (pre-handler + post-handler logic), `req.vovk.meta()` for cross-decorator state, stacking order, and the local (`.fn()`) vs HTTP context distinction. Use whenever the user asks to "write a custom decorator", "add auth middleware", "protect an endpoint", "build an authorization decorator", "createDecorator", "stack decorators", "share data between decorator and handler", "prefix all routes", "@auto", "decorator execution order". Does NOT cover procedure authoring → hand off to `procedure` skill. Does NOT cover `@operation` for OpenAPI beyond auth-related fields → hand off to `openapi` skill. Does NOT cover `@operation.x-tool` for tool derivation → hand off to `tools` skill.
+description: Vovk.ts decorators — built-in (`@prefix`, `@operation`, `@get/@post/@put/@patch/@del`, `.auto()`) and custom via `createDecorator`. Covers authorization / auth decorators, middleware-style wrapping (pre-handler + post-handler logic), `req.vovk.meta()` for cross-decorator state, `{ schema, serverMeta }` (public schema additions and server-only meta), stacking order, and the local (`.fn()`) vs HTTP context distinction. Use whenever the user asks to "write a custom decorator", "add auth middleware", "protect an endpoint", "build an authorization decorator", "createDecorator", "stack decorators", "share data between decorator and handler", "prefix all routes", "@auto", "decorator execution order". Does NOT cover procedure authoring → hand off to `procedure` skill. Does NOT cover `@operation` for OpenAPI beyond auth-related fields → hand off to `openapi` skill. Does NOT cover `@operation.x-tool` for tool derivation → hand off to `tools` skill. Does NOT cover permissions per procedure (`authGuard(Permission)`, row checks, lists by the person) → hand off to `authorization` skill.
 ---
 
 # Vovk.ts decorators
@@ -21,7 +21,7 @@ Class-level route prefix:
 import { prefix, get, procedure } from 'vovk';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({ /* ... */ }).handle(/* ... */);
 }
@@ -31,7 +31,7 @@ export default class UserController {
 Root-level — `@prefix('')` or omit (same effect):
 
 ```ts
-export default class RootController {
+export class RootController {
   @get()
   static ping = procedure().handle(() => ({ ok: true }));
 }
@@ -169,7 +169,7 @@ type TraceMeta = { traceId: string };
 req.vovk.meta<AuthMeta>({ user });                   // set, typed against shared alias
 const { user } = req.vovk.meta<AuthMeta>();          // read, same alias
 req.vovk.meta<TraceMeta>({ traceId: 'abc' });        // merge (keeps existing `user`)
-req.vovk.meta(null);                                 // clear all (no generic needed)
+req.vovk.meta(null);                                 // clear all, server meta too (no generic needed)
 ```
 
 Calls **merge** — consecutive `meta()` accumulate. How decorators pass state to each other + handler. Each `meta()` types only its slice; merged object carries keys from every contributor.
@@ -178,6 +178,36 @@ Calls **merge** — consecutive `meta()` accumulate. How decorators pass state t
 
 Clients ship metadata via `x-meta` header. Lives under separate key (`xMetaHeader`) in `meta()` — does **not** overwrite server-set keys. Server-trusted state safe from client spoofing.
 
+## `{ schema, serverMeta }`: data about the procedure
+
+Optional second argument of `createDecorator`. Both functions are optional, get the decorator's arguments, and run no code per request:
+
+```ts
+export const authGuard = createDecorator(
+  async (req, next, ...permissions: Permission[]) => { /* check */ return next(); },
+  {
+    // PUBLIC: goes to .vovk-schema, the client and OpenAPI
+    schema: (..._permissions) => (handlerSchema) => ({
+      ...handlerSchema,
+      misc: { ...handlerSchema?.misc, needsAuth: true },
+    }),
+    // server only, joined with the permissions of the guards below this one
+    serverMeta: (...permissions) => (existing) => ({
+      permissions: [...(existing?.permissions ?? []), ...permissions],
+    }),
+  }
+);
+```
+
+- `schema` returns `{ validation?, operationObject?, misc? }`, or a function that gets the current handler schema and returns them.
+- `serverMeta` returns the keys to add, or `null`. Pieces of all decorators merge like `req.vovk.meta(piece)`; on a shared key the higher decorator wins.
+- To join values, `serverMeta` returns a function `(existing, { handlerName }) => piece`. `existing` is the server meta of the decorators nearer to the handler, or `null`. A guard that can be stacked, or put above a class and a member, needs this form.
+- During a request, every decorator and the handler read it with `req.vovk.meta()`, which starts from it: `({ vovk }) => vovk.meta<{ permissions: Permission[] }>().permissions`. Keys that `req.vovk.meta(piece)` sets go on top; `req.vovk.meta(null)` clears it for that request. The `meta` option of `.fn()` and `deriveTools` can't replace its keys.
+- Before a request, read it as `tool.serverMeta` from `deriveTools` on controllers, to filter tools (**`tools`** skill).
+- `serverMeta` of a decorator in `initSegment({ decorators })` is in `req.vovk.meta()` of the segment's requests, merged as if the decorator stood above the class. `.fn()` and `tool.serverMeta` leave it out.
+- Server meta is frozen: changing an object or an array in it throws. Never return the whole `req.vovk.meta()` to the client.
+- Permissions and other secrets go to `serverMeta`, never to `schema` or `x-tool.meta`.
+
 ## On a class or a segment
 
 Same decorator, three places:
@@ -185,7 +215,7 @@ Same decorator, three places:
 ```ts
 @authGuard()                 // every route of the class, before the members' decorators
 @prefix('users')
-export default class UserController {
+export class UserController {
   @get()
   static list = procedure().handle(/* ... */);
 
@@ -202,7 +232,7 @@ export const { GET, POST } = initSegment({ controllers, decorators: [authGuard()
 
 - Order: segment → class (top first) → member (top first) → handler.
 - `.skip()` above a member or a class (`@authGuard.skip() @prefix('public') class …`) leaves it out of that decorator, set on its class or its segment.
-- Class decorator covers the routes the class serves: its own, the ones cloned with `@cloneControllerMetadata()`, the ones inherited from a parent in the same segment.
+- Class decorator covers the routes the class serves: its own, the ones cloned with `@cloneControllerMetadata()`, the ones inherited from a parent in the same segment. It also covers its procedures with no HTTP decorator, called by `.fn()` or as tools.
 - Schema-only decorators work the same: `@operation.error(HttpStatus.UNAUTHORIZED, 'Unauthorized')` above a class documents 401 on every route.
 - `.fn()` of a controller member runs class + member decorators. Segment decorators wrap HTTP only: tools derived from controllers and SSR calls skip them.
 
@@ -227,7 +257,7 @@ Auth: put authentication **at top** (outermost) → populates `meta()` before do
 Not every decorator uses `req`. Placement rule depends on what decorator does:
 
 - **Wrapping decorators** — read `req` / call `next()` (auth, logging, timing, any `createDecorator(handler, …)` with non-null handler). Run on HTTP and `.fn()` calls on either side of `@get`/`@post`/etc.: dispatcher calls latest wrapper, so one applied after HTTP decorator (written above it) still sees `req`. Order stays top-to-bottom. Convention: stack them **below** HTTP decorator.
-- **Schema-only decorators** — `@operation`, anything written as `createDecorator(null, initHandler)`. Only mutate handler schema (OpenAPI, tool derivation, etc.), pass through at runtime. Placement doesn't change behavior; convention puts them **on top** (above `@get`) for readability — metadata reads naturally before HTTP verb line.
+- **Schema-only decorators** — `@operation`, anything written as `createDecorator(null, { schema })`. Only mutate handler schema (OpenAPI, tool derivation, etc.), pass through at runtime. Placement doesn't change behavior; convention puts them **on top** (above `@get`) for readability — metadata reads naturally before HTTP verb line.
 
 ```ts
 @operation({ summary: 'List users' })  // schema-only — on top, reads like a doc comment

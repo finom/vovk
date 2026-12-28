@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { Ajv } from 'ajv';
 import type { VovkSchema } from 'vovk';
 import { openAPIToVovkSchema, VovkSchemaIdEnum } from 'vovk/internal';
-import V3SchemaService from '../../../docs/src/modules/schema/v3-schema-service.ts';
+import { V3SchemaService } from '../../../docs/src/modules/schema/v3-schema-service.ts';
 
 const schemaDir = path.join(import.meta.dirname, '../../.vovk-schema');
 

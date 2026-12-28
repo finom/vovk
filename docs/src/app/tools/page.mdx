@@ -15,7 +15,7 @@ A tool comes from a [procedure](/procedure) or an RPC method that has an operati
 ```ts showLineNumbers copy filename="src/lib/tools.ts"
 import { deriveTools } from 'vovk';
 import { TaskRPC, PetstoreAPI } from '@/client';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -35,8 +35,9 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
 - `description: string{:ts}`: the `summary` and `description` of the OpenAPI operation, joined. `x-tool.description` overrides it (see below).
 - `inputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: one Standard Schema that merges the procedure's `body`, `query` and `params`, when there are any.
 - `outputSchema?: StandardSchemaV1 & StandardJSONSchemaV1{:ts}`: the procedure's `output` schema, when there is one.
-- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it.
-- `execute: (input: unknown) => Promise<unknown>{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
+- `meta?: Record<string, unknown>{:ts}`: static data about the tool, copied as is from `x-tool.meta` (see below). The code that uses the tools reads it; the LLM never gets it. It's a part of the schema, so it's public.
+- `serverMeta?: Record<string, unknown>{:ts}`: what the decorators of the procedure returned from [`serverMeta`](/decorator#server-meta). The procedure reads the same data with `req.vovk.meta()`. It's never in the schema, so tools from RPC modules and mixins have none. This field is an addition to `StandardToolV0`.
+- `execute: (input: unknown) => Promise<unknown>{:ts}`: runs the tool with the model's `{ body, query, params }`. The type takes `unknown`, as the model wrote it; the procedure validates it. A part that the procedure has no schema for is dropped, so its decorators and handler never get it. For RPC modules, it sends an HTTP request. For controllers, it calls the `fn` method, which runs in the current context without HTTP. A [JSON Lines](/jsonlines) result, from a generator or a `JSONLinesResponder`, reaches the model as the array of its items.
 
 > `inputSchema` validates the `{ body, query, params }` envelope itself, and leaves each slot's value to your original library schema (Zod, Valibot, ArkType). For RPC modules and OpenAPI mixins, it's rebuilt from the generated JSON Schemas, so it checks only the envelope, and the values are validated when the tool runs.
 
@@ -53,7 +54,9 @@ The function returns an array of tools. Each tool satisfies the `StandardToolV0`
   - `ToModelOutput.RAW`: the result as the procedure gives it, and a failed call throws its error after `onError`. For callers that need the throw, such as [**uicast**](/uicast).
 
   A formatter that returns an `Error` for a failed call makes the tool throw it.
-- `meta?: Record<string, unknown>{:ts}`: optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](/req-vovk#meta). A controller procedure merges it with its own meta as usual. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](/mixins) don't get it, since their hosts are third parties.
+
+  In production, the built-in formatters give the model "Internal server error" for an error that is no `HttpException`, and for a call that got no response, such as a failed `fetch` of an RPC module. `onError` gets the original error.
+- `meta?: Record<string, unknown>{:ts}`: optional metadata for each controller or RPC method. The back end reads it with [req.vovk.meta](/req-vovk#meta). A controller procedure gets it together with its [server meta](/decorator#server-meta): on a shared key the server meta wins. An RPC method gets it under the `xMetaHeader` key. [OpenAPI mixins](/mixins) don't get it, since their hosts are third parties.
 
 ## Custom Operation Attributes with `x-tool` or `@operation.tool` Decorator
 
@@ -64,7 +67,7 @@ import { z } from 'zod';
 import { prefix, get, operation, procedure } from 'vovk';
 
 @prefix('user')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Get user by ID',
     description: 'Retrieves a user by their unique ID.',
@@ -88,7 +91,7 @@ import { z } from 'zod';
 import { prefix, get, operation, procedure } from 'vovk';
 
 @prefix('user')
-export default class UserController {
+export class UserController {
   @operation.tool({
     title: 'Get user by ID',
     name: 'get_user_by_id',
@@ -125,7 +128,7 @@ To include only some procedures of a module, besides the `hidden` attribute, use
 import { deriveTools } from 'vovk';
 import { PostRPC } from '@/client';
 import { pick, omit } from 'lodash';
-import UserController from '../user/user-controller';
+import { UserController } from '../user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -136,6 +139,24 @@ const tools = deriveTools({
 ```
 
 The resulting `tools` include `createPost` and `getPost` from `PostRPC`, and all methods of `UserController` except `deleteUser`.
+
+### Filtering Tools by Server Meta
+
+A person's assistant should get only the tools that person may call. With an `authGuard` that puts its permissions into [`serverMeta`](/decorator#server-meta), filter the tools by it:
+
+```ts showLineNumbers copy filename="src/lib/get-user-tools.ts" {7,8}
+import { deriveTools } from 'vovk';
+import { UserController } from '@/modules/user/user-controller';
+import type { Permission, User } from '@/types';
+
+export const getUserTools = (user: User) =>
+  deriveTools({ modules: { UserController } }).filter(({ serverMeta }) => {
+    const permissions = (serverMeta?.permissions ?? []) as Permission[];
+    return permissions.every((permission) => user.permissions.includes(permission));
+  });
+```
+
+The guard still checks each call. Pick the fields to send when you pass tools to a browser, because a whole tool object has `serverMeta` in it.
 
 ### Authorizing API Calls
 
@@ -169,7 +190,7 @@ Derived tools follow the standard-tool convention. So you can create standalone 
 import { deriveTools } from 'vovk';
 import { standardTool } from 'standard-tool';
 import { z } from 'zod';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const sumNumbers = standardTool({
   name: 'sum_numbers',
@@ -214,10 +235,10 @@ import {
 } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
-import UserController from '@/modules/user/user-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @post('tools')
   static async functionCalling(req: VovkRequest<{ messages: UIMessage[] }>) {
     const { messages } = await req.json();

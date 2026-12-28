@@ -390,6 +390,9 @@ export class VovkDev {
       );
 
       await Promise.all(affectedSegments.map((segment) => this.#requestSchemaAfterChange(segment.segmentName)));
+      // the file may also hold a schema or a parent class that other segments use
+      const otherSegments = this.#segments.filter((segment) => !affectedSegments.includes(segment));
+      await Promise.all(otherSegments.map((segment) => this.#requestSchemaNow(segment.segmentName)));
       return;
     }
 

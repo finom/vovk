@@ -31,7 +31,7 @@ const time = async (request: () => Promise<Response>, status: number) => {
 
 const result = {
   get: await time(() => GET(req, params([lastController[size]])), 200),
-  post: await time(() => POST(req, params([lastController[size], "1"])), 200),
+  post: await time(() => POST(req, params([lastController[size], "1"])), 201),
   noRoute: await time(() => GET(req, params(["no", "such", "path"])), 404),
 };
 console.log(JSON.stringify(result));

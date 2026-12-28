@@ -12,10 +12,13 @@ import { openai } from '@ai-sdk/openai';
 
 const LIMIT = 5;
 const MAX_MESSAGES = 20;
-const MAX_LENGTH = 10_000;
+const MAX_LENGTH = 2_000;
+// an answer comes back with the history, and it can be longer than a question
+const MAX_ANSWER_LENGTH = 10_000;
+const MAX_OUTPUT_TOKENS = 2_000;
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @operation({
     summary: 'Vercel AI SDK',
     description:
@@ -46,7 +49,11 @@ export default class AiSdkController {
       throw new HttpException(HttpStatus.BAD_REQUEST, `You can only send ${LIMIT} messages at a time`);
     }
 
-    if (messages.some(({ parts }) => parts.some(({ text }) => text.length > MAX_LENGTH))) {
+    if (
+      messages.some(({ role, parts }) =>
+        parts.some(({ text }) => text.length > (role === 'user' ? MAX_LENGTH : MAX_ANSWER_LENGTH))
+      )
+    ) {
       throw new HttpException(HttpStatus.BAD_REQUEST, `A message can be ${MAX_LENGTH} characters at most`);
     }
 
@@ -54,6 +61,8 @@ export default class AiSdkController {
       model: openai('gpt-5-nano'),
       instructions: 'You are a helpful assistant.',
       messages: await convertToModelMessages(messages),
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      abortSignal: req.signal, // stops the model when the client disconnects
     });
 
     return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });

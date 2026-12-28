@@ -160,7 +160,8 @@ export const createRPC = <T, OPTS extends Record<string, KnownAny> = VovkFetcher
     // an OpenAPI mixin sends its query and form body in the styles its document declares
     const styled = getStyledSerializers(handlerSchema);
     const getURL = ({ apiRoot, params, query }: { apiRoot?: string; params?: unknown; query?: unknown } = {}) => {
-      apiRoot = apiRoot ?? originalApiRoot;
+      // an operation of an OpenAPI mixin may have a server of its own
+      apiRoot = apiRoot ?? (handlerSchema.misc?.apiRoot as string | undefined) ?? originalApiRoot;
       // a root without a host is a path on the current origin, so "api" must not become the protocol-relative "//api"
       const hasHost = /^([a-z][a-z\d+.-]*:)?\/\//i.test(apiRoot);
       const endpoint = [

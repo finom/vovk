@@ -25,6 +25,8 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
   exposeValidation: true,
   emitSchema: true,
   controllers,
+  // sends the cause, which the TypeScript, Python and Rust clients read from the default error body
+  errorFormat: { format: (error) => ({ ...error.toJSON(), cause: error.cause }) },
   onError: (err, req) => {
     console.log('onError', err.message, req.url);
   },

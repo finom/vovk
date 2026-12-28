@@ -44,10 +44,10 @@ A controller is a class of procedures. A procedure validates its input and outpu
 // src/modules/user/user-controller.ts
 import { get, HttpException, HttpStatus, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({ summary: 'Get a user' })
   @get('{id}')
   static getUser = procedure({
@@ -66,7 +66,7 @@ A segment is a Next.js catch-all route that serves the controllers:
 ```ts
 // src/app/api/[[...vovk]]/route.ts
 import { initSegment } from 'vovk';
-import UserController from '../../../modules/user/user-controller';
+import { UserController } from '../../../modules/user/user-controller';
 
 const controllers = { UserRPC: UserController };
 export type Controllers = typeof controllers;

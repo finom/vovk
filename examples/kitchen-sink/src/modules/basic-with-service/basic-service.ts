@@ -1,4 +1,4 @@
-export default class BasicService {
+export class BasicService {
   static getHello() {
     return { greeting: 'Hello world from a service!' };
   }

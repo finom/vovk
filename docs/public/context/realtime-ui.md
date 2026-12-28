@@ -4,8 +4,8 @@ description: "Walkthrough of the Realtime Kanban example app — a live-updating
 see_also:
   label: "Vovk.ts Docs Context"
   url: https://vovk.dev/context/docs.md
-chars: 108943
-est_tokens: 27236
+chars: 109597
+est_tokens: 27400
 ---
 
 Page: https://vovk.dev/realtime-ui
@@ -109,10 +109,11 @@ The variables in `.env`:
 Optional variables:
 
 - `PASSWORD`: password protection for the app's pages and API. It doesn't cover the MCP server or the Telegram webhook, which have their own keys below. See the [Authentication](./authentication) article.
-- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
-- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key. See the [MCP](./mcp) article.
+- `SESSION_SECRET`: the key that signs the session cookie. Set it whenever you set `PASSWORD`. Without it, the app fails with an error that names the variable. Generate one with `openssl rand -base64 32`.
+- `MCP_ACCESS_KEY`: an authorization key for the MCP server, sent in the `Authorization: Bearer your_key` header. If it isn't set, the MCP server answers `401`. See the [MCP](./mcp) article.
 - `TELEGRAM_BOT_TOKEN`: turns on the Telegram bot. See the [Telegram Integration](./telegram) article.
 - `TELEGRAM_WEBHOOK_SECRET`: the secret Telegram sends with each webhook call. The webhook answers only when both Telegram variables are set.
+- `TELEGRAM_ALLOWED_CHAT_IDS`: the chat ids the bot serves, separated by commas. Without it the bot serves no chat.
 
 ---
 
@@ -132,11 +133,11 @@ Add `OPENAI_API_KEY` to the project's environment variables. The integrations cr
 
 A `PASSWORD` variable is also recommended. It adds free password protection to the app's pages and API, with any value you choose. It doesn't cover the MCP server or the Telegram webhook.
 
-With `PASSWORD`, also add `SESSION_SECRET`, the key that signs the session cookie. Without it, the app uses a default key from the public repository. Generate one with `openssl rand -base64 32`.
+With `PASSWORD`, also add `SESSION_SECRET`, the key that signs the session cookie. Without it, the app fails with an error that names the variable. Generate one with `openssl rand -base64 32`.
 
-To protect the MCP server, add `MCP_ACCESS_KEY`. Clients then send the key in the `?mcp_access_key=your_key` query parameter. If it isn't set, the MCP server needs no key.
+To use the MCP server, add `MCP_ACCESS_KEY`. Clients send the key in the `Authorization: Bearer your_key` header. If it isn't set, the MCP server answers `401`.
 
-For the Telegram bot, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`. The webhook answers only when both are set. See the [Telegram integration](./telegram) article.
+For the Telegram bot, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`. The webhook answers only when both are set. Add `TELEGRAM_ALLOWED_CHAT_IDS` with the chat ids the bot serves. See the [Telegram integration](./telegram) article.
 
 If something doesn't work, compare your variables with the [.env.template](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/.env.template) file.
 
@@ -629,7 +630,7 @@ Page: https://vovk.dev/realtime-ui/database
 
 [Application state normalization](./state) extracts entities from server responses by their `entityType` and `id` properties. So each table in the database has an `entityType` column with a fixed value: the entity type.
 
-The database has two tables: `User` and `Task`. The `EntityType` enum sets the `entityType` column to `user` or `task`: the entity name in lowercase, singular. In each table this column has a default value.
+The database has two tables: `User` and `Task`. The `EntityType` enum sets the `entityType` column to `user` or `task`: the entity name in camelCase, singular (like `blogPost`). In each table this column has a default value.
 
 [prisma-zod-generator](https://www.npmjs.com/package/prisma-zod-generator?activeTab=readme) generates Zod schemas from the Prisma models, so you don't write them by hand and the server code stays short.
 
@@ -786,10 +787,10 @@ import { del, get, operation, post, prefix, procedure, put } from 'vovk';
 import { z } from 'zod';
 import { BASE_FIELDS } from '@/constants';
 import { sessionGuard } from '@/decorators/session-guard';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation.tool({
     hidden: true,
   })
@@ -870,12 +871,12 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import TaskService from '../task/task-service';
-import type UserController from './user-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import { TaskService } from '../task/task-service';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static getUsers = () =>
     DatabaseService.prisma.user.findMany() as Promise<UserType[]>;
 
@@ -953,10 +954,10 @@ import { del, get, operation, post, prefix, procedure, put } from 'vovk';
 import { z } from 'zod';
 import { BASE_FIELDS } from '@/constants';
 import { sessionGuard } from '@/decorators/session-guard';
-import TaskService from './task-service';
+import { TaskService } from './task-service';
 
 @prefix('tasks')
-export default class TaskController {
+export class TaskController {
   @operation.tool({
     hidden: true,
   })
@@ -1048,11 +1049,11 @@ import { EntityType } from '@prisma/client';
 import type { TaskType } from '@schemas/models/Task.schema';
 import type { UserType } from '@schemas/models/User.schema';
 import type { VovkBody, VovkOutput, VovkParams } from 'vovk';
-import DatabaseService from '../database/database-service';
-import EmbeddingService from '../embedding/embedding-service';
-import type TaskController from './task-controller';
+import { DatabaseService } from '../database/database-service';
+import { EmbeddingService } from '../embedding/embedding-service';
+import type { TaskController } from './task-controller';
 
-export default class TaskService {
+export class TaskService {
   static getTasks = () =>
     DatabaseService.prisma.task.findMany() as Promise<TaskType[]>;
 
@@ -1134,9 +1135,9 @@ import type { UserType } from '@schemas/models/User.schema';
 import { embed } from 'ai';
 import { capitalize, omit } from 'lodash';
 import { BASE_KEYS } from '@/constants';
-import DatabaseService from '../database/database-service';
+import { DatabaseService } from '../database/database-service';
 
-export default class EmbeddingService {
+export class EmbeddingService {
   static async generateEmbedding(value: string): Promise<number[]> {
     const { embedding } = await embed({
       model: openai.embeddingModel('text-embedding-3-small'),
@@ -1253,17 +1254,18 @@ The app uses [Prisma](https://www.prisma.io/) as its ORM, so [Prisma Extensions]
 > - Every write operation must select the `updatedAt` field, or change detection fails.
 > - To keep it simple, the only supported write operations are `create`, `update`, `upsert`, and `delete`. Read operations such as `find...` and `count` pass through unchanged and record no change. More complex operations need extra handling.
 
-```ts showLineNumbers copy filename="src/modules/database/database-service.ts" source="examples/realtime-kanban" {24,133}
+```ts showLineNumbers copy filename="src/modules/database/database-service.ts" source="examples/realtime-kanban" {25,134}
 import { PrismaNeon } from '@prisma/adapter-neon';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { HttpException, HttpStatus } from 'vovk';
 import type { BaseEntity } from '@/types';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
 import './neon-local'; // Setup Neon for local development
 
-export default class DatabaseService {
+export class DatabaseService {
   static get prisma() {
     DatabaseService.#prisma ??= DatabaseService.getClient();
     return DatabaseService.#prisma;
@@ -1453,7 +1455,7 @@ export type DBChange = {
   type: 'create' | 'update' | 'delete';
 };
 
-export default class DatabaseEventsService {
+export class DatabaseEventsService {
   public static readonly DB_KEY = 'db_updates';
 
   private static readonly INTERVAL = 1_000;
@@ -1540,13 +1542,14 @@ With the change entries in Redis and the emitter in place, a polling procedure c
 ```ts showLineNumbers copy filename="src/modules/database/database-poll-service.ts" source="examples/realtime-kanban"
 import { forEach, groupBy } from 'lodash';
 import type { JSONLinesResponder, VovkIteration } from 'vovk';
-import DatabaseEventsService, {
+import {
+  DatabaseEventsService,
   type DBChange,
 } from './database-events-service';
-import type DatabasePollController from './database-poll-controller';
-import DatabaseService from './database-service';
+import type { DatabasePollController } from './database-poll-controller';
+import { DatabaseService } from './database-service';
 
-export default class PollService {
+export class DatabasePollService {
   static poll(
     responder: JSONLinesResponder<
       VovkIteration<typeof DatabasePollController.poll>
@@ -1634,10 +1637,10 @@ import {
 } from 'vovk';
 import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
-import DatabasePollService from './database-poll-service';
+import { DatabasePollService } from './database-poll-service';
 
 @prefix('poll')
-export default class DatabasePollController {
+export class DatabasePollController {
   @get()
   @sessionGuard()
   static poll = procedure({
@@ -1760,7 +1763,7 @@ Page: https://vovk.dev/realtime-ui/authentication
 
 # Basic Authentication and Authorization for Password Protection
 
-The app has simple authentication with an optional `PASSWORD` in the `.env` file. When the user enters the password, the app creates a session cookie that authorizes the next requests. The session's `userId` is a hash of the password, so changing the `PASSWORD` variable in production ends all sessions.
+The app has simple authentication with an optional `PASSWORD` in the `.env` file. When the user enters the password, the app creates a session cookie that authorizes the next requests. To end all sessions in production, change the `SESSION_SECRET` variable, which signs the cookies: a new `PASSWORD` alone leaves the open sessions working for up to 7 days.
 
 The flow is a simpler version of the one in the official [Next.js authentication documentation](https://nextjs.org/docs/app/guides/authentication). A [login page](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/app/login/page.tsx) has a form that calls a [login server action](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/app/actions/auth.ts). [src/lib/session.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/lib/session.ts) creates the session, and [src/lib/dal.ts](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/lib/dal.ts) is the Data Access Layer (DAL).
 
@@ -1854,11 +1857,11 @@ import {
 import { z } from 'zod';
 import { deriveTools, operation, post, prefix, type VovkRequest } from 'vovk';
 import { sessionGuard } from '@/decorators/session-guard';
-import TaskController from '../task/task-controller';
-import UserController from '../user/user-controller';
+import { TaskController } from '../task/task-controller';
+import { UserController } from '../user/user-controller';
 
 @prefix('ai-sdk')
-export default class AiSdkController {
+export class AiSdkController {
   @operation({
     summary: 'Function Calling',
     description:
@@ -2028,7 +2031,7 @@ import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
 
 @prefix('realtime')
-export default class RealtimeController {
+export class RealtimeController {
   @post('session')
   @sessionGuard()
   static session = procedure({
@@ -2058,6 +2061,7 @@ export default class RealtimeController {
         },
         body: fd,
       });
+      if (!r.ok) throw new Error(`OpenAI answered ${r.status}`);
       // Send back the SDP we received from the OpenAI REST API
       const sdp = await r.text();
       return { sdp };
@@ -2416,11 +2420,12 @@ Video: https://vovk.dev/video/kanban_mcp.mp4
 
 The `deriveTools` function from the `vovk` package derives the server's tools from the controllers. See [Deriving AI Tools](https://vovk.dev/tools).
 
-```ts filename="src/app/api/mcp/route.ts" source="examples/realtime-kanban" {6}
+```ts filename="src/app/api/mcp/route.ts" source="examples/realtime-kanban" {7}
+import { timingSafeEqual } from 'node:crypto';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { deriveTools, ToModelOutput } from 'vovk';
-import TaskController from '@/modules/task/task-controller';
-import UserController from '@/modules/user/user-controller';
+import { TaskController } from '@/modules/task/task-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 const tools = deriveTools({
   modules: {
@@ -2442,10 +2447,16 @@ const handler = createMcpHandler(() => {
 
 const authorizedHandler = (req: Request) => {
   const { MCP_ACCESS_KEY } = process.env;
-  const accessKey = new URL(req.url).searchParams.get('mcp_access_key');
-  if (MCP_ACCESS_KEY && accessKey !== MCP_ACCESS_KEY) {
+  const given = Buffer.from(req.headers.get('authorization') ?? '');
+  const expected = Buffer.from(`Bearer ${MCP_ACCESS_KEY}`);
+  // without MCP_ACCESS_KEY the server answers nobody
+  if (
+    !MCP_ACCESS_KEY ||
+    given.length !== expected.length ||
+    !timingSafeEqual(given, expected)
+  ) {
     return new Response(
-      'Unable to authorize the MCP request: mcp_access_key query parameter is invalid',
+      'Unable to authorize the MCP request: send "Authorization: Bearer <MCP_ACCESS_KEY>"',
       { status: 401 },
     );
   }
@@ -2457,9 +2468,9 @@ export { authorizedHandler as GET, authorizedHandler as POST };
 ```
 *[The code above is fetched from GitHub repository.](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/app/api/mcp/route.ts)*
 
-For simple protection, the server authorizes requests by the `mcp_access_key` query parameter. When the `MCP_ACCESS_KEY` environment variable is set, the parameter must match it.
+For simple protection, the server authorizes requests by the `Authorization: Bearer your_access_key` header. The key must match the `MCP_ACCESS_KEY` environment variable. When the variable isn't set, the server answers `401` to every request.
 
-The MCP server runs at the `/api/mcp` endpoint. MCP clients connect to `http://localhost:3000/api/mcp?mcp_access_key=your_access_key`. Replace `your_access_key` with your key, and `localhost` with your server address if needed.
+The MCP server runs at the `/api/mcp` endpoint. MCP clients connect to `http://localhost:3000/api/mcp` and send the header. Replace `your_access_key` with your key, and `localhost` with your server address if needed.
 
 ## Running the MCP Inspector Locally
 
@@ -2545,7 +2556,7 @@ A new segment, `bots`, holds the `TelegramController` under the `TelegramBot` ke
 
 ```ts showLineNumbers copy filename="src/app/api/bots/[[...vovk]]/route.ts" source="examples/realtime-kanban" {12}
 import { initSegment } from 'vovk';
-import TelegramController from '../../../../modules/telegram/telegram-controller';
+import { TelegramController } from '../../../../modules/telegram/telegram-controller';
 
 const controllers = {
   TelegramBot: TelegramController,
@@ -2566,10 +2577,10 @@ The `TelegramController` class has a single `handle` procedure. It serves the `/
 ```ts showLineNumbers copy filename="src/modules/telegram/telegram-controller.ts" source="examples/realtime-kanban" {7-9}
 import { post, prefix } from 'vovk';
 import { telegramGuard } from '@/decorators/telegram-guard';
-import TelegramService from './telegram-service';
+import { TelegramService } from './telegram-service';
 
 @prefix('telegram')
-export default class TelegramController {
+export class TelegramController {
   @post('bot')
   @telegramGuard()
   static handle = TelegramService.handle.bind(TelegramService);
@@ -2577,7 +2588,7 @@ export default class TelegramController {
 ```
 *[The code above is fetched from GitHub repository.](https://github.com/finom/vovk/blob/main/examples/realtime-kanban/src/modules/telegram/telegram-controller.ts)*
 
-The app's `PASSWORD` doesn't cover this endpoint, because Telegram sends no session cookie. The `telegramGuard` decorator checks the `X-Telegram-Bot-Api-Secret-Token` header instead. The endpoint answers `404` until both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and `401` to a request whose header doesn't hold the secret.
+The app's `PASSWORD` doesn't cover this endpoint, because Telegram sends no session cookie. The `telegramGuard` decorator checks the `X-Telegram-Bot-Api-Secret-Token` header instead. The endpoint answers `404` until both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` are set, and `401` to a request whose header doesn't hold the secret. The bot serves only the chats whose ids are in `TELEGRAM_ALLOWED_CHAT_IDS`, separated by commas.
 
 ```ts showLineNumbers copy filename="src/decorators/telegram-guard.ts" source="examples/realtime-kanban" {11,14}
 import { timingSafeEqual } from 'node:crypto';
@@ -2615,7 +2626,7 @@ The `TelegramService` class holds the main logic: it handles incoming messages, 
 
 ```ts showLineNumbers copy filename="src/modules/telegram/telegram-service.ts" {12}
 // ...
-export default class TelegramService {
+export class TelegramService {
   // ...
   private static async generateAIResponse(
     chatId: number,
