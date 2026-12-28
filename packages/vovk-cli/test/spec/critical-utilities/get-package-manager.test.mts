@@ -9,15 +9,16 @@ import { createProject } from '../../lib/minimal-project.mts';
 // outside this repository, which is a monorepo with a lockfile of its own
 const tmpDir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'vovk-get-package-manager-'));
 
-after(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
-});
-
 // only the fields getPackageManager reads
 const asPkgJson = (packageManager?: string) =>
   ({ content: { name: 'test', packageManager } }) as unknown as Parameters<typeof getPackageManager>[0]['pkgJson'];
 
 await describe('getPackageManager', async () => {
+  // a hook of the file runs after its first describe
+  after(async () => {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
   await it('Reads a known package manager from package.json', async () => {
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson('pnpm@8.6.0') }), 'pnpm');
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson('yarn@3.6.0+sha512.abc') }), 'yarn');

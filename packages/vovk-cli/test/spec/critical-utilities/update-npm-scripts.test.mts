@@ -10,10 +10,6 @@ import { createProject } from '../../lib/minimal-project.mts';
 // outside this repository, which is a monorepo with a package manager of its own
 const projectDir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'vovk-update-npm-scripts-'));
 
-after(async () => {
-  await fs.rm(projectDir, { recursive: true, force: true });
-});
-
 // only the fields getDevScript reads
 const withDevScript = (dev: string) =>
   ({ content: { name: 'app', scripts: { dev } } }) as unknown as Parameters<typeof getDevScript>[0];
@@ -102,6 +98,11 @@ await describe('getDevScript', async () => {
 });
 
 await describe('updateNPMScripts', async () => {
+  // a hook of the file runs after its first describe
+  after(async () => {
+    await fs.rm(projectDir, { recursive: true, force: true });
+  });
+
   await it('Chains vovk onto an existing prebuild and bundle script', async () => {
     const scripts = await updateScripts({ build: 'next build', prebuild: 'prisma generate', bundle: 'tsup' });
 
