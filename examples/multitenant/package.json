@@ -16,7 +16,7 @@
     "react-dom": "^19.3.1",
     "react-loading-skeleton": "^3.5.0",
     "vovk": "^4.4.2",
-    "vovk-ajv": "^0.3.2",
+    "vovk-ajv": "^0.3.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
