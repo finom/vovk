@@ -85,7 +85,7 @@ export class Init {
     }
 
     if (bundle) {
-      const TSDOWN_VERSION = '0.23.0';
+      const TSDOWN_VERSION = '0.23.11';
       devDependencies.push(`tsdown@${TSDOWN_VERSION}`);
     }
 

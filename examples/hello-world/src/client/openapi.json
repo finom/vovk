@@ -102,7 +102,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "Response object",
             "content": {
               "application/json": {

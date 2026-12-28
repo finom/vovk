@@ -33,4 +33,15 @@ pub mod test_common {
         assert_eq!(error.message(), "This is an error");
         assert_eq!(error.cause(), Some(&serde_json::json!({"theCause": "This is the cause"})));
     }
+
+    // the procedure declares no body schema, so the plain function sends none and the _json one takes any JSON
+    #[tokio::test]
+    async fn test_body_without_a_schema() {
+        let params = std::collections::HashMap::from([("hello".to_string(), "world".to_string())]);
+        let body = serde_json::json!({"isBody": true});
+        let data = common_controller_rpc::post_with_all_json(body.clone(), (), params, None, None, false).await.unwrap();
+
+        assert_eq!(data["body"], body);
+        assert_eq!(data["params"], serde_json::json!({"hello": "world"}));
+    }
 }

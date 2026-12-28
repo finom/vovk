@@ -2,7 +2,7 @@ import type { JSONSchema7 } from 'json-schema';
 
 const VERSION = '3';
 
-export default class V3SchemaService {
+export class V3SchemaService {
   static getSegmentDefinition(): JSONSchema7 {
     const validationAnyOf = [
       { $ref: 'https://json-schema.org/draft-07/schema' },

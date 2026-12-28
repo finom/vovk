@@ -11,6 +11,12 @@ export default class RuntimeSweepController {
     body: z.object({ to: z.string(), amount: z.number() }),
   }).handle(async (req) => ({ executed: await req.vovk.body() }));
 
+  @post('limited')
+  static limited = procedure({
+    body: z.object({ text: z.string() }),
+    maxBodySize: 100_000,
+  }).handle(async (req) => ({ length: (await req.vovk.body()).text.length }));
+
   @post('form')
   static form = procedure({
     contentType: 'multipart/form-data',

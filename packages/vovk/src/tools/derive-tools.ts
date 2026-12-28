@@ -2,10 +2,11 @@ import { readableStreamToAsyncIterable } from '../client/default-stream-handler.
 import { getOwn } from '../core/get-served-handlers.js';
 import { HttpException } from '../core/http-exception.js';
 import { JSONLinesResponder } from '../core/json-lines-responder.js';
+import { reattachMixinDefs } from '../openapi/openapi-to-vovk-schema/apply-components-schemas.js';
 import type { VovkController, VovkHandlerSchema, VovkSegmentSchema } from '../types/core.js';
 import type { VovkRequest } from '../types/request.js';
 import type { StandardToolV0 } from '../types/standard-tool.js';
-import type { ToModelOutputFn } from '../types/tools.js';
+import type { ToModelOutputFn, VovkDerivedTool } from '../types/tools.js';
 import type { CombinedSpec } from '../types/validation.js';
 import {
   jsonSchemasObjectToSingleJSONSchemaOnlySpec,
@@ -13,7 +14,7 @@ import {
 } from '../validation/json-schema-only-spec.js';
 import type { procedure } from '../validation/procedure.js';
 import { validationSchemasObjectToSingleValidationSchema } from '../validation/validation-schemas-object-to-single-validation-schema.js';
-import { responseErrorMessage } from './to-model-error-message.js';
+import { markControllerTool, responseErrorMessage } from './to-model-error-message.js';
 import { ToModelOutput } from './to-model-output.js';
 import type { DefaultModelOutput } from './to-model-output-default.js';
 
@@ -21,7 +22,8 @@ type Handler = ((...args: unknown[]) => unknown) & {
   fn?: (input: unknown) => [unknown, Pick<VovkRequest, 'vovk'> | null];
   isRPC?: boolean;
   schema?: VovkHandlerSchema;
-  segmentSchema?: Pick<VovkSegmentSchema, 'segmentType'>;
+  _serverMeta?: Record<string, unknown>;
+  segmentSchema?: VovkSegmentSchema;
   definition?: Parameters<typeof procedure>[0];
 };
 
@@ -32,6 +34,7 @@ type CallerInput<TOutput, TFormattedOutput> = {
   params: unknown;
   schema: VovkHandlerSchema | undefined;
   meta: Record<string, unknown> | undefined;
+  serverMeta: Record<string, unknown> | undefined;
   handlerName: string;
   moduleName: string;
   toModelOutput: ToModelOutputFn<unknown, TOutput, TFormattedOutput>;
@@ -75,8 +78,23 @@ const isCallable = (handler: Handler | undefined) => !!handler?.isRPC || typeof 
 const getHandlerSchema = (module: object, handlerName: string, handler: Handler) =>
   getOwn(module as VovkController, '_handlers')?.[handlerName] ?? handler.schema;
 
+// taken from where the schema is taken
+const getServerMeta = (module: object, handlerName: string, handler: Handler) =>
+  getOwn(module as VovkController, '_handlers')?.[handlerName]
+    ? getOwn(module as VovkController, '_handlersMetadata')?.[handlerName]?.serverMeta
+    : handler._serverMeta;
+
 async function caller<TOutput, TFormattedOutput>(
-  { handler, handlerName, body, query, params, meta, toModelOutput }: CallerInput<TOutput, TFormattedOutput>,
+  {
+    handler,
+    handlerName,
+    body,
+    query,
+    params,
+    meta,
+    serverMeta,
+    toModelOutput,
+  }: CallerInput<TOutput, TFormattedOutput>,
   tool: StandardToolV0<unknown, TOutput, TFormattedOutput>
 ): Promise<[TFormattedOutput, Pick<VovkRequest, 'vovk'> | null, Error | null]> {
   try {
@@ -92,11 +110,14 @@ async function caller<TOutput, TFormattedOutput>(
         meta: handler.segmentSchema?.segmentType === 'mixin' ? undefined : meta,
       });
     } else if (handler.fn) {
+      const { definition } = handler;
       [result, req] = await handler.fn({
-        body,
-        query,
-        params,
-        meta,
+        // the model made the input up: a part with no schema stays out, as nothing checks it
+        body: definition?.body && body,
+        query: definition?.query && query,
+        params: definition?.params && params,
+        // a member shared with a parent class has the parent's fn(), which doesn't know what this class adds
+        meta: { ...meta, ...serverMeta },
         transform: (result: unknown, req: unknown) => [result, req],
       });
     } else {
@@ -154,7 +175,7 @@ const makeTool = <TOutput, TFormattedOutput>({
     tool: StandardToolV0<unknown, TOutput, TFormattedOutput>,
     req: Pick<VovkRequest, 'vovk'> | null
   ) => void;
-}): StandardToolV0<unknown, TOutput, TFormattedOutput> => {
+}): VovkDerivedTool<TOutput, TFormattedOutput> => {
   if (!module) {
     throw new Error(`Module "${moduleName}" not found.`);
   }
@@ -164,6 +185,7 @@ const makeTool = <TOutput, TFormattedOutput>({
     throw new Error(`Handler "${handlerName}" not found in module "${moduleName}".`);
   }
   const schema = getHandlerSchema(module, handlerName, handler);
+  const serverMeta = getServerMeta(module, handlerName, handler);
   const { definition } = handler;
 
   const name = toToolName(schema?.operationObject?.['x-tool']?.name ?? `${moduleName}_${handlerName}`);
@@ -184,9 +206,14 @@ const makeTool = <TOutput, TFormattedOutput>({
             params: schema?.validation?.params,
           },
         });
+  const { segmentSchema } = handler;
+  const output = schema?.validation?.output;
   const outputSchema =
     definition?.output ??
-    (schema?.validation?.output ? jsonSchemaToJSONSchemaOnlySpec({ jsonSchema: schema.validation.output }) : undefined);
+    (output
+      ? // the output of a mixin refers to the components its segment keeps
+        jsonSchemaToJSONSchemaOnlySpec(() => (segmentSchema && reattachMixinDefs(output, segmentSchema)) ?? output)
+      : undefined);
 
   // the input is untrusted, as the model wrote it: the procedure validates it
   const execute = async (input: unknown): Promise<TFormattedOutput> => {
@@ -203,6 +230,7 @@ const makeTool = <TOutput, TFormattedOutput>({
       query,
       params,
       meta,
+      serverMeta,
       handlerName,
       moduleName,
       toModelOutput,
@@ -218,7 +246,7 @@ const makeTool = <TOutput, TFormattedOutput>({
 
     return result;
   };
-  const tool: StandardToolV0<unknown, TOutput, TFormattedOutput> = {
+  const tool: VovkDerivedTool<TOutput, TFormattedOutput> = {
     execute,
     name,
     inputSchema,
@@ -226,6 +254,8 @@ const makeTool = <TOutput, TFormattedOutput>({
     title: schema?.operationObject?.['x-tool']?.title ?? schema?.operationObject?.summary,
     // static tool data from @operation.tool({ meta }), not the runtime `meta` handed to handlers
     meta: schema?.operationObject?.['x-tool']?.meta,
+    // from the serverMeta of createDecorator, never in the schema
+    serverMeta,
     description:
       schema?.operationObject?.['x-tool']?.description ??
       ([schema?.operationObject?.summary ?? '', schema?.operationObject?.description ?? '']
@@ -233,6 +263,7 @@ const makeTool = <TOutput, TFormattedOutput>({
         .join('\n') ||
         handlerName),
   };
+  if (!handler.isRPC) markControllerTool(tool);
 
   return tool;
 };
@@ -276,13 +307,13 @@ export function deriveTools<TOutput = unknown, TFormattedOutput = DefaultModelOu
   options: DeriveToolsBaseOptions & {
     toModelOutput?: never;
   }
-): StandardToolV0<unknown, TOutput, TFormattedOutput>[];
+): VovkDerivedTool<TOutput, TFormattedOutput>[];
 
 export function deriveTools<TOutput = unknown, TFormattedOutput = unknown>(
   options: DeriveToolsBaseOptions & {
     toModelOutput: ToModelOutputFn<unknown, TOutput, TFormattedOutput>;
   }
-): StandardToolV0<unknown, TOutput, TFormattedOutput>[];
+): VovkDerivedTool<TOutput, TFormattedOutput>[];
 
 export function deriveTools<TOutput = unknown, TFormattedOutput = unknown>(options: {
   modules: Record<string, object>;
@@ -298,7 +329,7 @@ export function deriveTools<TOutput = unknown, TFormattedOutput = unknown>(optio
     tool: StandardToolV0<unknown, TOutput, TFormattedOutput>,
     req: Pick<VovkRequest, 'vovk'> | null
   ) => void;
-}): StandardToolV0<unknown, TOutput, TFormattedOutput>[] {
+}): VovkDerivedTool<TOutput, TFormattedOutput>[] {
   const {
     modules,
     meta,

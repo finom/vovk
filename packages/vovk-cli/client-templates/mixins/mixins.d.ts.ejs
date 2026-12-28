@@ -41,7 +41,7 @@ export namespace Types {
           <% for (const [handlerName, handlerSchema] of Object.entries(controllerSchema.handlers)) { %>
             <% const { body, query, params, output, iteration } = handlerSchema.validation ?? {};
             // a form, text or binary body has the type vovk gives it
-            const isJSONBody = (body?.['x-contentType'] ?? ['application/json']).every((contentType) => contentType === 'application/json'); %>
+            const isJSONBody = (body?.['x-contentType'] ?? ['application/json']).every((contentType) => contentType === 'application/json' || contentType.endsWith('+json')); %>
             export namespace <%= handlerNamespaces.get(controllerSchema).get(handlerName) %> {
               <%- t.compileJSONSchemaToTypeScriptType(body, 'Body', components, { direction: isJSONBody ? 'request' : undefined }) %>
               <%- t.compileJSONSchemaToTypeScriptType(query, 'Query') %>
@@ -73,7 +73,7 @@ export type Controllers = {
       <%- JSON.stringify(controllerSchema.rpcModuleName) %>: {
         <% for (const [handlerName, handlerSchema] of Object.entries(controllerSchema.handlers)) { %>
           <%- JSON.stringify(handlerName) %>: ((req: VovkRequest<
-            <%- getType(segment, controllerSchema, handlerName, 'body') %>,
+            <%- getType(segment, controllerSchema, handlerName, 'body') %><%- handlerSchema.misc?.isBodyOptional ? ' | undefined' : '' %>,
             <%- getType(segment, controllerSchema, handlerName, 'query') %>,
             <%- getType(segment, controllerSchema, handlerName, 'params')  %>
           >) => <%- handlerSchema.validation?.output ? `Promise<${getType(segment, controllerSchema, handlerName, 'output')}>` : handlerSchema.validation?.iteration ? `Promise<VovkStreamAsyncIterable<${getType(segment, controllerSchema, handlerName, 'iteration')}>>` : 'Promise<any>' %>) & {

@@ -105,12 +105,27 @@ const petstore = {
             schema: { type: 'array', items: { type: 'string' } },
           },
           { name: 'obj', in: 'query', schema: { type: 'object', properties: { k: { type: 'string' } } } },
+          {
+            name: 'criteria',
+            in: 'query',
+            content: { 'application/json': { schema: { type: 'object', properties: { k: { type: 'string' } } } } },
+          },
           { name: 'limit', in: 'query', schema: { type: 'integer' } },
           { name: 'status', in: 'query', schema: { type: 'string' } },
           { name: 'vaccinated', in: 'query', schema: { type: 'boolean' } },
         ],
         // any JSON: the declared output type is Any
         responses: { 200: { description: 'ok', content: { 'application/json': { schema: {} } } } },
+      },
+      patch: {
+        operationId: 'mergeStyled',
+        requestBody: {
+          required: true,
+          content: {
+            'application/merge-patch+json': { schema: { type: 'object', properties: { name: { type: 'string' } } } },
+          },
+        },
+        responses: { 200: { description: 'ok' } },
       },
       post: {
         operationId: 'postStyled',

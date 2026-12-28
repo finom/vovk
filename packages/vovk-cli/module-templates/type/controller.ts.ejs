@@ -11,11 +11,11 @@ compiledName: <%= t.TheThing + 'RPC' %>
 
 import { prefix, get, put, post, del, operation, type VovkRequest } from 'vovk';
 <%_ if (t.withService) { -%>
-import <%= vars.ServiceName %> from './<%= t['the-thing'] %>-service<%= t.nodeNextResolutionExt.ts %>';
+import { <%= vars.ServiceName %> } from './<%= t['the-thing'] %>-service<%= t.nodeNextResolutionExt.ts %>';
 <%_ } -%>
 
 @prefix('<%= t['the-things'] %>')
-export default class <%= vars.ControllerName %> {
+export class <%= vars.ControllerName %> {
   @operation({ summary: 'Get <%= t.theThings %>' })
   @get()
   static get<%= t.TheThings %> = () => {

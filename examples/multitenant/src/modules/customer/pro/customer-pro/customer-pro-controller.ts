@@ -2,7 +2,7 @@ import { headers } from 'next/headers';
 import { get, prefix } from 'vovk';
 
 @prefix()
-export default class CustomerProController {
+export class CustomerProController {
   @get()
   static async getMessage() {
     const subdomains = Object.fromEntries(

@@ -1,4 +1,4 @@
-import type { textTypes } from '../req/parse-body.js';
+import type { TEXT_MEDIA_TYPES } from '../utils/media-types.js';
 import type { VovkHandlerSchema, VovkSchema } from './core.js';
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from './standard-schema.js';
 import type { KnownAny } from './utils.js';
@@ -68,8 +68,8 @@ export type ProcedureFnInput<
   ([TQuery] extends [VovkNoSchema] ? { query?: unknown } : unknown) &
   VovkProcedureInput<TBody, TQuery, TParams, TContentType>;
 
-/** Application MIME types that are parsed as text (derived from parseBody.ts textTypes). */
-type TextLikeApplicationType = (typeof textTypes)[number];
+/** Application MIME types that are parsed as text (derived from TEXT_MEDIA_TYPES). */
+type TextLikeApplicationType = (typeof TEXT_MEDIA_TYPES)[number];
 
 export type ContentType =
   | 'application/json'

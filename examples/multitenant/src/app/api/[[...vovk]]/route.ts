@@ -1,5 +1,5 @@
 import { initSegment } from 'vovk';
-import RootController from '../../../modules/root/root-controller';
+import { RootController } from '../../../modules/root/root-controller';
 
 const controllers = {
   RootRPC: RootController,

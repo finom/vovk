@@ -1,8 +1,10 @@
-import { deepStrictEqual, strictEqual, throws } from 'node:assert';
+import { deepStrictEqual, rejects, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import {
   cloneControllerMetadata,
+  controllersToStaticParams,
   createDecorator,
+  deriveTools,
   get,
   HttpException,
   HttpStatus,
@@ -13,6 +15,7 @@ import {
   procedure,
   type VovkRequest,
 } from 'vovk';
+import { vovkSchemaToOpenAPI } from 'vovk/internal';
 import { getSchema } from '../../dist/core/get-schema.js';
 
 type Handlers = ReturnType<typeof initSegment>;
@@ -290,6 +293,172 @@ await describe('A decorator above a class', async () => {
     strictEqual(schema.controllers.ChildRPC.handlers.own.operationObject?.summary, 'Child');
     strictEqual(schema.controllers.ChildRPC.handlers.open.operationObject?.summary, 'Child');
     strictEqual(schema.controllers.BaseRPC.handlers.read.operationObject, undefined);
+  });
+
+  await describe('Over a procedure with no HTTP decorator', async () => {
+    const guard = createDecorator(
+      (_req, next, name: string) => {
+        log.push(name);
+        return next();
+      },
+      { serverMeta: (name: string) => ({ [name]: true }) }
+    );
+    const makeTool = (name: string) =>
+      procedure({ operationObject: { summary: name } }).handle(({ vovk }) => {
+        log.push(name);
+        return { x: vovk.meta<Record<string, unknown>>().class };
+      });
+    const run = async (callback: () => unknown) => {
+      log = [];
+      const result = await callback();
+      return { result, log };
+    };
+
+    await it('Runs in fn() and in a derived tool, and gives the tool its server meta', async () => {
+      const shared = makeTool('shared');
+      class ToolController {
+        static wipe = shared;
+        static helper = procedure().handle(() => 'helper');
+        static open = makeTool('open');
+        static list = makeTool('list');
+      }
+      decorateMember(ToolController, 'open', guard.skip());
+      decorateMember(ToolController, 'list', get('list'));
+      decorateClass(ToolController, guard('class'), guard('second'));
+
+      const tools = deriveTools({ modules: { T: ToolController } });
+      // the helper has no operation, so it is no tool
+      deepStrictEqual(tools.map(({ name }) => name).sort(), ['T_list', 'T_open', 'T_wipe']);
+      const wipe = tools.find(({ name }) => name === 'T_wipe');
+      deepStrictEqual(wipe?.serverMeta, { second: true, class: true });
+      deepStrictEqual(await run(async () => wipe?.execute({})), {
+        result: { x: true },
+        log: ['class', 'second', 'shared'],
+      });
+      deepStrictEqual(await run(() => ToolController.wipe.fn()), {
+        result: { x: true },
+        log: ['class', 'second', 'shared'],
+      });
+      deepStrictEqual((await run(() => ToolController.helper.fn())).log, ['class', 'second']);
+
+      const open = tools.find(({ name }) => name === 'T_open');
+      strictEqual(open?.serverMeta, undefined);
+      deepStrictEqual((await run(async () => open?.execute({}))).log, ['open']);
+      // the procedure itself has no class
+      deepStrictEqual((await run(() => shared.fn())).log, ['shared']);
+      // and the schema of the controller lists its routes only
+      const schema = await getSchema({ segmentName: 'tools', controllers: { T: ToolController } });
+      deepStrictEqual(Object.keys(schema.controllers.T.handlers), ['list']);
+    });
+
+    await it('Leaves a decorated one out of the schema, OpenAPI and static params, and keeps its tool', async () => {
+      class MixedController {
+        static list = makeTool('list');
+        static suspend = makeTool('suspend');
+        static count = procedure().handle(() => 1);
+      }
+      decorateMember(MixedController, 'list', operation({ summary: 'List' }), get('list'));
+      decorateMember(MixedController, 'suspend', operation({ summary: 'Suspend' }), guard('member'));
+      decorateMember(MixedController, 'count', guard('member'));
+      decorateClass(MixedController, guard('class'), prefix('mixed'));
+      const controllers = { M: MixedController };
+
+      const schema = await getSchema({ segmentName: '', controllers });
+      deepStrictEqual(Object.keys(schema.controllers.M.handlers), ['list']);
+      const { openAPIObject } = vovkSchemaToOpenAPI({
+        config: undefined,
+        schema: { $schema: '', segments: { '': schema } } as never,
+        outputConfigs: [],
+        isBundle: false,
+        segmentName: null,
+        projectPackageJson: undefined,
+      });
+      deepStrictEqual(Object.keys(openAPIObject.paths ?? {}), ['/api/mixed/list']);
+      deepStrictEqual(controllersToStaticParams(controllers), [{ vovk: ['mixed', 'list'] }]);
+
+      const suspend = deriveTools({ modules: controllers }).find(({ name }) => name === 'M_suspend');
+      strictEqual(suspend?.description, 'Suspend');
+      deepStrictEqual(suspend?.serverMeta, { member: true, class: true });
+      deepStrictEqual((await run(async () => suspend?.execute({}))).log, ['class', 'member', 'suspend']);
+    });
+
+    await it('Leaves the route of the parent class in the schema when a child overrides it with one', async () => {
+      class ParentController {
+        static read = makeTool('parent read');
+      }
+      decorateMember(ParentController, 'read', get('read/{id}', { staticParams: [{ id: '1' }] }));
+      decorateClass(ParentController, prefix('parent'));
+      class ChildController extends ParentController {
+        static read = makeTool('child read');
+      }
+      decorateMember(ChildController, 'read', operation({ summary: 'Child read' }), guard('member'));
+      decorateClass(ChildController, prefix('child'));
+      const controllers = { P: ParentController, C: ChildController };
+
+      // GET child/read/1 is the parent's route
+      const handlers = initSegment({ segmentName: segmentName(), controllers });
+      deepStrictEqual((await logged(handlers, 'GET', 'child/read/1')).log, ['parent read']);
+      const schema = await getSchema({ segmentName: '', controllers });
+      strictEqual(schema.controllers.C.handlers.read.path, 'read/{id}');
+      strictEqual(schema.controllers.C.handlers.read.operationObject?.summary, 'parent read');
+      deepStrictEqual(controllersToStaticParams(controllers), [
+        { vovk: ['parent', 'read', '1'] },
+        { vovk: ['child', 'read', '1'] },
+      ]);
+    });
+
+    await it('Answers for the procedure when it does not call next()', async () => {
+      class LockedController {
+        static wipe = makeTool('wipe');
+      }
+      decorateClass(LockedController, authGuard());
+      const [wipe] = deriveTools({ modules: { L: LockedController } });
+      deepStrictEqual(await run(() => wipe.execute({})), { result: { error: 'Unauthorized' }, log: [] });
+      await rejects(LockedController.wipe.fn(), /Unauthorized/);
+    });
+
+    await it("Joins the decorators of a member another controller holds, and leaves that controller's member", async () => {
+      class SourceController {
+        static wipe = makeTool('wipe');
+      }
+      decorateMember(SourceController, 'wipe', guard('member'));
+      decorateClass(SourceController, guard('source'));
+      class ReusingController {
+        static again = SourceController.wipe;
+      }
+      decorateClass(ReusingController, guard('class'));
+
+      const [again] = deriveTools({ modules: { R: ReusingController } });
+      deepStrictEqual(again.serverMeta, { member: true, source: true, class: true });
+      deepStrictEqual((await run(() => again.execute({}))).log, ['class', 'source', 'member', 'wipe']);
+      const [source] = deriveTools({ modules: { S: SourceController } });
+      deepStrictEqual(source.serverMeta, { member: true, source: true });
+      deepStrictEqual((await run(() => source.execute({}))).log, ['source', 'member', 'wipe']);
+    });
+
+    await it('Applies under TC39 Stage 3 and 2018-09 class decorators', async () => {
+      class Stage3Controller {
+        static wipe = makeTool('wipe');
+      }
+      const initializers: (() => void)[] = [];
+      (guard('class') as (value: unknown, context: unknown) => unknown)(Stage3Controller, {
+        kind: 'class',
+        name: 'Stage3Controller',
+        addInitializer: (fn: () => void) => initializers.push(fn),
+      });
+      for (const initializer of initializers) initializer.call(Stage3Controller);
+      deepStrictEqual((await run(() => Stage3Controller.wipe.fn())).log, ['class', 'wipe']);
+
+      class Descriptor2018Controller {
+        static wipe = makeTool('wipe');
+      }
+      const { finisher } = (guard('class') as (descriptor: object) => { finisher: (klass: unknown) => void })({
+        kind: 'class',
+        elements: [],
+      });
+      finisher(Descriptor2018Controller);
+      deepStrictEqual((await run(() => Descriptor2018Controller.wipe.fn())).log, ['class', 'wipe']);
+    });
   });
 });
 

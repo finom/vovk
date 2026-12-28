@@ -135,7 +135,7 @@ Result: `GithubIssuesAPI.listForOrg`, `GithubReposAPI.removeStatusCheckContexts`
 
 ## `apiRoot` and authorization
 
-**`apiRoot`** sets default base URL for mixin. **Required** if OAS document has no `servers` property; if document has `servers`, Vovk picks first entry unless overridden.
+**`apiRoot`** sets default base URL for mixin. **Required** if OAS document has no `servers` property; if document has `servers`, Vovk picks first entry unless overridden; path or operation with own `servers` is called there (GitHub release uploads).
 
 For auth, prefer **`withDefaults`** over per-call plumbing. Every generated API module exposes `withDefaults({ init?, apiRoot? })`, returns new module with options deeply merged into every call:
 

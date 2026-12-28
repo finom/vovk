@@ -1,7 +1,7 @@
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser = (
     id: VovkParams<typeof UserController.updateUser>['id'],
     body: VovkBody<typeof UserController.updateUser>,

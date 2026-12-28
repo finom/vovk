@@ -9,6 +9,8 @@ const data = {
     "rust-version": "1.85",
     resolver: "3"
   },
+  // the docs hold schema text, whose code blocks are not tests
+  lib: { doctest: false },
   dependencies: {
     // untagged variants, which mixed enums use, came in 1.0.164
     serde: { version: "1.0.164", features: ["derive"] },

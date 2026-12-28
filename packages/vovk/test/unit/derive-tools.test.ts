@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import { describe, it } from 'node:test';
 import type { StandardToolV0 } from 'standard-tool';
 import {
+  createDecorator,
   del,
   deriveTools,
   get,
@@ -15,6 +16,7 @@ import {
   ToModelOutput,
   toDownloadResponse,
   type VovkOutput,
+  type VovkRequest,
 } from 'vovk';
 import { createRPC } from 'vovk/create-rpc';
 import { z } from 'zod';
@@ -1105,6 +1107,48 @@ describe('deriveTools', () => {
         deriveTools({ modules: { TaskController } }).map(({ description }) => description),
         ['Delete task\nDeletes a task by its ID']
       );
+    });
+  });
+
+  describe('Parts of the input a procedure declares no schema for', () => {
+    const input = { body: { a: 1 }, query: { b: '1' }, params: { id: '1' } };
+    const toolFor = (options: Parameters<typeof procedure>[0]) => {
+      const seen: unknown[] = [];
+      const read = async ({ vovk }: Pick<VovkRequest<unknown, unknown, unknown>, 'vovk'>) => ({
+        body: await vovk.body(),
+        query: vovk.query(),
+        params: vovk.params(),
+      });
+      const look = createDecorator(async (req, next) => {
+        seen.push(await read(req));
+        return next();
+      });
+      class PartsController {
+        static save = procedure(options).handle(async (req, params) => ({ ...(await read(req)), second: params }));
+      }
+      operation({ summary: 'Save' })(PartsController, 'save');
+      look()(PartsController, 'save');
+      const [tool] = deriveTools({ modules: { PartsController } });
+      return { tool, seen };
+    };
+
+    it('Reach neither the decorators nor the handler', async () => {
+      const { tool, seen } = toolFor({});
+      const none = { body: null, query: {}, params: {} };
+      assert.deepStrictEqual(await tool.execute(input), { ...none, second: {} });
+      assert.deepStrictEqual(seen, [none]);
+    });
+
+    it('Are dropped one by one, a declared part stays', async () => {
+      const params = toolFor({ params: z.object({ id: z.string() }) });
+      const expected = { body: null, query: {}, params: { id: '1' } };
+      assert.deepStrictEqual(await params.tool.execute(input), { ...expected, second: { id: '1' } });
+      assert.deepStrictEqual(params.seen, [expected]);
+
+      const rest = toolFor({ body: z.object({ a: z.number() }), query: z.object({ b: z.string() }) });
+      const declared = { body: { a: 1 }, query: { b: '1' }, params: {} };
+      assert.deepStrictEqual(await rest.tool.execute(input), { ...declared, second: {} });
+      assert.deepStrictEqual(rest.seen, [declared]);
     });
   });
 });

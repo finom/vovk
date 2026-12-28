@@ -6,9 +6,9 @@ import type { UserType } from '@schemas/models/User.schema';
 import { embed } from 'ai';
 import { capitalize, omit } from 'lodash';
 import { BASE_KEYS } from '@/constants';
-import DatabaseService from '../database/database-service';
+import { DatabaseService } from '../database/database-service';
 
-export default class EmbeddingService {
+export class EmbeddingService {
   static async generateEmbedding(value: string): Promise<number[]> {
     const { embedding } = await embed({
       model: openai.embeddingModel('text-embedding-3-small'),

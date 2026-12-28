@@ -13,11 +13,11 @@ import { procedure, prefix, get, put, post, del, operation } from 'vovk';
 import * as v from 'valibot';
 import { toStandardJsonSchema } from '@valibot/to-json-schema';
 <%_ if (t.withService) { -%>
-import <%= vars.ServiceName %> from './<%= t['the-thing'] %>-service<%= t.nodeNextResolutionExt.ts %>';
+import { <%= vars.ServiceName %> } from './<%= t['the-thing'] %>-service<%= t.nodeNextResolutionExt.ts %>';
 <%_ } -%>
 
 @prefix('<%= t['the-things'] %>')
-export default class <%= vars.ModuleName %> {
+export class <%= vars.ModuleName %> {
   @operation({ summary: 'Get <%= t.theThings %>' })
   @get()
   static get<%= t.TheThings %> = procedure().handle(() => {

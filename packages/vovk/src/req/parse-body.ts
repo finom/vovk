@@ -1,31 +1,11 @@
 import { HttpException } from '../core/http-exception.js';
 import { HttpStatus } from '../types/enums.js';
+import { isTextMediaType } from '../utils/media-types.js';
 import { bufferBody } from './buffer-body.js';
 import { getMediaType } from './get-media-type.js';
 import { parseForm } from './parse-form.js';
 
 const formTypes = ['multipart/form-data', 'application/x-www-form-urlencoded'];
-
-/** Application MIME types that are parsed as text by parseBody. */
-export const textTypes = [
-  'application/xml',
-  'application/xhtml+xml',
-  'application/javascript',
-  'application/x-javascript',
-  'application/ecmascript',
-  'application/yaml',
-  'application/x-yaml',
-  'application/graphql',
-  'application/sql',
-  'application/toml',
-  'application/x-ndjson',
-  'application/ndjson',
-  'application/jsonl',
-  'application/jsonlines',
-  'application/x-jsonlines',
-] as const;
-
-export const textSuffixPattern = /\+(xml|text|yaml|json-seq)$/;
 
 // the name in a Content-Disposition header: filename* (RFC 8187) holds it in UTF-8, filename an ASCII fallback,
 // which is what fileNameToDisposition() writes
@@ -42,8 +22,16 @@ function getFileName(disposition: string): string | undefined {
   return quoted?.replace(/\\(.)/g, '$1') ?? token;
 }
 
+// a procedure that takes image/* gets a File for every image, image/svg+xml included, unless it names that type itself
+function isDeclaredAsFile(mediaType: string, declared: string[] | undefined): boolean {
+  const family = mediaType.split('/')[0];
+  if (!declared || ['text', 'application', 'multipart'].includes(family)) return false;
+  const types = declared.map((type) => type.toLowerCase());
+  return types.includes(`${family}/*`) && !types.includes(mediaType);
+}
+
 // JSON gives any JSON value, a form a record of its fields, text a string, any other type a File
-export async function parseBody(req: Request): Promise<unknown> {
+export async function parseBody(req: Request, declaredContentTypes?: string[]): Promise<unknown> {
   const contentType = req.headers?.get('content-type');
   const mediaType = contentType ? getMediaType(contentType) : null;
 
@@ -54,7 +42,9 @@ export async function parseBody(req: Request): Promise<unknown> {
   // every reader shares one copy: a decorator or onBefore may read the body before a procedure validates it
   await bufferBody(req);
 
-  if (!mediaType || mediaType === 'application/json' || mediaType.endsWith('+json')) {
+  const isFile = !!mediaType && isDeclaredAsFile(mediaType, declaredContentTypes);
+
+  if (!isFile && (!mediaType || mediaType === 'application/json' || mediaType.endsWith('+json'))) {
     let body: unknown;
     try {
       body = await req.json();
@@ -66,7 +56,7 @@ export async function parseBody(req: Request): Promise<unknown> {
     return body;
   }
 
-  if (formTypes.includes(mediaType)) {
+  if (mediaType && formTypes.includes(mediaType)) {
     let body: FormData;
     try {
       body = await req.formData();
@@ -79,11 +69,7 @@ export async function parseBody(req: Request): Promise<unknown> {
     return parseForm(body);
   }
 
-  if (
-    mediaType.startsWith('text/') ||
-    (textTypes as readonly string[]).includes(mediaType) ||
-    textSuffixPattern.test(mediaType)
-  ) {
+  if (mediaType && !isFile && isTextMediaType(mediaType)) {
     const body = await req.text();
     req.text = () => Promise.resolve(body);
     return body;

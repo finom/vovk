@@ -6,8 +6,8 @@ import UserKanban from '@/components/user-kanban';
 import UserList from '@/components/user-list';
 import { RegistryProvider } from '@/hooks/use-registry';
 import { verifySession } from '@/lib/dal';
-import TaskController from '@/modules/task/task-controller';
-import UserController from '@/modules/user/user-controller';
+import { TaskController } from '@/modules/task/task-controller';
+import { UserController } from '@/modules/user/user-controller';
 
 export const runtime = 'nodejs';
 

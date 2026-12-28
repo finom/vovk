@@ -13,10 +13,10 @@ Take this controller:
 ```ts showLineNumbers copy filename="src/modules/user/user-controller.ts" {22}
 import { z } from 'zod';
 import { procedure, prefix, post, operation } from 'vovk';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   @operation({
     summary: 'Update user',
     description: 'Update user by ID with Zod validation',
@@ -41,9 +41,9 @@ The `handle` method returns the result of `UserService.updateUser`, and that met
 
 ```ts showLineNumbers copy filename="src/modules/user/user-service.ts" {6-8,12}
 import type { VovkBody, VovkOutput, VovkParams, VovkQuery } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static updateUser(
     body: VovkBody<typeof UserController.updateUser>,
     query: VovkQuery<typeof UserController.updateUser>,

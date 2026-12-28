@@ -820,6 +820,68 @@ export async function check() {
     deepStrictEqual(diagnostics, []);
   });
 
+  await it('types a file next to a component named Blob, an optional body, a body of any JSON and a generic name', async () => {
+    const jsonBody = (schema: object | undefined, required = true) => ({
+      requestBody: { required, content: { 'application/json': { schema } } },
+      responses: { '204': { description: 'ok' } },
+    });
+    const Page = {
+      type: 'object',
+      properties: { id: { type: 'string', readOnly: true }, name: { type: 'string' } },
+      required: ['id', 'name'],
+    };
+    const spec = {
+      openapi: '3.1.0',
+      info: { title: 'Files', version: '1.0.0' },
+      servers: [{ url: 'https://example.com/api' }],
+      paths: {
+        '/upload': {
+          post: {
+            operationId: 'upload',
+            requestBody: {
+              required: true,
+              content: { 'multipart/form-data': { schema: { $ref: '#/components/schemas/Upload' } } },
+            },
+            responses: { '204': { description: 'ok' } },
+          },
+        },
+        '/cancel': { post: { operationId: 'cancel', ...jsonBody({ $ref: '#/components/schemas/Blob' }, false) } },
+        '/any': { post: { operationId: 'any', ...jsonBody({}) } },
+        '/page': { post: { operationId: 'page', ...jsonBody({ $ref: '#/components/schemas/Page%5BUser%5D' }) } },
+      },
+      components: {
+        schemas: {
+          Blob: { type: 'object', properties: { sha: { type: 'string' } }, required: ['sha'] },
+          Upload: {
+            type: 'object',
+            properties: { file: { type: 'string', contentMediaType: 'application/octet-stream' } },
+            required: ['file'],
+          },
+          'Page[User]': Page,
+        },
+      },
+    } as unknown as OpenAPIObject;
+
+    const diagnostics = await typecheckMixinClient(
+      spec,
+      `import { api } from './index.ts';
+export async function check() {
+  await api.upload({ body: { file: new File(['hello'], 'a.txt') } });
+  await api.cancel();
+  await api.cancel({ body: { sha: 'a' } });
+  await api.any({ body: [1, 'a', null] });
+  await api.page({ body: { name: 'a' } });
+  // @ts-expect-error a component's own type stays
+  await api.cancel({ body: { sha: 1 } });
+  // @ts-expect-error a required body
+  await api.page({});
+}
+`
+    );
+
+    deepStrictEqual(diagnostics, []);
+  });
+
   await it('leaves read-only properties out of the request and write-only ones out of the response', async () => {
     const spec: OpenAPIObject = {
       openapi: '3.1.0',

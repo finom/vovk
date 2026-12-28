@@ -4,6 +4,7 @@ import type { VovkJSONSchemaBase } from '../../vovk/src/index.js';
 import {
   convertJSONSchemasToRustTypes,
   getBodyKind,
+  toMarkdownBlock,
   toRustCommentText,
   toRustDocLines,
   toRustString,
@@ -489,7 +490,7 @@ describe('convertJSONSchemasToRustTypes', () => {
 });
 
 describe('schema text never leaves its literal', () => {
-  test('doc comments keep every line of a title or description behind ///', () => {
+  test('docs keep every line of a title or description in a string', () => {
     const output = convertJSONSchemasToRustTypes({
       schemas: {
         body: {
@@ -502,16 +503,68 @@ describe('schema text never leaves its literal', () => {
       rootName: 'test',
     });
 
-    assert.ok(output.includes('/// Thing\n'), output);
-    assert.ok(output.includes('/// fn injected() {}\n'), output);
-    assert.ok(output.includes('/// a\n') && output.includes('/// b\n') && output.includes('/// c\n'), output);
+    assert.deepEqual(
+      [...output.matchAll(/^ *#\[cfg_attr\(not\(doctest\), doc = "(.*)"\)\]$/gm)].map(([, line]) => line),
+      ['Thing', 'fn injected() {}', '', 'a', 'b', 'c'],
+      output
+    );
     assert.ok(!/^\s*fn injected/m.test(output), output);
   });
 
   test('helpers for templates', () => {
-    assert.deepEqual(toRustDocLines('a\r\nb\u0000'), ['a', 'b ']);
+    assert.deepEqual(toRustDocLines('a\r\nb\u0000'), [
+      '#[cfg_attr(not(doctest), doc = "a")]',
+      '#[cfg_attr(not(doctest), doc = "b ")]',
+    ]);
     assert.equal(toRustCommentText('a\nfn x() {}'), 'a fn x() {}');
     assert.equal(toRustString('text/plain"; x \\ \n'), '"text/plain\\"; x \\\\ \\u{a}"');
+  });
+});
+
+describe('schema text is never a doctest', () => {
+  // the text rustdoc shows, null for a line that a doctest build reads too
+  const shownText = (line: string) =>
+    /^#\[cfg_attr\(not\(doctest\), doc = "((?:[^"\\]|\\["\\])*)"\)\]$/.exec(line)?.[1].replace(/\\(["\\])/g, '$1') ??
+    null;
+  const texts = {
+    'an indented block in a list item': 'Lists things.\n\n-     std::process::exit(1);',
+    'a fence inside <pre>': 'Lists things.\n\n<pre>\n```\n</pre>\n\n    std::process::exit(1);',
+    'a fence in a bullet list': 'Lists things.\n\n- ```\n  { "a": "\\d" }\n  ```\n\nMore.',
+    'a fence in a numbered list': 'Lists things.\n\n1. ~~~\n   { "a": 1 }\n   ~~~',
+  };
+
+  for (const [name, text] of Object.entries(texts)) {
+    test(`${name} is shown as written, outside doctest builds`, () => {
+      assert.deepEqual(toRustDocLines(text).map(shownText), text.split('\n'));
+    });
+  }
+});
+
+describe('Markdown for the README', () => {
+  const kept = {
+    'a fenced block': 'A:\n\n```json\n{}\n```\n\nMore.',
+    'a fence in a bullet list': 'A:\n\n- ```\n  {}\n  ```\n\nMore.',
+    'a fence in a numbered list': 'A:\n\n1. ~~~\n   {}\n   ~~~\n\nMore.',
+    'a fence in a list in a quote': '> - ```\n>   {}\n>   ```\n\nMore.',
+    'a list item inside a fence': '```\n- ```\n```\n\nMore.',
+    'a quote inside a fence': '```\n> ```\n```\n\nMore.',
+    'a fence that ends with its list item': '- ```\n  {}\n\nMore.',
+    'a fence that ends with its quote': '> ```\n> {}\n\nMore.',
+    'inline code in a list': '- ```a```\n- b',
+    'an indented block in a list, which is no fence': '-     ```\n\nMore.',
+  };
+  for (const [name, text] of Object.entries(kept)) {
+    test(`${name} is kept as written`, () => {
+      assert.equal(toMarkdownBlock(text), text);
+    });
+  }
+
+  test('a fence left open is closed inside its list item or quote', () => {
+    assert.equal(toMarkdownBlock('A:\n\n```\n{}'), 'A:\n\n```\n{}\n```');
+    assert.equal(toMarkdownBlock('- ```\n  {}'), '- ```\n  {}\n  ```');
+    assert.equal(toMarkdownBlock('1. ~~~\n   {}'), '1. ~~~\n   {}\n   ~~~');
+    assert.equal(toMarkdownBlock('> ```\n> {}'), '> ```\n> {}\n> ```');
+    assert.equal(toMarkdownBlock('- ```\n  {}\n- ```\n  {}'), '- ```\n  {}\n- ```\n  {}\n  ```');
   });
 });
 
@@ -672,7 +725,7 @@ describe('schema shapes', () => {
 
     assert.ok(output.includes('#[serde(rename = "a\\u{d}b")]'), output);
     assert.ok(output.includes('#[serde(rename = "x\\u{202e}y")]'), output);
-    assert.ok(output.includes('/// Name  evil'), output);
+    assert.ok(output.includes('doc = "Name  evil"'), output);
     assert.ok(!/[\r\u202e]/u.test(output), output);
   });
 });

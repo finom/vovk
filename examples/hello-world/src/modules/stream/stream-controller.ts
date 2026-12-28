@@ -1,9 +1,9 @@
 import { get, operation, prefix, procedure } from 'vovk';
 import { z } from 'zod';
-import StreamService from './stream-service';
+import { StreamService } from './stream-service';
 
 @prefix('streams')
-export default class StreamController {
+export class StreamController {
   @operation({
     summary: 'Stream tokens',
     description: 'Stream tokens to the client',

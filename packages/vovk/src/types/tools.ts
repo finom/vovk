@@ -15,3 +15,13 @@ export type VovkToolOptions = {
   // static data about the tool, copied to the derived standard tool as is
   meta?: Record<string, unknown>;
 };
+
+/** A tool of deriveTools */
+export interface VovkDerivedTool<TOutput = unknown, TFormattedOutput = unknown>
+  extends StandardToolV0<unknown, TOutput, TFormattedOutput> {
+  /**
+   * What the decorators around the controller's member returned from `serverMeta`. Keep it on the server. Tools of RPC
+   * modules and mixins have none.
+   */
+  serverMeta?: Record<string, unknown>;
+}

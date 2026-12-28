@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { GET, POST } from '@/app/api/[[...vovk]]/route';
-import TaskController from '@/modules/task/task-controller';
+import { TaskController } from '@/modules/task/task-controller';
 
 const asUser = (userId: string) => ({ meta: { userId } });
 

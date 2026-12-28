@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sessionGuard } from '@/decorators/session-guard';
 
 @prefix('realtime')
-export default class RealtimeController {
+export class RealtimeController {
   @post('session')
   @sessionGuard()
   static session = procedure({
@@ -33,6 +33,7 @@ export default class RealtimeController {
         },
         body: fd,
       });
+      if (!r.ok) throw new Error(`OpenAI answered ${r.status}`);
       // Send back the SDP we received from the OpenAI REST API
       const sdp = await r.text();
       return { sdp };

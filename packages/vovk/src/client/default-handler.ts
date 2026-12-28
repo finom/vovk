@@ -41,10 +41,18 @@ export const defaultHandler = async ({
         : 'message';
     const errorResponse = (result ?? {}) as Record<string, unknown>;
     // a problem details document (RFC 9457) has no message, its detail or title says what went wrong
-    const message = getNestedValue(errorResponse, errorKey) ?? errorResponse.detail ?? errorResponse.title;
+    const messages = [getNestedValue(errorResponse, errorKey), errorResponse.detail, errorResponse.title];
+    // another API may hold a list there: strings, as NestJS's ValidationPipe, or objects, as FastAPI's detail
+    const found =
+      messages.find((value) => typeof value === 'string') ??
+      messages.find((value) => value !== undefined && value !== null);
+    const isText =
+      typeof found === 'string' ||
+      (Array.isArray(found) && found.length > 0 && found.every((item) => typeof item === 'string'));
+    const message = isText ? [found].flat().join(', ') : JSON.stringify(found);
     throw new HttpException(
       response.status,
-      (message as string) ?? DEFAULT_ERROR_MESSAGE,
+      (message as string | undefined) ?? DEFAULT_ERROR_MESSAGE,
       errorResponse.cause ?? JSON.stringify(result)
     );
   }

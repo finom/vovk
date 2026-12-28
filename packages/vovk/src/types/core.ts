@@ -77,6 +77,7 @@ export type VovkSchema = {
  * The shape of error responses
  */
 export type VovkErrorResponse = {
+  // sent only by an error format that adds it
   cause?: unknown;
   statusCode: HttpStatus;
   message: string;
@@ -109,7 +110,8 @@ export type VovkControllerInternal = {
   _rpcModuleName?: VovkControllerSchema['rpcModuleName'];
   _prefix?: string;
   _handlers: VovkControllerSchema['handlers'];
-  _handlersMetadata?: Record<string, { staticParams?: Record<string, string>[] }>;
+  // server only, never a part of the schema
+  _handlersMetadata?: Record<string, { staticParams?: Record<string, string>[]; serverMeta?: Record<string, unknown> }>;
   _onError?: (err: Error, req: VovkRequest) => void | Promise<void>;
   _onSuccess?: (resp: unknown, req: VovkRequest) => void | Promise<void>;
   _onBefore?: (req: VovkRequest) => void | Promise<void>;
@@ -137,6 +139,10 @@ export type RouteHandler = ((
   params: Record<string, string>
 ) => Response | Promise<Response> | Responder | Promise<Responder> | Iterable<unknown> | AsyncIterable<unknown>) & {
   _options?: DecoratorOptions;
+  // the maxBodySize option of the procedure
+  _maxBodySize?: number;
+  // the content types the procedure declares
+  _contentType?: string[];
   // the class whose HTTP decorator made the route, and its member
   _controller?: VovkController;
   _propertyKey?: string;

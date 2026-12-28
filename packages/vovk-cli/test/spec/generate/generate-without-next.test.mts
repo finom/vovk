@@ -7,6 +7,7 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { get, initSegment, operation, prefix, procedure } from 'vovk';
 import { createProject, runCLI, startCLI, userSegmentSchema } from '../../lib/minimal-project.mts';
 
 const projectDir = path.join(process.cwd(), 'tmp_generate_without_next');
@@ -414,6 +415,55 @@ await describe('vovk generate in a project without Next.js', async () => {
     }
   });
 
+  await it('Generates every client from a controller with a procedure that is only a tool', async () => {
+    class UserController {
+      static list = procedure().handle(() => []);
+      static suspend = procedure().handle(() => null);
+    }
+    class ToolController {
+      static wipe = procedure().handle(() => null);
+    }
+    get()(UserController, 'list');
+    for (const [controller, name] of [
+      [UserController, 'list'],
+      [UserController, 'suspend'],
+      [ToolController, 'wipe'],
+    ] as const) {
+      operation({ summary: name })(controller, name);
+    }
+    prefix('users')(UserController);
+    // the segment answers its schema in development only, as to vovk dev
+    const env = process.env as Record<string, string | undefined>;
+    const { NODE_ENV } = env;
+    env.NODE_ENV = 'development';
+    const response = await initSegment({
+      controllers: { UserRPC: UserController, ToolRPC: ToolController },
+    }).GET(new Request('http://localhost/api/_schema_'), { params: Promise.resolve({ vovk: ['_schema_'] }) });
+    env.NODE_ENV = NODE_ENV;
+    const { schema } = (await response.json()) as { schema: object };
+
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+      'vovk.config.mjs': configFile({ composedClient: { prettifyClient: false } }),
+      '.vovk-schema/root.json': schema,
+    });
+    await runCLI(['generate', '--out', 'out'], { cwd: projectDir });
+    await runCLI(['generate', '--from', 'py', '--out', 'py'], { cwd: projectDir });
+    await runCLI(['generate', '--from', 'rs', '--out', 'rs'], { cwd: projectDir });
+
+    assert.deepStrictEqual(Object.keys(JSON.parse(await read('out/openapi.json')).paths), ['/api/users']);
+    const files = await fs.readdir(projectDir, { recursive: true });
+    const [python] = files.filter((file) => file.endsWith('__init__.py'));
+    const [rust] = files.filter((file) => file.endsWith('lib.rs'));
+    for (const [file, list] of [
+      [python, 'def list('],
+      [rust, 'pub async fn list('],
+    ]) {
+      const code = await read(file);
+      assert.ok(code.includes(list) && !/suspend|wipe/.test(code), code);
+    }
+  });
+
   await it('Leaves out a segment whose route file is gone', async () => {
     const fooSegmentSchema = {
       ...userSegmentSchema,
@@ -732,6 +782,28 @@ await describe('vovk generate in a project without Next.js', async () => {
     assert.ok(readme.includes(`\n# Install the package\n${installCommand}\n`), readme);
   });
 
+  await it('Writes the URLs the client calls into the README', async () => {
+    const cases: [object, string][] = [
+      [{}, 'https://example.com/api/admin/users/{id}'],
+      [{ origin: 'https://admin.example.com' }, 'https://admin.example.com/api/admin/users/{id}'],
+      [{ rootEntry: 'backend' }, 'https://example.com/backend/admin/users/{id}'],
+      [{ segmentNameOverride: '' }, 'https://example.com/api/users/{id}'],
+    ];
+    for (const [admin, url] of cases) {
+      await createProject(projectDir, {
+        'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+        'vovk.config.mjs': configFile({
+          composedClient: { prettifyClient: false },
+          outputConfig: { origin: 'https://example.com', segments: { admin } },
+        }),
+        '.vovk-schema/admin.json': segmentSchema('admin', 'AdminRPC'),
+      });
+      await runCLI(['generate', '--from', 'readme', '--out', 'dist_readme'], { cwd: projectDir });
+      const readme = await read('dist_readme/README.md');
+      assert.ok(readme.includes(`\`GET ${url}\``), readme);
+    }
+  });
+
   await it('Replaces the files it generated before', async () => {
     const schemaWith = (handlerName: string) => ({
       ...userSegmentSchema,
@@ -899,6 +971,42 @@ imports:
     assert.ok(adminClient.includes('export const AdminRPC'), adminClient);
     assert.ok(!adminClient.includes('UserRPC'), adminClient);
     assert.ok(adminClient.includes('https://admin.example.com'), adminClient);
+  });
+
+  await it('Describes only the segments of the client in its OpenAPI files', async () => {
+    // an operation object puts a procedure into the OpenAPI document
+    const describedSchema = (segmentName: string, rpcModuleName: string) => {
+      const schema = structuredClone(segmentSchema(segmentName, rpcModuleName));
+      Object.assign(schema.controllers[rpcModuleName].handlers.getUser, { operationObject: { summary: 'Get user' } });
+      return schema;
+    };
+    await createProject(projectDir, {
+      'package.json': { name: 'app', version: '1.0.0', type: 'module' },
+      'vovk.config.mjs': configFile({
+        composedClient: { excludeSegments: ['admin'], prettifyClient: false },
+        segmentedClient: { enabled: true, outDir: './segmented', prettifyClient: false },
+      }),
+      'src/app/api/[[...vovk]]/route.ts': '',
+      'src/app/api/admin/[[...vovk]]/route.ts': '',
+      '.vovk-schema/root.json': describedSchema('', 'UserRPC'),
+      '.vovk-schema/admin.json': describedSchema('admin', 'AdminRPC'),
+    });
+    const pathsOf = async (file: string) => Object.keys(JSON.parse(await read(file)).paths);
+
+    await runCLI(['generate'], { cwd: projectDir });
+
+    const [composed, root, admin] = [
+      await pathsOf('src/client/openapi.json'),
+      await pathsOf('segmented/root/openapi.json'),
+      await pathsOf('segmented/admin/openapi.json'),
+    ];
+    assert.ok(composed.length && composed.every((path) => !path.startsWith('/api/admin')), composed.join());
+    assert.deepStrictEqual(root, composed);
+    assert.ok(admin.length && admin.every((path) => path.startsWith('/api/admin')), admin.join());
+    assert.ok(!(await read('src/client/openapi.ts')).includes('AdminRPC'));
+
+    await runCLI(['generate', '--from', 'openapiJson', '--include', 'admin', '--out', 'public'], { cwd: projectDir });
+    assert.deepStrictEqual(await pathsOf('public/openapi.json'), admin);
   });
 
   await it('Applies the segmentedClient options of a template definition', async () => {

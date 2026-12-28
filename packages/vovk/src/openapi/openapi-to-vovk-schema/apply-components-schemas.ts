@@ -1,5 +1,6 @@
 import type { ComponentsObject } from 'openapi3-ts/oas31';
 import type { VovkJSONSchemaBase } from '../../types/json-schema.js';
+import { decodeJSONPointerToken } from '../../utils/map-json-schema-refs.js';
 import { toTypeName, toTypeNames } from '../../utils/to-identifier.js';
 
 function cloneJSON(obj: unknown): unknown {
@@ -56,14 +57,16 @@ export function applyComponentsSchemas(
     const $ref = newObj.$ref;
 
     if ($ref && typeof $ref === 'string' && $ref.startsWith(`#/${key}/`)) {
-      const componentName = $ref.replace(`#/${key}/`, '');
+      const [token, ...rest] = $ref.slice(`#/${key}/`.length).split('/');
+      // a generic type such as Page«User» or PagedResult[User] is percent-encoded in a ref
+      const componentName = Object.hasOwn(components ?? {}, token) ? token : (decodeJSONPointerToken(token) ?? token);
       const typeName = typeNames.get(componentName);
-      if (typeName && components?.[componentName]) {
+      if (typeName && !rest.length && components?.[componentName]) {
         // x-tsType types the ref without local $defs
         newObj['x-tsType'] ??= `Mixins.${mixinTypeName}.${typeName}`;
 
         if (emitDefs) {
-          newObj.$ref = `#/$defs/${componentName}`;
+          newObj.$ref = `#/$defs/${token}`;
           if (!addedComponents.has(componentName)) {
             addedComponents.add(componentName);
             if (result.$defs) {

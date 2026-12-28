@@ -17,7 +17,7 @@ await describe('CLI new controller and service', async () => {
     await runAtProjectDir('../dist/index.mjs new service user');
 
     await assertFile('src/modules/user/user-service.ts', [
-      `export default class UserService {`,
+      `export class UserService {`,
       `static getUsers = `,
       `static updateUser = `,
     ]);
@@ -41,20 +41,20 @@ await describe('CLI new controller and service', async () => {
     await runAtProjectDir('../dist/index.mjs new controller service user');
 
     await assertFile('src/modules/user/user-controller.ts', [
-      `import UserService from './user-service';`,
-      `export default class UserController {`,
+      `import { UserService } from './user-service';`,
+      `export class UserController {`,
       `@get()
       static getUsers = (`,
       `static createUser = `,
       `static updateUser = `,
     ]);
     await assertFile('src/modules/user/user-service.ts', [
-      `export default class UserService {`,
+      `export class UserService {`,
       `static getUsers = `,
       `static updateUser = `,
     ]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,
@@ -74,7 +74,10 @@ await describe('CLI new controller and service', async () => {
       await runAtProjectDir('../dist/index.mjs new controller service user');
 
       // a local call gives the handler no Request, only req.vovk (read as req.vovk or destructured as { vovk })
-      await assertFile('src/modules/user/user-controller.ts', ['vovk.body()']);
+      await assertFile('src/modules/user/user-controller.ts', [
+        'vovk.body()',
+        `import { UserService } from './user-service';`,
+      ]);
       await assertFile('src/modules/user/user-controller.ts', ['req.json()'], true);
     });
   }
@@ -86,10 +89,10 @@ await describe('CLI new controller and service', async () => {
     await runAtProjectDir('../dist/index.mjs new segment');
     await runAtProjectDir('../dist/index.mjs new controller service user --empty');
 
-    await assertFile('src/modules/user/user-controller.ts', [`export default class UserController {}`]);
-    await assertFile('src/modules/user/user-service.ts', [`export default class UserService {}`]);
+    await assertFile('src/modules/user/user-controller.ts', [`export class UserController {}`]);
+    await assertFile('src/modules/user/user-service.ts', [`export class UserService {}`]);
     await assertFile('src/app/api/[[...vovk]]/route.ts', [
-      `import UserController from '../../../modules/user/user-controller';`,
+      `import { UserController } from '../../../modules/user/user-controller';`,
       `const controllers = {
         UserRPC: UserController,
       };`,

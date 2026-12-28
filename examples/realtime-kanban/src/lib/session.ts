@@ -2,7 +2,14 @@ import 'server-only';
 import { type JWTPayload, jwtVerify, SignJWT } from 'jose';
 import { cookies } from 'next/headers';
 
-const secretKey = process.env.SESSION_SECRET || 'CHANGE_ME_TO_A_RANDOM_SECRET';
+const secretKey = process.env.SESSION_SECRET;
+
+if (process.env.PASSWORD && !secretKey) {
+  throw new Error(
+    'SESSION_SECRET is not set. Set it whenever PASSWORD is set, for example with: openssl rand -base64 32',
+  );
+}
+
 const encodedKey = new TextEncoder().encode(secretKey);
 
 // the JWT payload is readable, so the session holds no password hash

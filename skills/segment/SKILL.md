@@ -30,8 +30,8 @@ Every segment's `route.ts` exports HTTP handlers produced by `initSegment()`:
 ```ts
 // src/app/api/[[...vovk]]/route.ts
 import { initSegment } from 'vovk';
-import UserController from '../../../modules/user/user-controller';
-import PostController from '../../../modules/post/post-controller';
+import { UserController } from '../../../modules/user/user-controller';
+import { PostController } from '../../../modules/post/post-controller';
 
 export const maxDuration = 300; // Next.js route-handler option
 
@@ -60,6 +60,7 @@ export const { GET, POST, PATCH, PUT, HEAD, OPTIONS, DELETE } = initSegment({
 | `onError` | no | — | `(err: Error, req: VovkRequest) => void \| Promise<void>` — for logging/metrics; it can't change the response (a custom error format → **`base`**). `err` is whatever the handler threw (often `HttpException`). |
 | `onSuccess` | no | — | `(resp: unknown, req: VovkRequest) => void \| Promise<void>` — fires after successful response. Use for metrics, audit logs. |
 | `onBefore` | no | — | `(req: VovkRequest) => void \| Promise<void>` — fires before handler runs. Use for tracing, request enrichment. |
+| `maxBodySize` | no | none | Largest request body in bytes, a larger one gets 413. A procedure's own `maxBodySize` wins. |
 
 ### Segment priority
 
@@ -111,7 +112,7 @@ After CLI runs, verify expected `route.ts` landed at expected path. If it didn't
 ```ts
 // src/app/api/admin/[[...vovk]]/route.ts
 import { initSegment } from 'vovk';
-import AdminController from '../../../../modules/admin/admin-controller';
+import { AdminController } from '../../../../modules/admin/admin-controller';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -136,7 +137,7 @@ Pre-renders endpoints to JSON files at build time. Useful for APIs that don't ne
 ```ts
 // src/app/api/openapi/[[...vovk]]/route.ts
 import { initSegment, controllersToStaticParams } from 'vovk';
-import HelloController from '../../../../modules/hello/hello-controller';
+import { HelloController } from '../../../../modules/hello/hello-controller';
 
 const controllers = { HelloRPC: HelloController };
 export type Controllers = typeof controllers;
@@ -163,7 +164,7 @@ Every endpoint in static segment must resolve to finite set of URLs at build tim
 
 ```ts
 @prefix('hello')
-export default class HelloController {
+export class HelloController {
   @get('greeting.json')
   static async getHello() {
     return { greeting: 'Hello world!' };
@@ -178,7 +179,7 @@ import { z } from 'zod';
 import { procedure, get, prefix, operation } from 'vovk';
 
 @prefix('static-params')
-export default class StaticParamsController {
+export class StaticParamsController {
   @operation({ summary: 'Static params' })
   @get('{section}/page{page}.json', {
     staticParams: [

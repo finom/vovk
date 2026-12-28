@@ -61,10 +61,10 @@ npx vovk new controller service user
 ```ts filename="src/modules/user/user-controller.ts"
 import { procedure, prefix, get, put, post, del, operation } from 'vovk';
 import { z } from 'zod';
-import UserService from './user-service';
+import { UserService } from './user-service';
 
 @prefix('users')
-export default class UserController {
+export class UserController {
   // ...
   @operation({
     summary: 'Get single user',

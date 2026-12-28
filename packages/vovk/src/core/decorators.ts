@@ -2,10 +2,17 @@ import type { DecoratorOptions, RouteHandler, VovkController, VovkHandlerSchema 
 import { HttpMethod } from '../types/enums.js';
 import type { VovkRequest } from '../types/request.js';
 import type { KnownAny } from '../types/utils.js';
+import { resolveLocalRef } from '../utils/map-json-schema-refs.js';
 import { toKebabCase } from '../utils/to-kebab-case.js';
 import { trimPath } from '../utils/trim-path.js';
 import { applyDecoratorAdapter } from './apply-decorator-adapter.js';
-import { getDecoratedMember, getOwnClassLayers, withClassLayers, withLayersInit } from './create-decorator.js';
+import {
+  getDecoratedMember,
+  getOwnClassLayers,
+  withClassLayers,
+  withLayersInit,
+  withLayersServerMeta,
+} from './create-decorator.js';
 import { getOwn } from './get-served-handlers.js';
 import { vovkApp } from './vovk-app.js';
 
@@ -59,7 +66,8 @@ const assignSchema = ({
     _createFn?: (run: Member) => unknown;
     _sourceMethod?: Member & { _getSchema?: (controller: VovkController) => VovkHandlerSchema };
     schema?: VovkHandlerSchema;
-    definition?: Record<string, unknown>;
+    _serverMeta?: Record<string, unknown>;
+    definition?: { maxBodySize?: number; contentType?: string[] };
     fn?: unknown;
   };
 
@@ -80,6 +88,7 @@ const assignSchema = ({
       // fn() of a member runs the decorators above its class too
       member.fn = member._sourceMethod._createFn?.(withClassLayers(controller, propertyKey, member));
       member.schema = target.schema;
+      member._serverMeta = target._serverMeta;
       controller[propertyKey] = member;
     }
   }
@@ -111,16 +120,21 @@ const assignSchema = ({
     return ((getDecoratedMember(controller, propertyKey) ?? member) as RouteHandler).call(this, req, params);
   } as RouteHandler;
   route._options = options;
+  route._maxBodySize = member.definition?.maxBodySize;
+  route._contentType = member.definition?.contentType;
   route._controller = controller;
   route._propertyKey = propertyKey;
   methods[path] = route;
 
   const handlersMetadata = getOwn(controller, '_handlersMetadata');
+  // as the schema, the server meta comes along with a reused member
+  const serverMeta = handlersMetadata?.[propertyKey]?.serverMeta ?? member._serverMeta;
   controller._handlersMetadata = {
     ...handlersMetadata,
     [propertyKey]: {
-      ...(handlersMetadata?.[propertyKey] as Partial<VovkHandlerSchema>),
+      ...handlersMetadata?.[propertyKey],
       staticParams: options?.staticParams,
+      ...(serverMeta ? { serverMeta } : {}),
     },
   };
 };
@@ -154,7 +168,11 @@ function createHTTPDecorator<T extends HttpMethod>(httpMethod: T) {
         const paramsSchema =
           validation?.params ??
           (definition?.params && definition.toJSONSchema?.(definition.params, { validationType: 'params' }));
-        const properties = Object.keys(paramsSchema?.properties ?? {});
+        // a schema with an id is a $ref to its definition
+        const paramsObject = paramsSchema?.properties
+          ? paramsSchema
+          : (resolveLocalRef(paramsSchema, paramsSchema) as KnownAny);
+        const properties = Object.keys(paramsObject?.properties ?? {});
         const kebabCasePath = toKebabCase(propertyKey);
         const path = properties.length
           ? `${kebabCasePath}/${properties.map((prop) => `{${prop}}`).join('/')}`
@@ -227,10 +245,25 @@ export function cloneControllerMetadata() {
       ])
     );
     controller._handlers = { ...clonedHandlers, ...ownHandlers };
-    controller._handlersMetadata = {
-      ...getOwn(parent, '_handlersMetadata'),
-      ...getOwn(controller, '_handlersMetadata'),
-    };
+    const parentMetadata = getOwn(parent, '_handlersMetadata');
+    const ownMetadata = getOwn(controller, '_handlersMetadata');
+    const clonedMetadata = Object.fromEntries(
+      Object.keys(clonedHandlers).map((propertyKey) => {
+        const parentMember = parentMetadata?.[propertyKey];
+        const ownMember = ownMetadata?.[propertyKey];
+        const serverMeta =
+          ownHandlers && Object.hasOwn(ownHandlers, propertyKey)
+            ? ownMember?.serverMeta
+            : withLayersServerMeta(
+                controller,
+                getOwnClassLayers(controller, propertyKey),
+                parentMember?.serverMeta,
+                propertyKey
+              );
+        return [propertyKey, { ...parentMember, ...ownMember, serverMeta }];
+      })
+    );
+    controller._handlersMetadata = { ...ownMetadata, ...clonedMetadata };
 
     Object.values(vovkApp.routes).forEach((methods) => {
       const parentMethods = methods.get(parent) ?? {};

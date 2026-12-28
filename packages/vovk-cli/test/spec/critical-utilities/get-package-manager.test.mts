@@ -1,25 +1,54 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { getInstallCommand, getPackageManager } from '../../../dist/init/install-dependencies.mjs';
 import { createProject } from '../../lib/minimal-project.mts';
 
-const tmpDir = path.join(process.cwd(), 'tmp_get_package_manager');
-
-after(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
-});
+// outside this repository, which is a monorepo with a lockfile of its own
+const tmpDir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'vovk-get-package-manager-'));
 
 // only the fields getPackageManager reads
 const asPkgJson = (packageManager?: string) =>
   ({ content: { name: 'test', packageManager } }) as unknown as Parameters<typeof getPackageManager>[0]['pkgJson'];
 
 await describe('getPackageManager', async () => {
+  // a hook of the file runs after its first describe
+  after(async () => {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
   await it('Reads a known package manager from package.json', async () => {
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson('pnpm@8.6.0') }), 'pnpm');
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson('yarn@3.6.0+sha512.abc') }), 'yarn');
     assert.strictEqual(getPackageManager({ pkgJson: asPkgJson() }), 'npm');
+  });
+
+  await it('Reads the lockfile and packageManager of the monorepo the project is in', async () => {
+    const root = path.join(tmpDir, 'apps/web');
+    const files = { 'apps/web/package.json': { name: 'web' }, 'pnpm-lock.yaml': '' };
+
+    await createProject(tmpDir, { ...files, 'package.json': { name: 'mono' }, 'pnpm-workspace.yaml': '' });
+    assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'npm/11.0.0' }), 'pnpm');
+
+    await createProject(tmpDir, {
+      'apps/web/package.json': { name: 'web' },
+      'package.json': { name: 'mono', workspaces: ['apps/*'], packageManager: 'yarn@4.9.2' },
+    });
+    assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'npm/11.0.0' }), 'yarn');
+
+    // a project installed on its own, as an example app in a monorepo
+    await createProject(tmpDir, {
+      'apps/web/package.json': { name: 'web' },
+      'apps/web/package-lock.json': '{}',
+      'package.json': { name: 'mono', workspaces: ['packages/*'], packageManager: 'pnpm@10.0.0' },
+    });
+    assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'yarn/4.9.2' }), 'npm');
+
+    // a lockfile above a project that is in no monorepo says nothing about it
+    await createProject(tmpDir, { ...files, 'package.json': { name: 'other' } });
+    assert.strictEqual(getPackageManager({ pkgJson: asPkgJson(), root, userAgent: 'npm/11.0.0' }), 'npm');
   });
 
   await it('Falls back to npm when package.json names an unknown binary', async () => {

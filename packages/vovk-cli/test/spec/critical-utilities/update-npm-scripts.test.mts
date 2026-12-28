@@ -1,16 +1,14 @@
 import assert from 'node:assert';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import NPMCliPackageJson from '@npmcli/package-json';
 import { getDevScript, getDevScriptMode, updateNPMScripts } from '../../../dist/init/update-npm-scripts.mjs';
 import { createProject } from '../../lib/minimal-project.mts';
 
-const projectDir = path.join(process.cwd(), 'tmp_update_npm_scripts');
-
-after(async () => {
-  await fs.rm(projectDir, { recursive: true, force: true });
-});
+// outside this repository, which is a monorepo with a package manager of its own
+const projectDir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'vovk-update-npm-scripts-'));
 
 // only the fields getDevScript reads
 const withDevScript = (dev: string) =>
@@ -43,6 +41,17 @@ const YARN_4_USER_AGENT = 'yarn/4.9.2 npm/? node/v24.1.0 darwin arm64';
 await describe('getDevScript', async () => {
   await it('Keeps the next dev flags in the implicit script', () => {
     assert.strictEqual(getDevScript(withDevScript('next dev -p 4000'), 'implicit'), 'vovk dev --next-dev -- -p 4000');
+  });
+
+  await it('Requests the schema over https when next dev serves it', () => {
+    assert.strictEqual(
+      getDevScript(withDevScript('next dev --experimental-https'), 'implicit'),
+      'vovk dev --next-dev --https -- --experimental-https'
+    );
+    assert.strictEqual(
+      getDevScript(withDevScript('next dev --experimental-https'), 'explicit'),
+      'cross-env PORT=3000 concurrently "next dev --experimental-https" "vovk dev --https" --kill-others'
+    );
   });
 
   await it('Writes an explicit script that cmd.exe runs too', () => {
@@ -89,6 +98,11 @@ await describe('getDevScript', async () => {
 });
 
 await describe('updateNPMScripts', async () => {
+  // a hook of the file runs after its first describe
+  after(async () => {
+    await fs.rm(projectDir, { recursive: true, force: true });
+  });
+
   await it('Chains vovk onto an existing prebuild and bundle script', async () => {
     const scripts = await updateScripts({ build: 'next build', prebuild: 'prisma generate', bundle: 'tsup' });
 

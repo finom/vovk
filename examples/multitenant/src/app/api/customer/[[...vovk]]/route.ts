@@ -1,5 +1,5 @@
 import { initSegment } from 'vovk';
-import CustomerController from '../../../../modules/customer/customer/customer-controller';
+import { CustomerController } from '../../../../modules/customer/customer/customer-controller';
 
 const controllers = {
   CustomerRPC: CustomerController,

@@ -53,7 +53,7 @@ See: https://vovk.dev/quick-install
 A procedure is a typed, validated function. Define its inputs and output with `procedure`, and call it on the server for SSR/PPR, server actions or AI tool calls:
 
 ```ts
-export default class UserController {
+export class UserController {
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
   }).handle(async (req, { id }) => {
@@ -70,9 +70,9 @@ Services hold the business logic. They are plain classes with no decorators, and
 
 ```ts
 import type { VovkParams } from 'vovk';
-import type UserController from './user-controller';
+import type { UserController } from './user-controller';
 
-export default class UserService {
+export class UserService {
   static async getUserById(id: VovkParams<typeof UserController.getUser>['id']) {
     // ...
   }
@@ -82,7 +82,7 @@ export default class UserService {
 Add an HTTP decorator, and the same procedure is also a Next.js Route Handler. The CLI generates a `fetch`-based client with the `.fn()` signature:
 
 ```ts
-export default class UserController {
+export class UserController {
   @get('{id}')
   static getUser = procedure({
     params: z.object({ id: z.string().uuid() }),
@@ -119,7 +119,7 @@ From one function and its schema, Vovk.ts derives:
 
 ## Agent Skills
 
-[16 topic skills](./skills) teach a coding agent how to use Vovk.ts: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when it's relevant: *"scaffold a new tenant"* loads the multitenant skill, and *"stream chat tokens"* loads JSON Lines.
+[17 topic skills](./skills) teach a coding agent how to use Vovk.ts: Claude Code, Cursor, Windsurf, GitHub Copilot, Cline and the other agents that read skills. A skill loads only when it's relevant: *"scaffold a new tenant"* loads the multitenant skill, and *"stream chat tokens"* loads JSON Lines.
 
 Install in your project:
 

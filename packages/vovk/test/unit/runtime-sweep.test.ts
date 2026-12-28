@@ -47,6 +47,11 @@ const call = (
   return handlers[method](req, { params: Promise.resolve(params) });
 };
 
+// sends the cause, which the default error response leaves out
+const errorFormat: Parameters<typeof initSegment>[0]['errorFormat'] = {
+  format: (error) => ({ ...error.toJSON(), cause: error.cause }),
+};
+
 const withNodeEnv = async (value: string, fn: () => Promise<void>) => {
   // NODE_ENV is typed read-only by the next types, override it for the duration of the case
   const env = process.env as Record<string, string | undefined>;
@@ -238,18 +243,21 @@ describe('Runtime sweep', () => {
       });
     });
 
-    it('Falls back to a plain JSON 500 when the cause of an HttpException can not be serialized', async () => {
+    it('Answers an HttpException whose cause JSON can not serialize with its own status', async () => {
       errors.length = 0;
       const response = await call(handlers, 'GET', 'big-int-cause');
+      const body = { statusCode: 400, message: 'Bad input', isError: true };
 
-      strictEqual(response.status, 500);
+      strictEqual(response.status, 400);
       strictEqual(response.headers.get('access-control-allow-origin'), '*');
-      deepStrictEqual(await response.json(), {
-        statusCode: 500,
-        message: 'Do not know how to serialize a BigInt',
-        isError: true,
-      });
-      deepStrictEqual(errors, ['Bad input', 'Do not know how to serialize a BigInt']);
+      deepStrictEqual(await response.json(), body);
+      deepStrictEqual(errors, ['Bad input']);
+
+      // an error format that sends the cause fails on it, and the answer takes the default shape
+      const formatted = initSegment({ segmentName: 'failure-format', controllers: { FailureController }, errorFormat });
+      const formattedResponse = await call(formatted, 'GET', 'big-int-cause');
+      strictEqual(formattedResponse.status, 400);
+      deepStrictEqual(await formattedResponse.json(), body);
     });
 
     it('Answers an HttpException with a null body status without a body', async () => {
@@ -624,6 +632,21 @@ describe('Runtime sweep', () => {
       const handlers = initSegment({ segmentName: 'hidden-params', controllers: { HiddenParamsController } });
 
       const response = await call(handlers, 'GET', 'get-hidden/42');
+
+      strictEqual(response.status, 200);
+      deepStrictEqual(await response.json(), { id: '42' });
+    });
+
+    it('Appends the params of a schema with an id to an auto path', async () => {
+      class IdParamsController {
+        static getUser = procedure({
+          params: z.object({ id: z.string() }).meta({ id: 'IdUserParams' }),
+        }).handle(async (_req, params) => params);
+      }
+      get.auto()(IdParamsController, 'getUser');
+      const handlers = initSegment({ segmentName: 'id-params', controllers: { IdParamsController } });
+
+      const response = await call(handlers, 'GET', 'get-user/42');
 
       strictEqual(response.status, 200);
       deepStrictEqual(await response.json(), { id: '42' });
@@ -1069,6 +1092,44 @@ describe('Runtime sweep', () => {
         return responder;
       });
 
+      static progressive(req: VovkRequest) {
+        const responder = new JSONLinesResponder(req);
+        void Promise.all([wait(1).then(() => Promise.reject(new Error('db is down')))])
+          .then(responder.close)
+          .catch(responder.throw);
+        return responder;
+      }
+
+      // no request to take onError from: the error waits for the returned responder
+      static async throwWithoutRequest() {
+        const responder = new JSONLinesResponder();
+        void responder.throw(new Error('early'));
+        await wait(5);
+        return responder;
+      }
+
+      static throwLaterWithoutRequest() {
+        const responder = new JSONLinesResponder();
+        void wait(5).then(() => responder.throw(new Error('late')));
+        return responder;
+      }
+
+      static throwAfterFailedSend(req: VovkRequest) {
+        const responder = new JSONLinesResponder<unknown>(req);
+        void (async () => {
+          const item = { n: BigInt(1) };
+          await responder.send(item);
+          await responder.throw(new Error('Do not know how to serialize a BigInt'));
+          await responder.throw(new Error('again'));
+        })();
+        return responder;
+      }
+
+      static async *throwInGenerator() {
+        yield { n: 1 };
+        throw new Error('generator failed');
+      }
+
       static async *bigIntItem() {
         try {
           yield { n: 1 };
@@ -1097,6 +1158,11 @@ describe('Runtime sweep', () => {
     get('invalid-item')(ResponderController, 'invalidItem');
     get('send-before-return')(ResponderController, 'sendBeforeReturn');
     get('invalid-before-return')(ResponderController, 'invalidBeforeReturn');
+    get('progressive')(ResponderController, 'progressive');
+    get('throw-without-request')(ResponderController, 'throwWithoutRequest');
+    get('throw-later-without-request')(ResponderController, 'throwLaterWithoutRequest');
+    get('throw-after-failed-send')(ResponderController, 'throwAfterFailedSend');
+    get('throw-in-generator')(ResponderController, 'throwInGenerator');
     get('big-int-item')(ResponderController, 'bigIntItem');
     get('undefined-item')(ResponderController, 'undefinedItem');
     get('throw-cycle')(ResponderController, 'throwCycle');
@@ -1137,6 +1203,24 @@ describe('Runtime sweep', () => {
       ok(lines[0].reason.startsWith('Validation failed. Invalid iteration #0'), lines[0].reason);
       deepStrictEqual(errors, [lines[0].reason]);
     });
+
+    for (const [name, path, reason] of [
+      ['an error given to throw()', 'progressive', 'db is down'],
+      ['an error given to throw() after a send', 'throw-after-send', 'boom'],
+      ['a throw() before a responder made without the request is returned', 'throw-without-request', 'early'],
+      ['a throw() of a responder made without the request', 'throw-later-without-request', 'late'],
+      ['a send that failed before throw()', 'throw-after-failed-send', 'Do not know how to serialize a BigInt'],
+      ['an error a generator throws', 'throw-in-generator', 'generator failed'],
+    ]) {
+      it(`Calls onError once for ${name}`, async () => {
+        errors.length = 0;
+        const lines = await readLines(await call(handlers, 'GET', path));
+        await wait(10);
+
+        deepStrictEqual(lines.at(-1), { isError: true, reason });
+        deepStrictEqual(errors, [reason]);
+      });
+    }
 
     it('Validates and strips the lines sent before the handler returns the responder', async () => {
       const lines = await readLines(await call(handlers, 'GET', 'send-before-return'));
@@ -1275,7 +1359,7 @@ describe('Runtime sweep', () => {
         static tags = procedure({ body: z.object({ tags: z.array(z.string()) }) }).handle(async () => ({ ok: true }));
       }
       post('tags')(TagController, 'tags');
-      const handlers = initSegment({ segmentName: 'tags', controllers: { TagController } });
+      const handlers = initSegment({ segmentName: 'tags', controllers: { TagController }, errorFormat });
 
       const response = await call(handlers, 'POST', 'tags', {
         body: JSON.stringify({ tags: new Array(100_000).fill(0) }),
@@ -1318,7 +1402,7 @@ describe('Runtime sweep', () => {
         static age = procedure({ body }).handle(async () => ({ ok: true }));
       }
       post('age')(AgeController, 'age');
-      const handlers = initSegment({ segmentName: 'ark-like', controllers: { AgeController } });
+      const handlers = initSegment({ segmentName: 'ark-like', controllers: { AgeController }, errorFormat });
 
       const response = await call(handlers, 'POST', 'age', {
         body: JSON.stringify({ age: 300 }),
@@ -1338,7 +1422,7 @@ describe('Runtime sweep', () => {
         );
       }
       post('tags')(ValibotTagController, 'tags');
-      const handlers = initSegment({ segmentName: 'valibot-tags', controllers: { ValibotTagController } });
+      const handlers = initSegment({ segmentName: 'valibot-tags', controllers: { ValibotTagController }, errorFormat });
       const body = JSON.stringify({ tags: new Array(100_000).fill(0) });
 
       const response = await call(handlers, 'POST', 'tags', { body, headers: { 'content-type': 'application/json' } });
@@ -1361,6 +1445,7 @@ describe('Runtime sweep', () => {
       const handlers = initSegment({
         segmentName: 'valibot-name',
         controllers: { ValibotNameController },
+        errorFormat,
         onError: (error) => {
           errors.push(error);
         },
@@ -1398,6 +1483,7 @@ describe('Runtime sweep', () => {
       const handlers = initSegment({
         segmentName: 'valibot-output',
         controllers: { ValibotOutputController },
+        errorFormat,
         onError: (error) => {
           errors.push(error);
         },
@@ -1420,7 +1506,7 @@ describe('Runtime sweep', () => {
         }));
       }
       get('limit')(LimitController, 'limit');
-      const handlers = initSegment({ segmentName: 'bigint-limit', controllers: { LimitController } });
+      const handlers = initSegment({ segmentName: 'bigint-limit', controllers: { LimitController }, errorFormat });
 
       const response = await call(handlers, 'GET', 'limit?n=20');
 
@@ -1984,6 +2070,84 @@ describe('Runtime sweep', () => {
       deepStrictEqual(await response.json(), { tags: ['only'] });
       strictEqual(response.status, 200);
       deepStrictEqual(await nested.json(), { tags: ['a', 'b'], filter: { ids: ['1'] } });
+    });
+
+    describe('Reads a lone value as a one-item array where a schema has an id', () => {
+      const status = z.enum(['open', 'done']);
+      const recursive = z.object({
+        tags: z.array(z.string()).optional(),
+        get child() {
+          return recursive.optional();
+        },
+      });
+      const named = z
+        .object({
+          tags: z.array(z.string()).optional(),
+          get child() {
+            return named.optional();
+          },
+        })
+        .meta({ id: 'LoneRecursiveFilter' });
+      type Union = string | Union[];
+      const union: z.ZodType<Union> = z.lazy(() => z.union([z.string(), z.array(union)]));
+      const cases: [string, z.ZodType, string, unknown][] = [
+        [
+          'the query',
+          z.object({ status: z.array(status).optional() }).meta({ id: 'LoneQuery' }),
+          'status=open',
+          { status: ['open'] },
+        ],
+        [
+          'the array',
+          z.object({ status: z.array(status).meta({ id: 'LoneStatusList' }).optional() }),
+          'status=open',
+          { status: ['open'] },
+        ],
+        [
+          'a nullable array',
+          z.object({ status: z.array(status).meta({ id: 'LoneNullableList' }).nullable() }),
+          'status=open',
+          { status: ['open'] },
+        ],
+        [
+          'a nested object',
+          z.object({ filter: z.object({ status: z.array(status) }).meta({ id: 'LoneFilter' }) }),
+          'filter[status]=open',
+          { filter: { status: ['open'] } },
+        ],
+        [
+          'no schema, the query refers to itself',
+          recursive,
+          'tags=a&child[tags]=b&child[child][tags]=c',
+          { tags: ['a'], child: { tags: ['b'], child: { tags: ['c'] } } },
+        ],
+        [
+          'a recursive object',
+          z.object({ filter: named }),
+          'filter[tags]=a&filter[child][child][tags]=b',
+          { filter: { tags: ['a'], child: { child: { tags: ['b'] } } } },
+        ],
+        // takes a string too, so the value stays one
+        [
+          'a recursive union',
+          z.object({ value: union, tags: z.array(z.string()) }),
+          'value=a&tags=b',
+          { value: 'a', tags: ['b'] },
+        ],
+      ];
+      for (const [index, [name, query, search, expected]] of cases.entries()) {
+        it(`On ${name}`, { timeout: 5000 }, async () => {
+          class IdSearchController {
+            static search = procedure({ query }).handle(async (req) => req.vovk.query());
+          }
+          get('search')(IdSearchController, 'search');
+          const handlers = initSegment({ segmentName: `id-search-${index}`, controllers: { IdSearchController } });
+
+          const response = await call(handlers, 'GET', `search?${search}`);
+
+          deepStrictEqual(await response.json(), expected);
+        });
+      }
     });
 
     it('Reads a lone value as a one-item array in fn() and leaves the query it was given as it is', async () => {

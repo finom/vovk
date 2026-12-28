@@ -5,6 +5,30 @@ export const FORM_MEDIA_TYPES = ['multipart/form-data', 'application/x-www-form-
 
 export const isJSONMediaType = (mediaType: string) => mediaType === 'application/json' || mediaType.endsWith('+json');
 
+/** Application MIME types whose body is text. */
+export const TEXT_MEDIA_TYPES = [
+  'application/xml',
+  'application/xhtml+xml',
+  'application/javascript',
+  'application/x-javascript',
+  'application/ecmascript',
+  'application/yaml',
+  'application/x-yaml',
+  'application/graphql',
+  'application/sql',
+  'application/toml',
+  'application/x-ndjson',
+  'application/ndjson',
+  'application/jsonl',
+  'application/jsonlines',
+  'application/x-jsonlines',
+] as const;
+
+export const isTextMediaType = (mediaType: string) =>
+  mediaType.startsWith('text/') ||
+  (TEXT_MEDIA_TYPES as readonly string[]).includes(mediaType) ||
+  /\+(xml|text|yaml|json-seq)$/.test(mediaType);
+
 const matchesMediaType = (mediaType: string, pattern: string) =>
   pattern === '*/*' || (pattern.endsWith('/*') ? mediaType.startsWith(pattern.slice(0, -1)) : mediaType === pattern);
 

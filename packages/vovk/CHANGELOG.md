@@ -4,6 +4,75 @@ All notable changes to `vovk` are documented here. This file is the canonical re
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 4.4.2 - 2026-12-28
+
+### Fixed
+
+- A header a route sets replaces the built-in one whatever the case of its name: `Content-Type`, or `Access-Control-Allow-Origin` with `cors: true`, was sent twice ([#204](https://github.com/finom/vovk/pull/204))
+- OpenAPI of the root segment alone lists only that segment ([#204](https://github.com/finom/vovk/pull/204))
+- A query key such as `orgId]` is no longer read as `orgId` ([#205](https://github.com/finom/vovk/pull/205))
+- A procedure that takes `image/*` gets a `File` for an SVG and for a `+json` image type, not a string or parsed JSON ([#205](https://github.com/finom/vovk/pull/205))
+- A stream whose iterator waits for its next event is released when the client leaves, and the abort of `req.signal` is not reported to `onError` ([#205](https://github.com/finom/vovk/pull/205))
+- An error `Response` a handler returns goes without the route's cache headers; `no-store` stays, on every error answer ([#205](https://github.com/finom/vovk/pull/205))
+- A JSON Lines response sends `Vary: Accept` ([#205](https://github.com/finom/vovk/pull/205))
+- `multitenant()` treats a reserved name as a tenant only where a tenant folder starts, not in `/tags/admin` ([#205](https://github.com/finom/vovk/pull/205))
+- `toDownloadResponse` takes a file name with half an emoji or a backslash ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI lists the query parameters of a union and of an intersection ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: a body goes out under the media type the document declares (`+json`, XML, CSV, images, bytes), and an optional body is optional in the types ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: `servers` of a path or an operation are used ([#205](https://github.com/finom/vovk/pull/205))
+- OpenAPI mixins: names of generic types, refs into a component, JSON parameters, files with `contentMediaType` and `*/*` responses are read ([#205](https://github.com/finom/vovk/pull/205))
+- The `outputSchema` of a mixin tool holds the components it refers to ([#205](https://github.com/finom/vovk/pull/205))
+- The message of an error from another API is always a string ([#205](https://github.com/finom/vovk/pull/205))
+- Code samples show numbers the schema takes, and every field of a form ([#205](https://github.com/finom/vovk/pull/205))
+
+## 4.4.1 - 2026-12-27
+
+### Fixed
+
+- With `cors: true`, the client can upload a `File` from another origin: `content-disposition` is in `access-control-allow-headers` ([#202](https://github.com/finom/vovk/pull/202))
+- A tool whose procedure returns a `Response` with no body, such as a 204, gets an empty result, not "Unsupported response content type" ([#202](https://github.com/finom/vovk/pull/202))
+
+## 4.4.0 - 2026-12-26
+
+### Added
+
+- `maxBodySize` (bytes) on `initSegment` and `procedure`: a larger body gets 413. Off unless set ([#198](https://github.com/finom/vovk/pull/198))
+- `serverMeta` of `createDecorator` takes a second form, as `schema` does: `(...args) => (existing, { handlerName }) => piece`, so stacked decorators can join their values ([#198](https://github.com/finom/vovk/pull/198))
+
+### Changed
+
+- **Breaking:** an error answer has no `cause`, validation errors included. To send it: `errorFormat: { format: (error) => ({ ...error.toJSON(), cause: error.cause }) }` ([#198](https://github.com/finom/vovk/pull/198))
+- `parse` of `errorFormat` is optional ([#198](https://github.com/finom/vovk/pull/198))
+- Server meta is frozen. `vovk.meta({ ... })` still writes to the request, and the `meta` option of `fn()` and `deriveTools` no longer replaces a key of the procedure's server meta ([#198](https://github.com/finom/vovk/pull/198))
+- A decorator above a class also covers procedures with no HTTP decorator (tools, `fn()`), and they get its `serverMeta` ([#198](https://github.com/finom/vovk/pull/198))
+- A tool drops `body`, `query` or `params` the procedure declares no schema for ([#198](https://github.com/finom/vovk/pull/198))
+- Error answers are `application/json`, don't take the route's body and cache headers, and send `x-content-type-options: nosniff` ([#198](https://github.com/finom/vovk/pull/198))
+- In production a tool answers a failed nested call with "Internal server error", as HTTP does ([#198](https://github.com/finom/vovk/pull/198))
+- `onError` of the segment also gets an error passed to `responder.throw` ([#199](https://github.com/finom/vovk/pull/199))
+
+### Fixed
+
+- `serverMeta` of a decorator given to `initSegment({ decorators })` is in `req.vovk.meta()` ([#198](https://github.com/finom/vovk/pull/198))
+- A procedure with a decorator and no HTTP decorator no longer breaks `vovk generate`: it stays a tool and stays out of the schema, the client and OpenAPI ([#199](https://github.com/finom/vovk/pull/199))
+- A query schema with a Zod `id` takes a lone value for an array (`?status=open`), and `.auto()` keeps the params of a params schema with an `id` ([#199](https://github.com/finom/vovk/pull/199))
+
+## 4.3.1 - 2026-12-25
+
+### Fixed
+
+- `req.vovk.meta()` starts from the server meta of the procedure, in its decorators and in its handler ([#196](https://github.com/finom/vovk/pull/196))
+
+## 4.3.0 - 2026-12-25
+
+### Added
+
+- The second argument of `createDecorator` is an object, `{ schema, serverMeta }`: `schema` adds to the public schema of the procedure, `serverMeta` returns data that stays on the server ([#192](https://github.com/finom/vovk/pull/192))
+- `deriveTools` gives the merged server meta of a controller procedure as `tool.serverMeta` ([#192](https://github.com/finom/vovk/pull/192))
+
+### Deprecated
+
+- A function as the second argument of `createDecorator`: pass it as `{ schema }` ([#192](https://github.com/finom/vovk/pull/192))
+
 ## 4.2.0 - 2026-12-10
 
 ### Added

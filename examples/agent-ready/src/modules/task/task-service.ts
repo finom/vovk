@@ -20,7 +20,7 @@ function getTask(userId: string, id: string) {
   return task;
 }
 
-export default class TaskService {
+export class TaskService {
   static listTasks(userId: string) {
     return [...getTasks(userId).values()];
   }
