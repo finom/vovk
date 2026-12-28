@@ -1,6 +1,6 @@
 {
   "name": "vovk-cli",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "description": "CLI tool for managing Vovk.ts projects",
   "files": [
     "dist",
