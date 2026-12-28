@@ -8,7 +8,7 @@ date: "December 28, 2026"
 
 A NestJS back end next to a Next.js front end is two servers to deploy, with CORS between them. Each field is written as a `class-validator` rule, again as `@ApiProperty`, and again as a type on the front end. With Vovk.ts the API lives in the Next.js app: one server, and one schema (Zod, Valibot or ArkType) that validates the request, types the client and fills the OpenAPI document.
 
-Vovk.ts 4.2 adds what a NestJS app expects to find on the other side, and a skill that does the move.
+Vovk.ts now has a migration skill: your coding agent does the move.
 
 ## Let your agent do it
 
@@ -41,9 +41,20 @@ The whole HTTP API moves, and the URLs, status codes and bodies stay as they are
 | `@HttpCode(204)` | `@del('{id}', { status: 204 })` |
 | `@nestjs/swagger` decorators | The schemas and [`@operation`](/openapi) |
 
-A NestJS controller:
+A NestJS controller with its DTO:
 
 ```ts showLineNumbers copy
+export class CreateCatDto {
+  @ApiProperty()
+  @IsString()
+  name: string;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  age: number;
+}
+
 @Controller('cats')
 @UseGuards(AuthGuard)
 export class CatsController {
@@ -63,9 +74,14 @@ export class CatsController {
 }
 ```
 
-The same controller in Vovk.ts:
+The same in Vovk.ts:
 
 ```ts showLineNumbers copy
+const CreateCat = z.object({
+  name: z.string(),
+  age: z.number().int().min(0),
+});
+
 @authGuard()
 @prefix('cats')
 export default class CatController {
@@ -74,8 +90,8 @@ export default class CatController {
   static create = procedure({ body: CreateCat }).handle(async ({ vovk }) => CatService.create(await vovk.body()));
 
   @del('{id}', { status: 204 })
-  static remove = procedure({ params: z.object({ id: z.coerce.number().int() }) }).handle(async (_req, { id }) => {
-    await CatService.remove(id);
+  static remove = procedure({ params: z.object({ id: z.coerce.number().int() }) }).handle(async ({ vovk }) => {
+    await CatService.remove(vovk.params().id);
   });
 }
 ```
@@ -112,5 +128,3 @@ Next.js route handlers don't hold sockets or run background jobs. WebSocket gate
 ```sh copy
 npm i vovk@latest vovk-cli@latest
 ```
-
-The changes of 4.2 are in the [changelog](https://github.com/finom/vovk/blob/main/packages/vovk/CHANGELOG.md).
