@@ -6,7 +6,7 @@ date: "December 28, 2026"
 
 # Migrating from NestJS to Vovk.ts
 
-A NestJS back end next to a Next.js front end is two servers to deploy, with CORS between them. Each field is written as a `class-validator` rule, again as `@ApiProperty`, and again as a type on the front end. With Vovk.ts the API lives in the Next.js app: one server, and one Zod schema that validates the request, types the client and fills the OpenAPI document.
+A NestJS back end next to a Next.js front end is two servers to deploy, with CORS between them. Each field is written as a `class-validator` rule, again as `@ApiProperty`, and again as a type on the front end. With Vovk.ts the API lives in the Next.js app: one server, and one schema (Zod, Valibot or ArkType) that validates the request, types the client and fills the OpenAPI document.
 
 Vovk.ts 4.2 adds what a NestJS app expects to find on the other side, and a skill that does the move.
 
@@ -16,10 +16,10 @@ Vovk.ts 4.2 adds what a NestJS app expects to find on the other side, and a skil
 npx skills add finom/vovk
 ```
 
-Then ask your coding agent to move the API. With Claude Code, run this in the Next.js app:
+Then ask your coding agent to move the API. With Claude Code:
 
 ```sh copy
-claude "Use the migrate skill to move the NestJS API in ../api into this app"
+claude "Use the migrate skill to move my NestJS API to Vovk.ts"
 ```
 
 The skill makes the agent record what every endpoint answers today, move the app one module at a time, and compare the answers at the end.
@@ -33,7 +33,7 @@ The whole HTTP API moves, and the URLs, status codes and bodies stay as they are
 | Controller | A controller with static methods |
 | Provider (`@Injectable`) | A service: a class with static methods, imported where it is used |
 | Module | A folder |
-| DTO with `class-validator` | A Zod schema on the [procedure](/procedure) |
+| DTO with `class-validator` | A schema on the [procedure](/procedure) |
 | `@UseGuards` on a method or a class | A [decorator](/decorator) on the method or above the class |
 | Global guard with `@Public()` | `initSegment({ decorators })` and `.skip()` |
 | Interceptor | A decorator that wraps `next()` |
