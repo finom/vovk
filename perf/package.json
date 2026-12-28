@@ -43,6 +43,6 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
-    "vovk-cli": "^0.3.14"
+    "vovk-cli": "^0.3.15"
   }
 }
