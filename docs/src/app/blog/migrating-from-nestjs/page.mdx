@@ -1,7 +1,7 @@
 ---
 title: "Migrating from NestJS to Vovk.ts"
 description: "What moves when a NestJS back end goes into a Next.js app with Vovk.ts, what each part becomes, and what stays behind."
-date: "December 10, 2026"
+date: "December 28, 2026"
 ---
 
 # Migrating from NestJS to Vovk.ts
@@ -16,7 +16,13 @@ Vovk.ts 4.2 adds what a NestJS app expects to find on the other side, and a skil
 npx skills add finom/vovk
 ```
 
-Then ask your coding agent to move the API to Vovk.ts. The migrate skill makes it record what every endpoint answers today, move the app one module at a time, and compare the answers at the end.
+Then ask your coding agent to move the API. With Claude Code, run this in the Next.js app:
+
+```sh copy
+claude "Use the migrate skill to move the NestJS API in ../api into this app"
+```
+
+The skill makes the agent record what every endpoint answers today, move the app one module at a time, and compare the answers at the end.
 
 ## What moves
 
