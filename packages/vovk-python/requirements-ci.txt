@@ -277,9 +277,9 @@ isoduration==20.11.0 \
     --hash=sha256:ac2f9015137935279eac671f94f89eb00584f940f5dc49462a0c4ee692ba1bd9 \
     --hash=sha256:b2904c2a4228c3d44f409c8ae8e2370eb21a26f7ac2ec5446df141dde3452042
     # via jsonschema
-jsonpointer==3.12 \
-    --hash=sha256:7a3dcc11b64053eaa9c549e85e413f8d40a075215f793a331bed9182a14251ae \
-    --hash=sha256:89f391335ee2719ae72149e1bf30a4d4c7c5d92f15a3f53faa8d20cc7c6c7f19
+jsonpointer==3.13 \
+    --hash=sha256:55582f38c602adab3fb6866643d5aa60c5744c716f1aec98f943f3d5bccebf20 \
+    --hash=sha256:692647a7b826f64d834c113338178b1f30517ca186f1bc784dbdb69c81d0ad52
     # via jsonschema
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
@@ -865,9 +865,9 @@ trove-classifiers==2026.9.21.13 \
     --hash=sha256:0a9ebc8d4e2f3e8a22848c5258033035bec17a3012ac3fea16dbaa764489eb71 \
     --hash=sha256:8b1ff4f9c191b1040b71c37f1e445ab99732911e3cd91de52838453a854d7a17
     # via hatchling
-types-jsonschema==4.26.0.20261220 \
-    --hash=sha256:00cf3bb9c38d969e0c467a8679d7f85cc1dd0a1054b6e15ed98aad461ec1cf3e \
-    --hash=sha256:3fd93d54ea2883f3a059b658f5c7e1a4e6d8fd837fbc8e8dd08215061b85390b
+types-jsonschema==4.26.0.20261224 \
+    --hash=sha256:321740e318035b9321dd2eeff88e4314c1c8ccedcc7f339f6012394eefe5462f \
+    --hash=sha256:faaa88682c9d07540199c5b20f1ebeab11e826e3aa4448c8963c3b386929947a
     # via -r requirements.txt
 types-requests==2.33.0.20261030 \
     --hash=sha256:06cfc2e92399bf46eda78a65cd0e2203d29ebbeede78b4ab0a5922f749ce1492 \
