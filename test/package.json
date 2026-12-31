@@ -28,7 +28,7 @@
     "react": "^19",
     "react-dom": "^19",
     "reflect-metadata": "^0.2.2",
-    "tsdown": "^0.23.0",
+    "tsdown": "^0.23.13",
     "valibot": "^1.6.0",
     "zod": "^4.6.7"
   },
@@ -43,7 +43,7 @@
     "openapi3-ts": "^4.6.3",
     "postcss": "^8",
     "prettier": "^3.10.3",
-    "standard-tool": "^0.1.1",
+    "standard-tool": "^0.2.0",
     "supertest": "^7.3.2",
     "tailwindcss": "^4"
   }
